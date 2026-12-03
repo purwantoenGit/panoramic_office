@@ -209,3 +209,34 @@ Secrets rather than committed to the repository. Run
 `dbo.pano_add_unit_rfid_tag`. The application stores each manually entered
 additional unit count by District, Equip Class, and EGI in this table; clearing
 the value and saving removes that entry.
+
+## KPI Divisi database setup
+
+Run `Database/Scripts/Create_KpiDivisi.sql` against `db_panoramic` before
+opening `/kpi-divisi`. The script creates the KPI indicator table without
+inserting sample records. Indicators and targets are stored separately by year;
+the year selector includes years with existing indicators and a five-year
+planning window. Add, edit, or delete indicators after selecting the year they
+belong to. YTD Plan, Aktual, and Ach. values are not yet connected to a
+realization data source.
+
+## Feature Availability dashboard
+
+Open `/feature-availability` to view `dbo.kpi_feature_availability` from
+`db_panoramic`. Site and project filters are applied before averaging non-null
+`actual` values by project and period, matching the aggregation in
+`dbo.vw_avg_kpi_feature`. The trend displays up to 12 periods through the
+selected period and shows the achievement value at each point. The dashboard
+compares MTD and YTD against a 90% target;
+YTD is calculated as the average of each project's monthly averages
+from January through the selected period. The MTD summary also shows actual
+data coverage and the latest update time. The project comparison chart can
+toggle between MTD and YTD achievement values, with actual labels above each
+bar and the target shown as a dashed red line.
+The detail matrix below the charts pivots actual values into jobsite columns,
+with MTD/YTD modes, target-aware cell colors, sorting, search, and pagination.
+Only jobsites with at least one non-null actual in the active period scope are
+shown; zero remains a valid actual value. Project/site values are restricted
+to the sites configured for each project in Master Project.
+On narrow screens, the matrix can be scrolled horizontally while its project,
+item, period, and header columns remain visible.

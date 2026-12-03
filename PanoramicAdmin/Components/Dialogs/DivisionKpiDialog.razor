@@ -1,0 +1,127 @@
+@using PanoramicAdmin.Models
+
+<MudDialog Class="kpi-dialog">
+    <TitleContent>
+        <div class="d-flex align-center gap-3">
+            <MudAvatar Color="Color.Primary" Size="Size.Medium">
+                <MudIcon Icon="@Icons.Material.Filled.Assessment" />
+            </MudAvatar>
+            <div>
+                <MudText Typo="Typo.h6">@(Indicator is null ? "Tambah indikator KPI" : "Edit indikator KPI")</MudText>
+                <MudText Typo="Typo.caption">Data ini khusus untuk tahun @_input.Year.</MudText>
+            </div>
+        </div>
+    </TitleContent>
+    <DialogContent>
+        <MudGrid Spacing="2" Class="mt-1">
+            <MudItem xs="12" sm="6">
+                <MudTextField T="string" @bind-Value="_input.Perspective" Label="Perspektif"
+                              Placeholder="Contoh: Financial Perspective"
+                              Variant="Variant.Outlined" Margin="Margin.Dense" Required="true"
+                              MaxLength="100" Counter="100" />
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudTextField T="string" @bind-Value="_input.Unit" Label="Unit"
+                              Placeholder="Contoh: % atau indeks"
+                              Variant="Variant.Outlined" Margin="Margin.Dense" Required="true"
+                              MaxLength="50" Counter="50" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField T="string" @bind-Value="_input.Indicator" Label="Nama indikator"
+                              Variant="Variant.Outlined" Margin="Margin.Dense" Required="true"
+                              MaxLength="250" Counter="250" />
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudNumericField T="decimal" @bind-Value="_input.Weight" Label="Bobot (%)"
+                                 Variant="Variant.Outlined" Margin="Margin.Dense" Required="true"
+                                 Min="0m" Max="100m" Format="0.##" />
+            </MudItem>
+            <MudItem xs="12" sm="8">
+                <MudTextField T="string" @bind-Value="_input.Formula" Label="Formula"
+                              Placeholder="Contoh: HiG atau HiB"
+                              Variant="Variant.Outlined" Margin="Margin.Dense" Required="true"
+                              MaxLength="30" Counter="30" />
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudTextField T="string" @bind-Value="_input.SemesterTarget" Label="Target Semester I"
+                              Variant="Variant.Outlined" Margin="Margin.Dense" Required="true"
+                              Lines="2" MaxLength="1000" Counter="1000" />
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudTextField T="string" @bind-Value="_input.YearTarget" Label="Target akhir tahun"
+                              Variant="Variant.Outlined" Margin="Margin.Dense" Required="true"
+                              Lines="2" MaxLength="1000" Counter="1000" />
+            </MudItem>
+        </MudGrid>
+        @if (_validationMessage is not null)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-3">
+                @_validationMessage
+            </MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Batal</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.Save" OnClick="Save">
+            Simpan
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter]
+    public int Year { get; set; }
+
+    [Parameter]
+    public DivisionKpiIndicator? Indicator { get; set; }
+
+    private DivisionKpiInput _input = new();
+    private string? _validationMessage;
+
+    protected override void OnInitialized()
+    {
+        _input = Indicator is null
+            ? new DivisionKpiInput { Year = Year, Weight = 0 }
+            : new DivisionKpiInput
+            {
+                Year = Indicator.Year,
+                Perspective = Indicator.Perspective,
+                Indicator = Indicator.Indicator,
+                Unit = Indicator.Unit,
+                Weight = Indicator.Weight,
+                SemesterTarget = Indicator.SemesterTarget,
+                YearTarget = Indicator.YearTarget,
+                Formula = Indicator.Formula
+            };
+    }
+
+    private void Save()
+    {
+        _validationMessage = string.IsNullOrWhiteSpace(_input.Perspective)
+            ? "Perspektif wajib diisi."
+            : string.IsNullOrWhiteSpace(_input.Indicator)
+                ? "Nama indikator wajib diisi."
+                : string.IsNullOrWhiteSpace(_input.Unit)
+                    ? "Unit wajib diisi."
+                    : _input.Weight is < 0 or > 100
+                        ? "Bobot harus berada di antara 0 dan 100."
+                        : string.IsNullOrWhiteSpace(_input.SemesterTarget)
+                            ? "Target Semester I wajib diisi."
+                            : string.IsNullOrWhiteSpace(_input.YearTarget)
+                                ? "Target akhir tahun wajib diisi."
+                                : string.IsNullOrWhiteSpace(_input.Formula)
+                                    ? "Formula wajib diisi."
+                                    : null;
+
+        if (_validationMessage is null)
+        {
+            MudDialog.Close(DialogResult.Ok(_input));
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

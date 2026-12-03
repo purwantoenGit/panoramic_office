@@ -1,0 +1,312 @@
+@page "/kpi-divisi"
+@implements IDisposable
+@using PanoramicAdmin.Components.Dialogs
+@using PanoramicAdmin.Models
+@using PanoramicAdmin.ViewModels
+@inject IDialogService DialogService
+@inject DivisionKpiViewModel ViewModel
+
+<PageTitle>KPI Divisi | Panoramic Office</PageTitle>
+
+<div class="kpi-page">
+    <MudPaper Class="kpi-hero" Elevation="0">
+        <div class="kpi-hero-copy">
+            <MudText Typo="Typo.overline" Class="kpi-eyebrow">PERFORMANCE · DIVISION SCORECARD</MudText>
+            <MudText Typo="Typo.h4" Class="kpi-title">KPI Divisi</MudText>
+            <MudText Typo="Typo.body2" Class="kpi-subtitle">
+                Kelola indikator dan target kinerja untuk setiap tahun.
+            </MudText>
+        </div>
+        <div class="kpi-hero-controls">
+            <div class="kpi-filter-field">
+                <MudText Typo="Typo.caption" Class="kpi-control-label">Tahun KPI</MudText>
+                <MudSelect T="int" Value="@ViewModel.SelectedYear" ValueChanged="OnYearChanged"
+                           Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
+                           Class="kpi-period-select" aria-label="Pilih tahun KPI">
+                    @foreach (var year in ViewModel.AvailableYears)
+                    {
+                        <MudSelectItem T="int" Value="@year">@year</MudSelectItem>
+                    }
+                </MudSelect>
+            </div>
+            <div class="kpi-filter-field">
+                <MudText Typo="Typo.caption" Class="kpi-control-label">Bulan YTD</MudText>
+                <MudSelect T="string" Value="@_selectedMonth" ValueChanged="OnMonthChanged"
+                           Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
+                           Class="kpi-period-select" aria-label="Pilih bulan YTD">
+                    @foreach (var month in Months)
+                    {
+                        <MudSelectItem Value="@month">@month</MudSelectItem>
+                    }
+                </MudSelect>
+            </div>
+        </div>
+        <div class="kpi-hero-decoration" aria-hidden="true">
+            <MudIcon Icon="@Icons.Material.Filled.Assessment" />
+        </div>
+    </MudPaper>
+
+    <div class="kpi-summary-grid">
+        <MudPaper Class="kpi-summary-card" Elevation="0">
+            <div class="kpi-summary-icon kpi-icon-blue">
+                <MudIcon Icon="@Icons.Material.Filled.TrackChanges" />
+            </div>
+            <div>
+                <MudText Typo="Typo.caption" Class="kpi-summary-label">Indikator tahun @ViewModel.SelectedYear</MudText>
+                <MudText Typo="Typo.h5" Class="kpi-summary-value">@ViewModel.Indicators.Count</MudText>
+            </div>
+        </MudPaper>
+        <MudPaper Class="kpi-summary-card" Elevation="0">
+            <div class="kpi-summary-icon kpi-icon-purple">
+                <MudIcon Icon="@Icons.Material.Filled.Category" />
+            </div>
+            <div>
+                <MudText Typo="Typo.caption" Class="kpi-summary-label">Perspektif</MudText>
+                <MudText Typo="Typo.h5" Class="kpi-summary-value">@ViewModel.PerspectiveCount</MudText>
+            </div>
+        </MudPaper>
+        <MudPaper Class="kpi-summary-card" Elevation="0">
+            <div class="kpi-summary-icon kpi-icon-green">
+                <MudIcon Icon="@Icons.Material.Filled.PieChart" />
+            </div>
+            <div>
+                <MudText Typo="Typo.caption" Class="kpi-summary-label">Total bobot</MudText>
+                <MudText Typo="Typo.h5" Class="kpi-summary-value">@ViewModel.TotalWeight.ToString("0.##")<span>%</span></MudText>
+            </div>
+        </MudPaper>
+    </div>
+
+    <MudPaper Class="kpi-table-card" Elevation="0">
+        <div class="kpi-table-heading">
+            <div>
+                <MudText Typo="Typo.h6" Class="kpi-table-title">Matriks KPI Divisi</MudText>
+                <MudText Typo="Typo.body2" Class="kpi-table-description">
+                    Indikator dan target yang tersimpan untuk tahun @ViewModel.SelectedYear.
+                </MudText>
+            </div>
+            <div class="kpi-table-actions">
+                @if (ViewModel.Indicators.Count > 0)
+                {
+                    <MudTextField T="string" Value="@ViewModel.SearchText" ValueChanged="OnSearchChanged"
+                                  Placeholder="Cari indikator atau perspektif"
+                                  Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                                  Immediate="true" DebounceInterval="200" Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" Clearable="true" Class="kpi-search"
+                                  aria-label="Cari indikator KPI" />
+                }
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Add" OnClick="OpenAddDialogAsync"
+                           Disabled="@(ViewModel.IsLoading || ViewModel.IsSaving || ViewModel.DatabaseError is not null)">
+                    Tambah indikator
+                </MudButton>
+            </div>
+        </div>
+
+        <div class="kpi-data-notice">
+            <MudIcon Icon="@Icons.Material.Filled.Info" Size="Size.Small" />
+            <span>Indikator disimpan terpisah per tahun. Kolom YTD belum terhubung ke data realisasi.</span>
+        </div>
+
+        @if (ViewModel.IsLoading)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+            <MudText Class="pa-6" Align="Align.Center" Color="Color.Secondary">
+                Memuat KPI tahun @ViewModel.SelectedYear...
+            </MudText>
+        }
+        else if (ViewModel.DatabaseError is not null)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="ma-4">
+                <div class="d-flex align-center justify-space-between flex-wrap gap-2">
+                    <span>@ViewModel.DatabaseError</span>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Error"
+                               OnClick="ViewModel.LoadAsync" Disabled="@ViewModel.IsSaving">
+                        Coba lagi
+                    </MudButton>
+                </div>
+            </MudAlert>
+        }
+        else if (ViewModel.Indicators.Count == 0)
+        {
+            <div class="kpi-empty-state">
+                <MudIcon Icon="@Icons.Material.Filled.Assessment" Size="Size.Large" />
+                <MudText Typo="Typo.subtitle1" Class="kpi-empty-title">
+                    Belum ada indikator untuk tahun @ViewModel.SelectedYear
+                </MudText>
+                <MudText Typo="Typo.body2">
+                    Tambahkan indikator untuk mulai menyusun KPI tahun ini.
+                </MudText>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                           StartIcon="@Icons.Material.Filled.Add" OnClick="OpenAddDialogAsync"
+                           Disabled="@ViewModel.IsSaving" Class="mt-4">
+                    Tambah indikator pertama
+                </MudButton>
+            </div>
+        }
+        else if (ViewModel.FilteredPerspectives.Count == 0)
+        {
+            <div class="kpi-empty-state">
+                <MudIcon Icon="@Icons.Material.Filled.SearchOff" Size="Size.Large" />
+                <MudText Typo="Typo.body2">Tidak ada indikator yang cocok dengan pencarian.</MudText>
+            </div>
+        }
+        else
+        {
+            <div class="kpi-table-scroll">
+                <table class="kpi-table">
+                    <thead>
+                        <tr>
+                            <th rowspan="2" class="kpi-number-column">No.</th>
+                            <th rowspan="2" class="kpi-indicator-column">Indikator KPI</th>
+                            <th rowspan="2">Unit</th>
+                            <th rowspan="2" class="kpi-weight-column">Bobot</th>
+                            <th colspan="2" class="kpi-target-heading">Target</th>
+                            <th rowspan="2">Formula</th>
+                            <th colspan="3" class="kpi-ytd-heading">YTD @_selectedMonth</th>
+                            <th rowspan="2" class="kpi-action-column">Aksi</th>
+                        </tr>
+                        <tr>
+                            <th>Semester I</th>
+                            <th>Akhir tahun</th>
+                            <th>Plan</th>
+                            <th>Aktual</th>
+                            <th>Ach.</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{
+                            var rowNumber = 0;
+                        }
+                        @foreach (var perspective in ViewModel.FilteredPerspectives)
+                        {
+                            <tr class="kpi-perspective-row">
+                                <th colspan="11">@perspective.Name</th>
+                            </tr>
+                            @foreach (var item in perspective.Items)
+                            {
+                                rowNumber++;
+                                <tr class="kpi-data-row">
+                                    <td class="kpi-number-cell">@rowNumber.ToString("00")</td>
+                                    <th scope="row" class="kpi-name-cell">@item.Indicator</th>
+                                    <td class="kpi-unit-cell">@item.Unit</td>
+                                    <td class="kpi-weight-cell">@item.Weight.ToString("0.##")%</td>
+                                    <td class="kpi-target-cell">@item.SemesterTarget</td>
+                                    <td class="kpi-target-cell">@item.YearTarget</td>
+                                    <td><span class="kpi-formula">@item.Formula</span></td>
+                                    <td class="kpi-ytd-cell"><span class="kpi-placeholder">—</span></td>
+                                    <td class="kpi-ytd-cell"><span class="kpi-placeholder">—</span></td>
+                                    <td class="kpi-ytd-cell"><span class="kpi-placeholder">—</span></td>
+                                    <td class="kpi-row-actions">
+                                        @if (ViewModel.PendingDeleteId == item.Id)
+                                        {
+                                            <MudIconButton Icon="@Icons.Material.Filled.Check"
+                                                           Color="Color.Error" Size="Size.Small"
+                                                           OnClick="@(() => ViewModel.DeleteAsync(item.Id))"
+                                                           Disabled="@ViewModel.IsSaving"
+                                                           aria-label="@($"Konfirmasi hapus {item.Indicator}")" />
+                                            <MudIconButton Icon="@Icons.Material.Filled.Close"
+                                                           Color="Color.Default" Size="Size.Small"
+                                                           OnClick="ViewModel.CancelDelete"
+                                                           Disabled="@ViewModel.IsSaving"
+                                                           aria-label="Batal menghapus" />
+                                        }
+                                        else
+                                        {
+                                            <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                                                           Color="Color.Primary" Size="Size.Small"
+                                                           OnClick="@(() => OpenEditDialogAsync(item))"
+                                                           Disabled="@ViewModel.IsSaving"
+                                                           aria-label="@($"Edit {item.Indicator}")" />
+                                            <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline"
+                                                           Color="Color.Error" Size="Size.Small"
+                                                           OnClick="@(() => ViewModel.RequestDelete(item.Id))"
+                                                           Disabled="@ViewModel.IsSaving"
+                                                           aria-label="@($"Hapus {item.Indicator}")" />
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th colspan="3">Total bobot</th>
+                            <th>@ViewModel.TotalWeight.ToString("0.##")%</th>
+                            <td colspan="7">Pencapaian aktual belum tersedia.</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        }
+    </MudPaper>
+</div>
+
+@code {
+    private static readonly string[] Months =
+    [
+        "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+        "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+    ];
+
+    private string _selectedMonth = "November";
+
+    protected override async Task OnInitializedAsync()
+    {
+        ViewModel.StateChanged += OnViewModelStateChanged;
+        await ViewModel.LoadAsync();
+    }
+
+    private void OnViewModelStateChanged() => _ = InvokeAsync(StateHasChanged);
+    private void OnSearchChanged(string? text) => ViewModel.Search(text);
+    private Task OnYearChanged(int year) => ViewModel.SelectYearAsync(year);
+    private Task OnMonthChanged(string month)
+    {
+        _selectedMonth = month;
+        return Task.CompletedTask;
+    }
+
+    private async Task OpenAddDialogAsync()
+    {
+        var parameters = new DialogParameters
+        {
+            [nameof(DivisionKpiDialog.Year)] = ViewModel.SelectedYear
+        };
+        var options = new DialogOptions
+        {
+            CloseOnEscapeKey = true,
+            FullWidth = true,
+            MaxWidth = MaxWidth.Medium
+        };
+        var dialog = await DialogService.ShowAsync<DivisionKpiDialog>(
+            "Tambah indikator KPI", parameters, options);
+        var result = await dialog.Result;
+        if (result is { Canceled: false, Data: DivisionKpiInput input })
+        {
+            await ViewModel.SaveAsync(input);
+        }
+    }
+
+    private async Task OpenEditDialogAsync(DivisionKpiIndicator indicator)
+    {
+        var parameters = new DialogParameters
+        {
+            [nameof(DivisionKpiDialog.Year)] = ViewModel.SelectedYear,
+            [nameof(DivisionKpiDialog.Indicator)] = indicator
+        };
+        var options = new DialogOptions
+        {
+            CloseOnEscapeKey = true,
+            FullWidth = true,
+            MaxWidth = MaxWidth.Medium
+        };
+        var dialog = await DialogService.ShowAsync<DivisionKpiDialog>(
+            "Edit indikator KPI", parameters, options);
+        var result = await dialog.Result;
+        if (result is { Canceled: false, Data: DivisionKpiInput input })
+        {
+            await ViewModel.SaveAsync(input, indicator.Id);
+        }
+    }
+
+    public void Dispose() => ViewModel.StateChanged -= OnViewModelStateChanged;
+}

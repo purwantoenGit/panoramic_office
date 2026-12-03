@@ -33,6 +33,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<ScrumProductBacklogItem> ScrumProductBacklogItems => Set<ScrumProductBacklogItem>();
     public DbSet<ScrumProductBacklogItemImage> ScrumProductBacklogItemImages =>
         Set<ScrumProductBacklogItemImage>();
+    public DbSet<DivisionKpiIndicator> DivisionKpiIndicators => Set<DivisionKpiIndicator>();
+    public DbSet<FeatureAvailabilityRecord> FeatureAvailabilityRecords => Set<FeatureAvailabilityRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -52,6 +54,58 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .HasColumnName("NamaStream")
                 .HasMaxLength(100)
                 .IsRequired();
+        });
+
+        modelBuilder.Entity<DivisionKpiIndicator>(entity =>
+        {
+            entity.ToTable("pano_kpi_divisi", "dbo");
+            entity.Property(indicator => indicator.Perspective)
+                .HasMaxLength(100)
+                .IsRequired();
+            entity.Property(indicator => indicator.Indicator)
+                .HasMaxLength(250)
+                .IsRequired();
+            entity.Property(indicator => indicator.Unit)
+                .HasMaxLength(50)
+                .IsRequired();
+            entity.Property(indicator => indicator.Weight)
+                .HasColumnType("decimal(5,2)");
+            entity.Property(indicator => indicator.SemesterTarget)
+                .HasMaxLength(1000)
+                .IsRequired();
+            entity.Property(indicator => indicator.YearTarget)
+                .HasMaxLength(1000)
+                .IsRequired();
+            entity.Property(indicator => indicator.Formula)
+                .HasMaxLength(30)
+                .IsRequired();
+            entity.HasIndex(indicator => new
+                {
+                    indicator.Year,
+                    indicator.Perspective,
+                    indicator.Indicator
+                })
+                .IsUnique()
+                .HasDatabaseName("UX_pano_kpi_divisi_Year_Perspective_Indicator");
+        });
+
+        modelBuilder.Entity<FeatureAvailabilityRecord>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToTable("kpi_feature_availability", "dbo");
+            entity.Property(record => record.Site).HasColumnName("site");
+            entity.Property(record => record.Item).HasColumnName("item");
+            entity.Property(record => record.Project).HasColumnName("project");
+            entity.Property(record => record.Period).HasColumnName("periode");
+            entity.Property(record => record.WeekInYear).HasColumnName("week_in_year");
+            entity.Property(record => record.WeekInMonth).HasColumnName("week_in_month");
+            entity.Property(record => record.Month).HasColumnName("month");
+            entity.Property(record => record.TypeMonth).HasColumnName("type_month");
+            entity.Property(record => record.Unit).HasColumnName("satuan");
+            entity.Property(record => record.Target).HasColumnName("target");
+            entity.Property(record => record.Actual).HasColumnName("actual");
+            entity.Property(record => record.Hig).HasColumnName("hig");
+            entity.Property(record => record.UpdatedAt).HasColumnName("updated_at");
         });
 
         modelBuilder.Entity<MasterSite>(entity =>
