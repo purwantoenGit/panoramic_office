@@ -62,6 +62,7 @@ chat where the command was sent.
 - `src/wa-bot-autocn-kpcs.js` handles the `!KPCS Auto CN FT` command.
 - `src/wa-bot-autocn-brcb.js` handles the `!BRCB Auto CN` and `!BRCB Auto CN FT` commands.
 - `src/wa-bot-scrum-smare.js` handles the `!tugas saya` command for Smart Refueling.
+- `src/wa-bot-mom.js` handles MoM commands using Project Issue data and active Master Bot rules.
 - `src/whatsapp-send-bridge.js` sends authenticated, in-app WhatsApp messages through the connected bot account.
 - `src/n8n-webhook.js` calls n8n and parses its reply.
 - `src/panoramic-api.js` requests Fuel Truck summary data.
@@ -135,6 +136,23 @@ If Header Auth is enabled on the Webhook node, use header name
 The result is sent back to the same group. Responses longer than 3,500
 characters are truncated, so use a Code or Set node to return a concise
 summary rather than all query rows.
+
+## Project Issue MoM
+
+Run `Database/Scripts/Create_MasterBot.sql` against `db_panoramic` to create
+the Master Bot table and seed the initial MoM rule. Use the **Master Bot** menu
+under **ADMINISTRATOR** to edit the bot's trigger words, Project/Status filter,
+and active status. Separate trigger words with commas; every configured word
+must appear as a standalone word or phrase after the `@pano` prefix. Rule
+changes are read for each message and do not require restarting the bot.
+
+For example, the initial rule matches `@pano apa MoM P5M kemarin?` and returns
+Project Issue entries dated yesterday whose Project name or Project Status
+contains `P5M` (case-insensitive). The legacy command `!mom p5m kemarin` also
+continues to work. The bot includes the Strategic Action, Action Plans, status,
+issuer, PICs, and feedback. It queries the protected PanoramicAdmin endpoint
+directly, so it does not require an n8n workflow. "Yesterday" uses the
+`Asia/Jakarta` calendar date.
 
 `whatsapp-web.js` automates WhatsApp Web and is not the official WhatsApp
 Business API. Keep the bot on a trusted host and account for possible WhatsApp

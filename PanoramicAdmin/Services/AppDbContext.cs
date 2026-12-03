@@ -13,6 +13,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<MasterPic> MasterPics => Set<MasterPic>();
     public DbSet<MasterRole> MasterRoles => Set<MasterRole>();
     public DbSet<MasterIssue> MasterIssues => Set<MasterIssue>();
+    public DbSet<MasterBot> MasterBots => Set<MasterBot>();
     public DbSet<StrategicAction> StrategicActions => Set<StrategicAction>();
     public DbSet<ProjectIssue> ProjectIssues => Set<ProjectIssue>();
     public DbSet<ProjectIssueActionPlan> ProjectIssueActionPlans => Set<ProjectIssueActionPlan>();
@@ -150,6 +151,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .IsRequired();
             entity.Property(issue => issue.Active)
                 .HasColumnName("Active")
+                .IsRequired();
+        });
+
+        modelBuilder.Entity<MasterBot>(entity =>
+        {
+            entity.ToTable("pano_master_bot", "dbo");
+            entity.Property(bot => bot.BotKey)
+                .HasMaxLength(50)
+                .IsRequired();
+            entity.Property(bot => bot.TriggerWords)
+                .HasMaxLength(500)
+                .IsRequired();
+            entity.Property(bot => bot.FilterValue)
+                .HasMaxLength(100)
                 .IsRequired();
         });
 

@@ -173,11 +173,18 @@ body, .mud-typography {
     margin-bottom: 32px;
     padding: 34px 40px;
     overflow: hidden;
-    border: 1px solid #dce7f7;
+    border: 1px solid rgb(255 255 255 / 22%);
     border-radius: 24px;
     background:
-        radial-gradient(ellipse at 84% 18%, rgb(255 255 255 / 70%), transparent 32%),
-        linear-gradient(115deg, #edf5ff 0%, #f7faff 55%, #e8f1ff 100%);
+        radial-gradient(ellipse at 82% 12%, rgb(61 222 240 / 62%), transparent 28%),
+        radial-gradient(ellipse at 100% 120%, rgb(1 37 91 / 74%), transparent 48%),
+        linear-gradient(112deg, #079de9 0%, #087bd3 46%, #0756a5 100%);
+    box-shadow: 0 18px 42px rgb(5 81 145 / 16%);
+}
+
+.dashboard-hero > div {
+    position: relative;
+    z-index: 1;
 }
 
 .dashboard-hero::after {
@@ -186,14 +193,14 @@ body, .mud-typography {
     right: 110px;
     width: 300px;
     height: 300px;
-    border: 1px solid rgb(82 126 203 / 12%);
+    border: 1px solid rgb(255 255 255 / 18%);
     border-radius: 50%;
     content: "";
-    box-shadow: 0 0 0 35px rgb(82 126 203 / 4%), 0 0 0 70px rgb(82 126 203 / 3%);
+    box-shadow: 0 0 0 35px rgb(255 255 255 / 7%), 0 0 0 70px rgb(255 255 255 / 4%);
 }
 
 .dashboard-eyebrow {
-    color: #5377ad !important;
+    color: rgb(255 255 255 / 78%) !important;
     font-size: 0.72rem !important;
     font-weight: 800 !important;
     letter-spacing: 0.14em !important;
@@ -201,13 +208,13 @@ body, .mud-typography {
 
 .dashboard-title {
     margin: 4px 0 8px !important;
-    color: #142c4e;
+    color: #fff !important;
     font-weight: 800 !important;
     letter-spacing: -0.045em !important;
 }
 
 .dashboard-subtitle {
-    color: #64758c !important;
+    color: rgb(255 255 255 / 82%) !important;
 }
 
 .dashboard-hero-meta {
@@ -216,24 +223,24 @@ body, .mud-typography {
     width: 88px;
     height: 88px;
     place-items: center;
-    border: 1px solid rgb(255 255 255 / 85%);
+    border: 1px solid rgb(255 255 255 / 38%);
     border-radius: 26px;
-    background: rgb(255 255 255 / 60%);
-    box-shadow: 0 14px 34px rgb(45 83 135 / 12%);
+    background: rgb(255 255 255 / 16%);
+    box-shadow: 0 14px 34px rgb(0 36 83 / 20%);
     backdrop-filter: blur(10px);
 }
 
 .dashboard-hero-icon {
-    color: #4776bb !important;
+    color: #fff !important;
     background: transparent !important;
 }
 
 .dashboard-section {
     padding: 28px;
-    border: 1px solid #e6ebf2;
+    border: 1px solid #e1eaf5;
     border-radius: 22px;
     background: #fff;
-    box-shadow: 0 8px 28px rgb(23 44 77 / 4%);
+    box-shadow: 0 10px 32px rgb(18 63 110 / 6%);
 }
 
 .dashboard-section-heading {
@@ -279,16 +286,16 @@ body, .mud-typography {
     min-height: 160px;
     flex-direction: column;
     padding: 20px;
-    border: 1px solid #e8edf4;
+    border: 1px solid #e4ebf4;
     border-radius: 17px !important;
-    background: linear-gradient(155deg, #fff 0%, #fbfcfe 100%);
+    background: linear-gradient(155deg, #fff 0%, #f9fbfe 100%);
     transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
 }
 
 .dashboard-app-card:hover {
     transform: translateY(-3px);
-    border-color: #d2e0f4;
-    box-shadow: 0 14px 28px rgb(34 60 96 / 9%);
+    border-color: #9dcdf0;
+    box-shadow: 0 14px 30px rgb(5 97 164 / 12%);
 }
 
 .dashboard-app-card-top {

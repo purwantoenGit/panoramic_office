@@ -52,6 +52,8 @@ builder.Services.AddHttpClient<WhatsAppBotBridgeService>(client =>
 builder.Services.AddHttpClient<PowerAutomateEmailService>(client =>
     client.Timeout = TimeSpan.FromSeconds(60));
 builder.Services.AddTransient<ProjectIssueFollowUpService>();
+builder.Services.AddTransient<WhatsAppProjectIssueService>();
+builder.Services.AddTransient<WhatsAppBotCommandRuleService>();
 builder.Services.AddSingleton<IUserService, InMemoryUserService>();
 builder.Services.AddTransient<UserListViewModel>();
 builder.Services.AddTransient<MasterProjectViewModel>();
@@ -61,6 +63,7 @@ builder.Services.AddTransient<MasterSitesViewModel>();
 builder.Services.AddTransient<MasterPicViewModel>();
 builder.Services.AddTransient<MasterRolesViewModel>();
 builder.Services.AddTransient<MasterIssueViewModel>();
+builder.Services.AddTransient<MasterBotViewModel>();
 builder.Services.AddTransient<VirtualOfficeViewModel>();
 builder.Services.AddTransient<StrategicActionViewModel>();
 builder.Services.AddTransient<ProjectIssueViewModel>();
@@ -220,6 +223,94 @@ app.MapPost("/api/whatsapp/smare/my-tasks", async Task<IResult> (
         logger.LogError(exception, "Failed to get Smart Refueling Scrum tasks for a WhatsApp PIC.");
         return Results.Problem(
             "Data Scrum Smart Refueling gagal dimuat.",
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+})
+    .AllowAnonymous();
+app.MapGet("/api/whatsapp/mom", async Task<IResult> (
+    string? filter,
+    DateOnly? date,
+    HttpRequest request,
+    IConfiguration configuration,
+    WhatsAppProjectIssueService projectIssueService,
+    ILogger<Program> logger,
+    CancellationToken cancellationToken) =>
+{
+    var configuredApiKey = configuration["WhatsAppBot:ApiKey"];
+    if (string.IsNullOrWhiteSpace(configuredApiKey))
+    {
+        return Results.Problem(
+            "WhatsApp bot API is not configured.",
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+
+    var providedApiKey = request.Headers["X-Bot-Api-Key"].ToString();
+    var expectedBytes = Encoding.UTF8.GetBytes(configuredApiKey);
+    var providedBytes = Encoding.UTF8.GetBytes(providedApiKey);
+    if (!CryptographicOperations.FixedTimeEquals(expectedBytes, providedBytes))
+    {
+        return Results.Unauthorized();
+    }
+
+    var normalizedFilter = filter?.Trim();
+    if (string.IsNullOrWhiteSpace(normalizedFilter) || normalizedFilter.Length > 50)
+    {
+        return Results.BadRequest(new { error = "Filter Project/Status harus diisi (maksimal 50 karakter)." });
+    }
+
+    if (date is null)
+    {
+        return Results.BadRequest(new { error = "Tanggal MoM tidak valid." });
+    }
+
+    try
+    {
+        var issues = await projectIssueService.GetMoMAsync(
+            normalizedFilter, date.Value, cancellationToken);
+        return Results.Ok(new { filter = normalizedFilter, date = date.Value, issues });
+    }
+    catch (SqlException exception)
+    {
+        logger.LogError(exception, "Failed to get Project Issue MoM for filter {Filter} on {Date}.",
+            normalizedFilter, date.Value);
+        return Results.Problem(
+            "Data MoM Project Issue gagal dimuat.",
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+})
+    .AllowAnonymous();
+app.MapGet("/api/whatsapp/bot-command-rules", async Task<IResult> (
+    HttpRequest request,
+    IConfiguration configuration,
+    WhatsAppBotCommandRuleService ruleService,
+    ILogger<Program> logger,
+    CancellationToken cancellationToken) =>
+{
+    var configuredApiKey = configuration["WhatsAppBot:ApiKey"];
+    if (string.IsNullOrWhiteSpace(configuredApiKey))
+    {
+        return Results.Problem(
+            "WhatsApp bot API is not configured.",
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+
+    var providedApiKey = request.Headers["X-Bot-Api-Key"].ToString();
+    var expectedBytes = Encoding.UTF8.GetBytes(configuredApiKey);
+    var providedBytes = Encoding.UTF8.GetBytes(providedApiKey);
+    if (!CryptographicOperations.FixedTimeEquals(expectedBytes, providedBytes))
+    {
+        return Results.Unauthorized();
+    }
+
+    try
+    {
+        return Results.Ok(await ruleService.GetActiveRulesAsync(cancellationToken));
+    }
+    catch (SqlException exception)
+    {
+        logger.LogError(exception, "Failed to get active WhatsApp bot command rules.");
+        return Results.Problem(
+            "Konfigurasi Master Bot gagal dimuat.",
             statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 })

@@ -1,0 +1,103 @@
+@using PanoramicAdmin.ViewModels
+
+<MudDialog Class="add-project-dialog">
+    <TitleContent>
+        <div class="add-project-header">
+            <MudAvatar Color="Color.Primary" Variant="Variant.Filled" Size="Size.Medium" Rounded="true">
+                <MudIcon Icon="@Icons.Material.Filled.SmartToy" />
+            </MudAvatar>
+            <div>
+                <MudText Typo="Typo.h6" Class="add-project-title">@Title</MudText>
+                <MudText Typo="Typo.caption" Class="add-project-subtitle">
+                    Atur kata pemicu dan tujuan bot WhatsApp.
+                </MudText>
+            </div>
+        </div>
+    </TitleContent>
+    <DialogContent>
+        <MudSelect T="string" @bind-Value="_botKey" Label="Bot tujuan"
+                   Variant="Variant.Outlined" Margin="Margin.Dense" Required="true">
+            @foreach (var bot in BotOptions)
+            {
+                <MudSelectItem T="string" Value="@bot.Key">@bot.Name</MudSelectItem>
+            }
+        </MudSelect>
+        <MudTextField T="string" @bind-Value="_triggerWords" Label="Kata pemicu"
+                      Placeholder="mom, p5m, kemarin"
+                      HelperText="Pisahkan dengan koma. Semua kata harus ada pada pesan."
+                      Variant="Variant.Outlined" Margin="Margin.Dense" Required="true"
+                      MaxLength="500" Counter="500" />
+        <MudTextField T="string" @bind-Value="_filterValue" Label="Filter Project / Status"
+                      Placeholder="P5M"
+                      HelperText="Nilai filter yang diteruskan ke bot MoM."
+                      Variant="Variant.Outlined" Margin="Margin.Dense" Required="true"
+                      MaxLength="100" Counter="100" />
+        <MudCheckBox T="bool" @bind-Value="_active" Label="Aktif" Color="Color.Primary" />
+        @if (_validationMessage is not null)
+        {
+            <MudText Typo="Typo.caption" Color="Color.Error">@_validationMessage</MudText>
+        }
+    </DialogContent>
+    <DialogActions>
+        <div class="add-project-actions">
+            <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Batal</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Save"
+                       StartIcon="@Icons.Material.Filled.Check" Class="add-project-save">
+                Simpan
+            </MudButton>
+        </div>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter]
+    public string Title { get; set; } = "Atur Bot";
+
+    [Parameter]
+    public MasterBotInput? InitialValue { get; set; }
+
+    [Parameter]
+    public IReadOnlyList<MasterBotOption> BotOptions { get; set; } = [];
+
+    private string _botKey = "mom";
+    private string _triggerWords = string.Empty;
+    private string _filterValue = string.Empty;
+    private bool _active = true;
+    private string? _validationMessage;
+
+    protected override void OnInitialized()
+    {
+        if (InitialValue is null)
+        {
+            return;
+        }
+
+        _botKey = InitialValue.BotKey;
+        _triggerWords = InitialValue.TriggerWords;
+        _filterValue = InitialValue.FilterValue;
+        _active = InitialValue.Active;
+    }
+
+    private void Save()
+    {
+        if (string.IsNullOrWhiteSpace(_triggerWords))
+        {
+            _validationMessage = "Kata pemicu wajib diisi.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_filterValue))
+        {
+            _validationMessage = "Filter Project/Status wajib diisi.";
+            return;
+        }
+
+        MudDialog.Close(DialogResult.Ok(
+            new MasterBotInput(_botKey, _triggerWords, _filterValue, _active)));
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

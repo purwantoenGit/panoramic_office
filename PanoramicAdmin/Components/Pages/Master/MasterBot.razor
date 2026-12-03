@@ -1,0 +1,174 @@
+@page "/master-bot"
+@implements IDisposable
+@using PanoramicAdmin.Components.Dialogs
+@using PanoramicAdmin.ViewModels
+@inject IDialogService DialogService
+@inject MasterBotViewModel ViewModel
+
+<PageTitle>Master Bot | Panoramic Office</PageTitle>
+
+<div class="page-heading">
+    <div>
+        <MudText Typo="Typo.h4" Class="page-title">Master Bot</MudText>
+        <MudText Typo="Typo.body2" Class="page-subtitle">
+            Atur kata pemicu pesan dan bot WhatsApp yang menjalankannya.
+        </MudText>
+    </div>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary"
+               StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => OpenDialogAsync(null))"
+               Disabled="@(ViewModel.IsLoading || ViewModel.IsSaving || ViewModel.DatabaseError is not null)">
+        Tambah Aturan
+    </MudButton>
+</div>
+
+<MudPaper Class="section-card project-list-card" Elevation="0">
+    <div class="section-heading project-list-heading">
+        <div>
+            <MudText Typo="Typo.h6" Class="section-title">Daftar Aturan Bot</MudText>
+            <MudText Typo="Typo.body2" Class="section-subtitle">
+                @ViewModel.FilteredRules.Count dari @ViewModel.Rules.Count aturan ditampilkan
+            </MudText>
+        </div>
+        <MudTextField T="string" Value="@ViewModel.SearchText" ValueChanged="OnSearchChanged"
+                      Placeholder="Cari bot atau kata pemicu"
+                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                      Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense"
+                      Clearable="true" Class="search-field" aria-label="Cari aturan bot" />
+    </div>
+
+    @if (ViewModel.IsLoading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        <MudText Class="pa-6" Align="Align.Center" Color="Color.Secondary">
+            Memuat aturan bot...
+        </MudText>
+    }
+    else if (ViewModel.DatabaseError is not null)
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="ma-4">
+            <div class="d-flex align-center justify-space-between flex-wrap gap-2">
+                <span>@ViewModel.DatabaseError</span>
+                <MudButton Variant="Variant.Outlined" Color="Color.Error"
+                           OnClick="ViewModel.LoadAsync" Disabled="@ViewModel.IsSaving">
+                    Coba lagi
+                </MudButton>
+            </div>
+        </MudAlert>
+    }
+    else if (ViewModel.FilteredRules.Count == 0)
+    {
+        <MudText Class="pa-6" Align="Align.Center" Color="Color.Secondary">
+            @(ViewModel.Rules.Count == 0
+                ? "Belum ada aturan bot. Tambahkan aturan untuk mengaktifkan kata pemicu."
+                : "Tidak ada aturan yang cocok dengan pencarian.")
+        </MudText>
+    }
+    else
+    {
+        <MudTable Items="@ViewModel.FilteredRules" Hover="true" Dense="true"
+                  Breakpoint="Breakpoint.Sm" Class="project-table">
+            <HeaderContent>
+                <MudTh>No</MudTh>
+                <MudTh>Bot Tujuan</MudTh>
+                <MudTh>Kata Pemicu</MudTh>
+                <MudTh>Filter Project / Status</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh Class="project-actions-header">Aksi</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="No">
+                    <span class="project-number">@context.No.ToString("D2")</span>
+                </MudTd>
+                <MudTd DataLabel="Bot Tujuan">
+                    <div class="project-name-cell">
+                        <MudAvatar Color="Color.Primary" Size="Size.Small" Class="project-icon">
+                            <MudIcon Icon="@Icons.Material.Filled.SmartToy" />
+                        </MudAvatar>
+                        <MudText Typo="Typo.body2" Class="project-name">@context.BotName</MudText>
+                    </div>
+                </MudTd>
+                <MudTd DataLabel="Kata Pemicu">@context.TriggerWords</MudTd>
+                <MudTd DataLabel="Filter Project / Status">@context.FilterValue</MudTd>
+                <MudTd DataLabel="Status">
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Filled"
+                             Color="@(context.Active ? Color.Success : Color.Default)">
+                        @(context.Active ? "Aktif" : "Nonaktif")
+                    </MudChip>
+                </MudTd>
+                <MudTd DataLabel="Aksi" Class="project-actions-cell">
+                    @if (ViewModel.PendingDeleteId == context.Id)
+                    {
+                        <div class="project-actions">
+                            <MudIconButton Icon="@Icons.Material.Filled.Check" Color="Color.Error"
+                                           Size="Size.Small" OnClick="@(() => ViewModel.DeleteAsync(context.Id))"
+                                           Disabled="@ViewModel.IsSaving" aria-label="Konfirmasi hapus aturan" />
+                            <MudIconButton Icon="@Icons.Material.Filled.Close" Color="Color.Default"
+                                           Size="Size.Small" OnClick="ViewModel.CancelDelete"
+                                           Disabled="@ViewModel.IsSaving" aria-label="Batal menghapus aturan" />
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="project-actions">
+                            <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Primary"
+                                           Size="Size.Small" OnClick="@(() => OpenDialogAsync(context))"
+                                           Disabled="@(ViewModel.IsSaving || ViewModel.PendingDeleteId is not null)"
+                                           aria-label="@($"Edit aturan {context.BotName}")" />
+                            <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Color="Color.Error"
+                                           Size="Size.Small" OnClick="@(() => ViewModel.RequestDelete(context.Id))"
+                                           Disabled="@(ViewModel.IsSaving || ViewModel.PendingDeleteId is not null)"
+                                           aria-label="@($"Hapus aturan {context.BotName}")" />
+                        </div>
+                    }
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
+</MudPaper>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        ViewModel.StateChanged += OnViewModelStateChanged;
+        await ViewModel.LoadAsync();
+    }
+
+    private void OnViewModelStateChanged() => _ = InvokeAsync(StateHasChanged);
+    private void OnSearchChanged(string? text) => ViewModel.Search(text);
+
+    private async Task OpenDialogAsync(MasterBotRow? rule)
+    {
+        var initialValue = rule is null
+            ? null
+            : new MasterBotInput(rule.BotKey, rule.TriggerWords, rule.FilterValue, rule.Active);
+        var parameters = new DialogParameters
+        {
+            ["Title"] = rule is null ? "Tambah Aturan Bot" : "Edit Aturan Bot",
+            ["InitialValue"] = initialValue,
+            ["BotOptions"] = ViewModel.SupportedBots
+        };
+        var options = new DialogOptions
+        {
+            CloseOnEscapeKey = true,
+            FullWidth = true,
+            MaxWidth = MaxWidth.Small
+        };
+
+        var dialog = await DialogService.ShowAsync<MasterBotDialog>(
+            rule is null ? "Tambah Aturan Bot" : "Edit Aturan Bot", parameters, options);
+        var result = await dialog.Result;
+        if (result is { Canceled: false, Data: MasterBotInput input })
+        {
+            if (rule is null)
+            {
+                await ViewModel.CreateAsync(input);
+            }
+            else
+            {
+                await ViewModel.UpdateAsync(rule.Id, input);
+            }
+        }
+    }
+
+    public void Dispose() => ViewModel.StateChanged -= OnViewModelStateChanged;
+}

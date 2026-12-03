@@ -8,6 +8,7 @@ const { normalizeWhatsAppId } = require('./config');
 const { createKpcsAutoCnFtHandler } = require('./wa-bot-autocn-kpcs');
 const { createBrcbAutoCnHandler } = require('./wa-bot-autocn-brcb');
 const { createSmaReScrumTasksHandler } = require('./wa-bot-scrum-smare');
+const { createMomHandler } = require('./wa-bot-mom');
 const { createWhatsAppSendBridge } = require('./whatsapp-send-bridge');
 
 function startWhatsAppBot(config) {
@@ -42,6 +43,7 @@ function startWhatsAppBot(config) {
         panoramicApi,
         activeRequests
     });
+    const handleMom = createMomHandler({ config, client, panoramicApi, activeRequests });
     const sendBridge = createWhatsAppSendBridge({ client, apiToken: config.apiToken });
 
     sendBridge.on('error', (error) => {
@@ -121,6 +123,10 @@ function startWhatsAppBot(config) {
         }
 
         if (await handleBrcbAutoCn(message)) {
+            return;
+        }
+
+        if (await handleMom(message)) {
             return;
         }
 
