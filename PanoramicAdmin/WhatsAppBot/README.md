@@ -63,6 +63,7 @@ chat where the command was sent.
 - `src/wa-bot-autocn-brcb.js` handles the `!BRCB Auto CN` and `!BRCB Auto CN FT` commands.
 - `src/wa-bot-scrum-smare.js` handles the `!tugas saya` command for Smart Refueling.
 - `src/wa-bot-mom.js` handles MoM commands using Project Issue data and active Master Bot rules.
+- `src/wa-bot-mom-wdi.js` handles WDI MoM requests for the current Jakarta week.
 - `src/whatsapp-send-bridge.js` sends authenticated, in-app WhatsApp messages through the connected bot account.
 - `src/n8n-webhook.js` calls n8n and parses its reply.
 - `src/panoramic-api.js` requests Fuel Truck summary data.
@@ -153,6 +154,11 @@ continues to work. The bot includes the Strategic Action, Action Plans, status,
 issuer, PICs, and feedback. It queries the protected PanoramicAdmin endpoint
 directly, so it does not require an n8n workflow. "Yesterday" uses the
 `Asia/Jakarta` calendar date.
+
+For WDI MoM entries from the current week, add an active **MoM** rule in Master
+Bot with trigger words `mom,wdi,minggu,ini` and filter value `WDI`. Send
+`@pano mom wdi minggu ini apa?`. The WDI handler queries Monday through Sunday
+in the `Asia/Jakarta` timezone and leaves the existing MoM handler unchanged.
 
 `whatsapp-web.js` automates WhatsApp Web and is not the official WhatsApp
 Business API. Keep the bot on a trusted host and account for possible WhatsApp
