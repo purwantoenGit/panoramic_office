@@ -224,8 +224,9 @@ realization data source.
 
 Open `/feature-availability` to view `dbo.kpi_feature_availability` from
 `db_panoramic`. Site and project filters are applied before averaging non-null
-`actual` values by project and period, matching the aggregation in
-`dbo.vw_avg_kpi_feature`. The trend displays up to 12 periods through the
+`actual` values by project and period. Only Project–Jobsite pairs listed under
+SITES in Master Project are included in the dashboard and chart calculations.
+The trend displays up to 12 periods through the
 selected period and shows the achievement value at each point. The dashboard
 compares MTD and YTD against a 90% target;
 YTD is calculated as the average of each project's monthly averages

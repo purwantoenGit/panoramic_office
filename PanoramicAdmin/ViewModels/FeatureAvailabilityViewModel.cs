@@ -126,42 +126,54 @@ public sealed class FeatureAvailabilityViewModel(
                 .Include(project => project.Sites)
                 .ToListAsync();
             _masterProjectSites = masterProjects
-                .GroupBy(project => project.Name, StringComparer.OrdinalIgnoreCase)
+                .GroupBy(project => project.Name.Trim(), StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(
                     group => group.Key,
                     group => group.SelectMany(project => project.Sites)
-                        .Select(site => site.Name)
+                        .Select(site => site.Name.Trim())
                         .ToHashSet(StringComparer.OrdinalIgnoreCase),
                     StringComparer.OrdinalIgnoreCase);
 
             var records = db.FeatureAvailabilityRecords.AsNoTracking();
-            AvailableSites = await records
-                .Select(record => record.Site)
-                .Distinct()
-                .OrderBy(site => site)
+            var actualDimensions = await records
+                .Where(record => record.Actual.HasValue)
+                .Select(record => new FeatureAvailabilityDataDimension(
+                    record.Project,
+                    record.Site,
+                    record.Period))
                 .ToListAsync();
+            var configuredDimensions = actualDimensions
+                .Where(dimension => IsMasterProjectSite(dimension.Project, dimension.Site))
+                .ToList();
+            AvailableSites = configuredDimensions
+                .Select(dimension => dimension.Site)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(site => site, StringComparer.OrdinalIgnoreCase)
+                .ToList();
             if (!AvailableSites.Contains(SelectedSite, StringComparer.Ordinal))
             {
                 SelectedSite = string.Empty;
             }
 
-            var actualRecords = records.Where(record => record.Actual.HasValue);
-            var siteRecords = FilterBySite(actualRecords);
-            AvailablePeriods = await siteRecords
-                .Select(record => record.Period)
+            var siteDimensions = string.IsNullOrEmpty(SelectedSite)
+                ? configuredDimensions
+                : configuredDimensions.Where(dimension =>
+                    string.Equals(dimension.Site, SelectedSite, StringComparison.OrdinalIgnoreCase)).ToList();
+            AvailablePeriods = siteDimensions
+                .Select(dimension => dimension.Period)
                 .Distinct()
                 .OrderByDescending(period => period)
-                .ToListAsync();
+                .ToList();
             if (!AvailablePeriods.Contains(SelectedPeriod, StringComparer.Ordinal))
             {
                 SelectedPeriod = AvailablePeriods.FirstOrDefault() ?? string.Empty;
             }
 
-            AvailableProjects = await siteRecords
-                .Select(record => record.Project)
+            AvailableProjects = siteDimensions
+                .Select(dimension => dimension.Project)
                 .Distinct()
                 .OrderBy(project => project)
-                .ToListAsync();
+                .ToList();
             if (!AvailableProjects.Contains(SelectedProject, StringComparer.Ordinal))
             {
                 SelectedProject = string.Empty;
@@ -345,6 +357,10 @@ public sealed class FeatureAvailabilityViewModel(
             ? query
             : query.Where(record => record.Site == SelectedSite);
 
+    private bool IsMasterProjectSite(string project, string site) =>
+        _masterProjectSites.TryGetValue(project.Trim(), out var sites) &&
+        sites.Contains(site.Trim());
+
     private async Task LoadDashboardDataAsync(IQueryable<FeatureAvailabilityRecord> records)
     {
         if (string.IsNullOrEmpty(SelectedPeriod))
@@ -374,13 +390,27 @@ public sealed class FeatureAvailabilityViewModel(
             query = query.Where(record => record.Project == SelectedProject);
         }
 
-        var projectPeriodAverages = await query
-            .GroupBy(record => new { record.Period, record.Project })
-            .Select(group => new FeatureAvailabilityPoint(
+        var sitePeriodAverages = await query
+            .GroupBy(record => new { record.Period, record.Project, record.Site })
+            .Select(group => new FeatureAvailabilitySitePeriodAverage(
                 group.Key.Period,
                 group.Key.Project,
-                group.Average(record => record.Actual!.Value)))
+                group.Key.Site,
+                group.Average(record => record.Actual!.Value),
+                group.Count()))
             .ToListAsync();
+        var projectPeriodAverages = sitePeriodAverages
+            .Where(value => IsMasterProjectSite(value.Project, value.Site))
+            .GroupBy(value => new { value.Period, value.Project })
+            .Select(group =>
+            {
+                var recordCount = group.Sum(value => value.RecordCount);
+                return new FeatureAvailabilityPoint(
+                    group.Key.Period,
+                    group.Key.Project,
+                    group.Sum(value => value.Average * value.RecordCount) / recordCount);
+            })
+            .ToList();
 
         var mtdTrend = projectPeriodAverages
             .GroupBy(point => point.Period)
@@ -426,18 +456,23 @@ public sealed class FeatureAvailabilityViewModel(
             currentRecords = currentRecords.Where(record => record.Project == SelectedProject);
         }
 
-        var coverage = await currentRecords
-            .GroupBy(_ => 1)
-            .Select(group => new
-            {
-                Total = group.Count(),
-                Actual = group.Count(record => record.Actual.HasValue),
-                LastUpdatedAt = group.Max(record => record.UpdatedAt)
-            })
-            .FirstOrDefaultAsync();
-        MtdRecordCount = coverage?.Total ?? 0;
-        MtdActualCount = coverage?.Actual ?? 0;
-        LastUpdatedAt = coverage?.LastUpdatedAt;
+        var coverageGroups = await currentRecords
+            .GroupBy(record => new { record.Project, record.Site })
+            .Select(group => new FeatureAvailabilityCoverageGroup(
+                group.Key.Project,
+                group.Key.Site,
+                group.Count(),
+                group.Count(record => record.Actual.HasValue),
+                group.Max(record => record.UpdatedAt)))
+            .ToListAsync();
+        var configuredCoverage = coverageGroups
+            .Where(group => IsMasterProjectSite(group.Project, group.Site))
+            .ToList();
+        MtdRecordCount = configuredCoverage.Sum(group => group.RecordCount);
+        MtdActualCount = configuredCoverage.Sum(group => group.ActualCount);
+        LastUpdatedAt = configuredCoverage
+            .Select(group => group.LastUpdatedAt)
+            .Max();
 
         await LoadDetailRowsAsync(records);
     }
@@ -466,9 +501,7 @@ public sealed class FeatureAvailabilityViewModel(
                 group.Average(record => record.Actual)))
             .ToListAsync();
         _detailRows = siteValues
-            .Where(value =>
-                _masterProjectSites.TryGetValue(value.Project, out var sites) &&
-                sites.Contains(value.Site))
+            .Where(value => IsMasterProjectSite(value.Project, value.Site))
             .GroupBy(value => new { value.Project, value.Item, value.Period })
             .Select(group => new FeatureAvailabilityDetailRow(
                 group.Key.Project,
@@ -695,6 +728,19 @@ public sealed class FeatureAvailabilityViewModel(
     private void NotifyStateChanged() => StateChanged?.Invoke();
 
     private sealed record FeatureAvailabilityPoint(string Period, string Project, double Average);
+    private sealed record FeatureAvailabilityDataDimension(string Project, string Site, string Period);
+    private sealed record FeatureAvailabilitySitePeriodAverage(
+        string Period,
+        string Project,
+        string Site,
+        double Average,
+        int RecordCount);
+    private sealed record FeatureAvailabilityCoverageGroup(
+        string Project,
+        string Site,
+        int RecordCount,
+        int ActualCount,
+        DateTime? LastUpdatedAt);
     private sealed record FeatureAvailabilitySiteValue(
         string Project,
         string Item,
