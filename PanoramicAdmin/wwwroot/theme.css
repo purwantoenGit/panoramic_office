@@ -148,6 +148,32 @@ button.pr-card-open::after { content: ""; position: absolute; inset: 0; z-index:
 }
 .pr-dark input[type="date"] { color-scheme: dark; }
 
+/* Daftar pilihan project di Project Issue (dirender di luar halaman, jadi tidak bisa scoped CSS) */
+.pi-project-popover { margin-top: 8px; border: 1px solid #e8ebf5; border-radius: 18px !important; box-shadow: 0 24px 48px -18px rgba(28, 37, 64, .35) !important; }
+.pi-project-popover .mud-list { max-height: 340px; padding: 8px; }
+.pi-project-popover .mud-list-item { margin-bottom: 2px; padding: 6px 8px; border-radius: 12px; }
+.pi-project-popover .mud-list-item:hover,
+.pi-project-popover .mud-selected-item { background: #eef2fd !important; }
+
+/* Rangka dialog Tambah/Edit Project Issue (isinya memakai scoped CSS) */
+.pi-form-dialog { overflow: hidden; border-radius: 24px !important; }
+.pi-form-dialog .mud-dialog-title { padding: 0; border: 0; }
+.pi-form-dialog .mud-dialog-content { margin: 0; padding: 0; }
+.pi-form-dialog .mud-dialog-actions { display: none; }
+@media (max-width: 760px) {
+    .pi-form-dialog .mud-dialog-content { max-height: calc(100vh - 140px); overflow-y: auto; }
+}
+
+/* Daftar pilihan dan kalender pada form Project Issue (dirender di luar dialog) */
+.pf-popover, .pf-calendar { margin-top: 8px; overflow: hidden; border: 1px solid #e8ebf5; border-radius: 18px !important; box-shadow: 0 24px 48px -18px rgba(28, 37, 64, .35) !important; }
+.pf-popover .mud-list { max-height: 300px; padding: 8px; }
+.pf-popover .mud-list-item { margin-bottom: 2px; padding: 6px 8px; border-radius: 12px; }
+.pf-popover .mud-list-item:hover,
+.pf-popover .mud-selected-item { background: #eef2fd !important; }
+.pf-calendar .mud-picker-datepicker-toolbar { background: linear-gradient(135deg, #1c2f6b, #2f4aa3) !important; }
+.pf-calendar .mud-day { border-radius: 11px; font-weight: 600; }
+.pf-calendar .mud-day.mud-selected { box-shadow: 0 8px 16px -8px #263c7f; }
+
 /* Warna jenis agenda (Daily Agenda) */
 .pr-layout { --agenda-nr: #c2410c; --agenda-r: #263c7f; --agenda-nr-badge: #c2410c; --agenda-r-badge: #263c7f; }
 .pr-layout.pr-dark { --agenda-nr: #ff9a56; --agenda-r: #a9bbff; --agenda-r-badge: #4a67c4; }

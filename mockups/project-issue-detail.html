@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contoh Desain - Detail Project Issue</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font:13.5px/1.5 "Segoe UI",Roboto,Arial,sans-serif;background:#eef1f8;color:#161e38;padding:28px 18px}
+  button,textarea{font:inherit;color:inherit}
+  button{cursor:pointer;border:0;background:none}
+  :focus-visible{outline:2px solid #4468e8;outline-offset:2px}
+  .wrap{max-width:920px;margin:auto}
+  .switch{display:inline-flex;gap:4px;padding:4px;background:#fff;border-radius:14px;margin:10px 0 18px}
+  .switch button{padding:8px 16px;border-radius:11px;font-weight:600;color:#6b7591}
+  .switch .on{background:#263c7f;color:#fff}
+  .item{background:#fff;border-radius:18px;margin-bottom:10px;box-shadow:0 12px 28px -24px #1c2540}
+  .row{display:flex;gap:14px;align-items:center;width:100%;padding:15px 18px;text-align:left}
+  .row b{flex:1}
+  .row span{color:#6b7591}
+  small{color:#6b7591}
+
+  .detail{border-radius:0 0 18px 18px;overflow:hidden;animation:in .25s ease-out}
+  @keyframes in{from{opacity:0;transform:translateY(-6px)}}
+  .hero{display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding:20px 22px;color:#fff;
+        background:radial-gradient(circle at 90% 0,#5d7df0 0,transparent 45%),linear-gradient(135deg,#1c2f6b,#2f4aa3)}
+  .hero h2{font-size:17px;line-height:1.35}
+  .hero .info{flex:1;min-width:220px}
+  .hero .tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}
+  .glass{padding:3px 11px;border-radius:99px;background:#ffffff24;font-size:12px}
+  .ring{width:70px;height:70px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#f7c400 var(--p),#ffffff2e 0);transition:.3s}
+  .ring i{width:56px;height:56px;border-radius:50%;background:#243a85;display:grid;place-items:center;font-style:normal;font-weight:800}
+  .plans{padding:16px 18px;background:#f7f8fd}
+  .plan{background:#fff;border-radius:16px;margin-bottom:10px;box-shadow:0 8px 22px -20px #1c2540}
+  .plan summary{display:flex;gap:12px;align-items:center;padding:13px 15px;cursor:pointer;list-style:none}
+  .plan summary::-webkit-details-marker{display:none}
+  .letter{width:36px;height:36px;flex:none;border-radius:12px;display:grid;place-items:center;font-weight:800;color:var(--c);background:color-mix(in srgb,var(--c) 13%,#fff)}
+  .plan summary b{flex:1;font-weight:600}
+  .pill{padding:3px 11px;border-radius:99px;font-size:11.5px;font-weight:700;color:var(--c);background:color-mix(in srgb,var(--c) 12%,#fff)}
+  .chev{color:#98a1bb;transition:transform .2s}
+  details[open] .chev{transform:rotate(180deg)}
+  .body{padding:2px 15px 15px 63px}
+  .label{display:block;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#98a1bb;margin:10px 0 6px}
+  .seg{display:inline-flex;flex-wrap:wrap;gap:3px;padding:3px;background:#f0f2f9;border-radius:12px}
+  .seg button{padding:6px 13px;border-radius:9px;font-size:12.5px;font-weight:600;color:#6b7591}
+  .seg .on{background:#fff;color:var(--c);box-shadow:0 4px 10px -6px #1c2540}
+  textarea{width:100%;min-height:62px;resize:vertical;padding:10px 12px;border:1px solid transparent;border-radius:12px;background:#f3f5fb}
+  textarea:focus{outline:0;border-color:#4468e8;background:#fff;box-shadow:0 0 0 4px #4468e822}
+  .people{display:flex;gap:8px;flex-wrap:wrap}
+  .person{display:flex;align-items:center;gap:8px;padding:5px 6px 5px 5px;background:#f3f5fb;border-radius:99px}
+  .av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff;background:linear-gradient(135deg,#5b7cf0,#263c7f)}
+  .send{padding:3px 10px;border-radius:99px;background:#fff;font-size:11.5px;font-weight:700;color:#2f55c4}
+  .send.wa{color:#1d7a4d}
+  .foot{display:flex;gap:10px;justify-content:flex-end;align-items:center;padding:13px 18px;background:#fff;border-top:1px solid #edf0f7}
+  .btn{padding:9px 18px;border-radius:99px;font-weight:700;background:#f0f2f9}
+  .btn.main{background:linear-gradient(135deg,#4468e8,#263c7f);color:#fff;box-shadow:0 12px 22px -12px #263c7f}
+  .btn:disabled{opacity:.4;cursor:default;box-shadow:none}
+  .overlay{position:fixed;inset:0;display:none;place-items:center;padding:18px;background:#0d163399;backdrop-filter:blur(5px)}
+  .overlay.show{display:grid}
+  .modal{width:min(760px,100%);max-height:90vh;display:flex;flex-direction:column;border-radius:24px;overflow:hidden;background:#fff;box-shadow:0 40px 80px -30px #000}
+  .modal .detail{display:flex;flex-direction:column;min-height:0;border-radius:0}
+  .modal .plans{overflow:auto}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);padding:10px 18px;border-radius:99px;background:#161e38;color:#fff;display:none;z-index:5}
+  @media(max-width:600px){.body{padding-left:15px}.row span{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 style="font-size:20px">Detail Project Issue: pilih gaya tampilan</h1>
+  <small>Semua data hanya contoh. Klik salah satu issue.</small><br>
+  <div class="switch" id="switch">
+    <button class="on" data-mode="popup">Popup di tengah</button><button data-mode="inline">Muncul di bawah</button>
+  </div>
+  <div id="list"></div>
+</div>
+<div class="overlay" id="overlay"><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const colors = {Open:"#2563c9",Progress:"#c26a00",Hold:"#7c3aed",Done:"#168054"};
+const issues = [
+  {title:"Integrasi data sensor ke dashboard utama",project:"Project Alpha",due:"12 Des 2026",plans:[
+    {text:"Validasi format data dari perangkat",status:"Done",note:"Format sudah disepakati.",pics:["Andi Contoh","Bela Contoh"]},
+    {text:"Uji kirim data selama 7 hari",status:"Progress",note:"",pics:["Citra Contoh"]},
+    {text:"Susun panduan pemakaian",status:"Open",note:"",pics:["Dodi Contoh"]}]},
+  {title:"Perbaikan jaringan di area pengisian",project:"Project Beta",due:"20 Des 2026",plans:[
+    {text:"Survei titik lemah sinyal",status:"Done",note:"",pics:["Eka Contoh"]},
+    {text:"Pemasangan access point tambahan",status:"Hold",note:"Menunggu material.",pics:["Andi Contoh"]}]}
+];
+let mode = "popup", current = null, draft = null, dirty = false;
+const $ = id => document.getElementById(id);
+const initials = n => n.split(" ").map(w => w[0]).join("");
+const done = i => i.plans.filter(p => p.status === "Done").length;
+const percent = i => Math.round(done(i) / i.plans.length * 100);
+
+function detail(){
+  const i = draft;
+  return `<div class="detail"><div class="hero">
+      <div class="ring" id="ring" style="--p:${percent(i)}%"><i id="pct">${percent(i)}%</i></div>
+      <div class="info"><h2>${i.title}</h2><div class="tags"><span class="glass">${i.project}</span><span class="glass">Due ${i.due}</span><span class="glass" id="count">${done(i)} dari ${i.plans.length} rencana selesai</span></div></div>
+      <button class="glass" data-close>Tutup ✕</button></div>
+    <div class="plans">${i.plans.map((p,n) => `<details class="plan" id="plan${n}" style="--c:${colors[p.status]}" ${p.status!=="Done"?"open":""}>
+      <summary><span class="letter">${"ABCDE"[n]}</span><b>${p.text}</b><span class="pill">${p.status}</span><span class="chev">▾</span></summary>
+      <div class="body"><span class="label">Status</span><div class="seg">${Object.keys(colors).map(s => `<button class="${s===p.status?"on":""}" data-status="${s}" data-plan="${n}">${s}</button>`).join("")}</div>
+        <span class="label">Feedback</span><textarea data-note="${n}" placeholder="Tulis perkembangan terbaru...">${p.note}</textarea>
+        <span class="label">PIC</span><div class="people">${p.pics.map(x => `<div class="person"><span class="av">${initials(x)}</span>${x}<button class="send wa" data-demo="Kirim WA">WA</button><button class="send" data-demo="Kirim email">Email</button></div>`).join("")}</div>
+      </div></details>`).join("")}</div>
+    <div class="foot"><small id="hint" style="margin-right:auto">${dirty?"Ada perubahan belum disimpan":"Ubah status atau feedback langsung di sini"}</small>
+      <button class="btn" data-demo="Form edit lengkap">Edit lengkap</button><button class="btn main" id="save" data-save ${dirty?"":"disabled"}>Simpan</button></div></div>`;
+}
+function render(){
+  $("list").innerHTML = issues.map((i,n) => `<div class="item"><button class="row" data-open="${n}"><b>${i.title}</b><span>${i.project}</span><span>${percent(i)}%</span></button>${mode==="inline"&&current===n?detail():""}</div>`).join("");
+  $("overlay").classList.toggle("show", mode==="popup" && current!==null);
+  $("modal").innerHTML = mode==="popup" && current!==null ? detail() : "";
+}
+function markDirty(){ dirty = true; $("save").disabled = false; $("hint").textContent = "Ada perubahan belum disimpan"; }
+let timer;
+function toast(t){ $("toast").textContent = t; $("toast").style.display="block"; clearTimeout(timer); timer=setTimeout(()=>$("toast").style.display="none",2000); }
+function close(){ if(dirty && !confirm("Buang perubahan yang belum disimpan?")) return false; current=null; dirty=false; render(); return true; }
+function open(n){ draft = JSON.parse(JSON.stringify(issues[n])); current = n; dirty = false; render(); }
+
+document.addEventListener("input", e => { if(e.target.dataset.note!==undefined){ draft.plans[e.target.dataset.note].note = e.target.value; markDirty(); }});
+document.addEventListener("keydown", e => { if(e.key==="Escape" && current!==null) close(); });
+document.addEventListener("click", e => {
+  if(e.target.id==="overlay") return close();
+  const t = e.target.closest("button"); if(!t) return;
+  const d = t.dataset;
+  if(d.mode){ if(current!==null && !close()) return; mode=d.mode; [...$("switch").children].forEach(b=>b.classList.toggle("on",b===t)); render(); }
+  else if(d.open!==undefined){ const n=+d.open; if(current===n) return close(); if(current!==null && !close()) return; open(n); }
+  else if(d.status){
+    // Diperbarui di tempat agar posisi scroll dan kartu yang terbuka tidak berubah
+    draft.plans[d.plan].status = d.status;
+    const card = t.closest(".plan"); card.style.setProperty("--c",colors[d.status]); card.querySelector(".pill").textContent=d.status;
+    [...t.parentNode.children].forEach(b=>b.classList.toggle("on",b===t));
+    $("ring").style.setProperty("--p",percent(draft)+"%"); $("pct").textContent=percent(draft)+"%";
+    $("count").textContent=`${done(draft)} dari ${draft.plans.length} rencana selesai`; markDirty();
+  }
+  else if(d.save!==undefined){ issues[current]=JSON.parse(JSON.stringify(draft)); dirty=false; render(); toast("Contoh: perubahan disimpan"); }
+  else if(d.close!==undefined) close();
+  else if(d.demo) toast("Contoh saja: " + d.demo);
+});
+render();
+</script>
+</body>
+</html>

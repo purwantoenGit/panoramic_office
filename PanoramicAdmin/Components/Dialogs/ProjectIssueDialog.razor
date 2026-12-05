@@ -1,240 +1,251 @@
+@using PanoramicAdmin.Models
 @using PanoramicAdmin.ViewModels
 
-<MudDialog Class="add-project-dialog">
+<MudDialog Class="pi-form-dialog">
     <TitleContent>
-        <div class="project-issue-dialog-header">
-            <div class="project-issue-dialog-icon">
-                <MudIcon Icon="@Icons.Material.Filled.BugReport" />
-            </div>
-            <div class="project-issue-dialog-heading">
-                <MudText Typo="Typo.h6" Class="add-project-title">@Title</MudText>
-                <MudText Typo="Typo.caption" Class="add-project-subtitle">
-                    Kelola detail issue dan rencana tindak lanjut dalam satu tempat.
-                </MudText>
-            </div>
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
-                     Class="project-issue-dialog-mode">
-                @(InitialValue is null ? "ISSUE BARU" : "EDIT ISSUE")
-            </MudChip>
+        <div class="pf-hero">
+            <h2>@Title</h2>
+            <span>Status issue dihitung otomatis dari Action Plan.</span>
         </div>
     </TitleContent>
     <DialogContent>
-        <div class="project-issue-dialog-content">
-            <MudPaper Class="project-issue-overview-panel" Elevation="0">
-                <div class="project-issue-section-heading">
-                    <span class="project-issue-section-icon">
-                        <MudIcon Icon="@Icons.Material.Filled.Tune" />
-                    </span>
-                    <div>
-                        <MudText Typo="Typo.subtitle1" Class="project-issue-section-title">
-                            Informasi utama
-                        </MudText>
-                        <MudText Typo="Typo.caption" Class="project-issue-section-hint">
-                            Tentukan project, status, dan konteks issue.
-                        </MudText>
-                    </div>
-                </div>
-                <MudGrid Spacing="2">
-                    <MudItem xs="12" sm="6">
-                        <MudSelect T="int?" @bind-Value="_projectId" Label="Project"
-                                   Placeholder="Pilih project..." Variant="Variant.Outlined"
-                                   Margin="Margin.Dense" Required="true" RequiredError="Pilih Project."
-                                   Disabled="@(Projects.Length == 0)">
-                            @foreach (var item in Projects)
-                            {
-                                <MudSelectItem T="int?" Value="@((int?)item.Id)">@item.Name</MudSelectItem>
-                            }
-                        </MudSelect>
-                    </MudItem>
-                    <MudItem xs="12" sm="6">
-                        <MudSelect T="string" @bind-Value="_statusProject" Label="Status Project"
-                                   Variant="Variant.Outlined" Margin="Margin.Dense" Required="true"
-                                   RequiredError="Pilih Status Project."
-                                   Disabled="@(ProjectStatuses.Length == 0)">
-                            @foreach (var status in ProjectStatuses)
-                            {
-                                <MudSelectItem T="string" Value="@status">@status</MudSelectItem>
-                            }
-                        </MudSelect>
-                    </MudItem>
-                    <MudItem xs="12" sm="6">
-                        <MudDatePicker @bind-Date="_tanggal" Label="Tanggal" Variant="Variant.Outlined"
-                                       Margin="Margin.Dense" Required="true" DateFormat="dd/MM/yyyy" />
-                    </MudItem>
-                    <MudItem xs="12" sm="6">
-                        <MudDatePicker @bind-Date="_dueDate" Label="Due Date" Variant="Variant.Outlined"
-                                       Margin="Margin.Dense" DateFormat="dd/MM/yyyy" Clearable="true" />
-                    </MudItem>
-                    <MudItem xs="12">
-                        <MudAutocomplete T="string" Value="@_strategicActionName"
-                                         ValueChanged="OnStrategicActionNameChanged"
-                                         SearchFunc="SearchStrategicActionsAsync"
-                                         Label="Strategic Action" Placeholder="Pilih atau ketik Strategic Action baru..."
-                                         HelperText="Nama baru akan ditambahkan ke Master Strategic Action saat issue disimpan."
-                                         Variant="Variant.Outlined" Margin="Margin.Dense"
-                                         Required="true" RequiredError="Pilih atau isi Strategic Action."
-                                         MinCharacters="0" MaxItems="20" Clearable="true"
-                                         ResetValueOnEmptyText="true" Immediate="true" CoerceValue="true"
-                                         MaxLength="200" />
-                    </MudItem>
-                </MudGrid>
-            </MudPaper>
+        <div class="pf">
+            <div class="pf-split">
+                <div class="pf-left">
+                    <span class="pf-label">Strategic Action</span>
+                    <MudAutocomplete T="string" Value="@_strategicActionName"
+                                     ValueChanged="OnStrategicActionNameChanged"
+                                     SearchFunc="SearchStrategicActionsAsync"
+                                     Placeholder="Pilih atau ketik yang baru..."
+                                     Variant="Variant.Outlined" Margin="Margin.Dense"
+                                     MinCharacters="0" MaxItems="20" Clearable="true"
+                                     ResetValueOnEmptyText="true" Immediate="true" CoerceValue="true"
+                                     MaxLength="200" aria-label="Strategic Action"
+                                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Rounded.Flag"
+                                     PopoverClass="pf-popover">
+                        <ItemTemplate Context="name">
+                            <div class="pf-option">
+                                <span class="pf-option-icon"><MudIcon Icon="@Icons.Material.Rounded.Flag" /></span>
+                                <span class="pf-option-text">@name</span>
+                            </div>
+                        </ItemTemplate>
+                    </MudAutocomplete>
 
-            <section class="project-action-plan-section">
-                <div class="project-action-plan-heading">
-                    <div class="project-action-plan-heading-copy">
-                        <span class="project-issue-section-icon project-action-plan-section-icon">
-                            <MudIcon Icon="@Icons.Material.Filled.Assignment" />
-                        </span>
-                        <div>
-                            <MudText Typo="Typo.subtitle1" Class="project-action-plan-title">
-                                Action Plan
-                            </MudText>
-                            <MudText Typo="Typo.caption" Class="project-action-plan-hint">
-                                Setiap rencana memiliki Issuer, PIC, status, dan feedback sendiri.
-                            </MudText>
+                    <span class="pf-label">Project</span>
+                    @if (Projects.Length <= ChipLimit)
+                    {
+                        <div class="pf-chips">
+                            @foreach (var project in Projects)
+                            {
+                                <button type="button" @key="project.Id"
+                                        class="@($"pf-chip {(_projectId == project.Id ? "active" : "")}")"
+                                        aria-pressed="@(_projectId == project.Id ? "true" : "false")"
+                                        @onclick="@(() => _projectId = project.Id)">
+                                    <MudIcon Icon="@ProjectLogoCatalog.GetIcon(project.LogoIcon)" />
+                                    @project.Name
+                                </button>
+                            }
                         </div>
-                    </div>
-                    <div class="project-action-plan-heading-actions">
-                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
-                                 Class="project-action-plan-count">
-                            @_actionPlans.Count rencana
-                        </MudChip>
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary"
-                                   StartIcon="@Icons.Material.Filled.Add"
-                                   OnClick="AddActionPlan">
-                            Tambah rencana
-                        </MudButton>
+                    }
+                    else
+                    {
+                        <MudAutocomplete T="ReferenceOption" Value="@Projects.FirstOrDefault(item => item.Id == _projectId)"
+                                         ValueChanged="@(project => _projectId = project?.Id)"
+                                         SearchFunc="SearchProjectsAsync" ToStringFunc="OptionToString"
+                                         Placeholder="Ketik nama project..." Variant="Variant.Outlined"
+                                         Margin="Margin.Dense" MinCharacters="0" MaxItems="200" Clearable="true"
+                                         ResetValueOnEmptyText="true" aria-label="Project"
+                                         Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Rounded.FolderOpen"
+                                         PopoverClass="pf-popover">
+                            <ItemTemplate Context="project">
+                                <div class="pf-option">
+                                    <span class="pf-option-icon"><MudIcon Icon="@ProjectLogoCatalog.GetIcon(project.LogoIcon)" /></span>
+                                    <span class="pf-option-text">@project.Name</span>
+                                    @if (project.Id == _projectId)
+                                    {
+                                        <MudIcon Icon="@Icons.Material.Rounded.CheckCircle" Color="Color.Primary" Size="Size.Small" />
+                                    }
+                                </div>
+                            </ItemTemplate>
+                        </MudAutocomplete>
+                    }
+
+                    <span class="pf-label">Issuer utama</span>
+                    <MudAutocomplete T="ReferenceOption" Value="@FindPic(_defaultIssuerId)"
+                                     ValueChanged="SetDefaultIssuer"
+                                     SearchFunc="SearchPicsAsync" ToStringFunc="OptionToString"
+                                     Placeholder="Ketik nama issuer..." Variant="Variant.Outlined"
+                                     Margin="Margin.Dense" MinCharacters="0" MaxItems="20" Clearable="true"
+                                     ResetValueOnEmptyText="true" aria-label="Issuer utama"
+                                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Rounded.Person"
+                                     PopoverClass="pf-popover">
+                        <ItemTemplate Context="pic">
+                            <div class="pf-option">
+                                <span class="pf-option-avatar">@GetInitials(pic.Name)</span>
+                                <span class="pf-option-text">@pic.Name</span>
+                            </div>
+                        </ItemTemplate>
+                    </MudAutocomplete>
+                    <small>Dipakai untuk rencana baru. Bisa diganti per rencana.</small>
+
+                    <span class="pf-label">Tanggal</span>
+                    <MudDatePicker @bind-Date="_tanggal" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                   DateFormat="dd/MM/yyyy" aria-label="Tanggal" PopoverClass="pf-calendar"
+                                   Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Rounded.CalendarMonth" />
+
+                    <span class="pf-label">Due date</span>
+                    <MudDatePicker @bind-Date="_dueDate" Variant="Variant.Outlined" Margin="Margin.Dense"
+                                   DateFormat="dd/MM/yyyy" Clearable="true" aria-label="Due date" PopoverClass="pf-calendar"
+                                   Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Rounded.EventAvailable" />
+                    <div class="pf-chips">
+                        <button type="button" class="pf-chip" @onclick="@(() => SetDueDate(date => date.AddDays(7)))">+1 minggu</button>
+                        <button type="button" class="pf-chip" @onclick="@(() => SetDueDate(date => date.AddDays(14)))">+2 minggu</button>
+                        <button type="button" class="pf-chip" @onclick="@(() => SetDueDate(date => date.AddMonths(1)))">+1 bulan</button>
                     </div>
                 </div>
-                <div class="project-action-plan-list">
+
+                <div class="pf-right">
+                    <span class="pf-label">Action Plan (@_actionPlans.Count)</span>
+                    <div class="pf-quick">
+                        <input type="text" @bind="_newPlanText" @bind:event="oninput" @onkeydown="OnQuickAddKeyDown"
+                               placeholder="Ketik rencana lalu tekan Enter..." aria-label="Rencana baru" />
+                        <button type="button" class="pf-btn primary" @onclick="AddActionPlan"
+                                disabled="@string.IsNullOrWhiteSpace(_newPlanText)">Tambah</button>
+                    </div>
+
+                    @if (_actionPlans.Count == 0)
+                    {
+                        <div class="pf-empty">Belum ada rencana. Ketik di kotak atas lalu tekan Enter.</div>
+                    }
                     @for (var i = 0; i < _actionPlans.Count; i++)
                     {
-                        var actionPlan = _actionPlans[i];
-                        var actionPlanLabel = ProjectIssueLabels.GetActionPlanLetter(i);
-                        <MudPaper @key="actionPlan" Class="project-action-plan-form" Elevation="0">
-                            <div class="project-action-plan-form-heading">
-                                <div class="project-action-plan-form-title-wrap">
-                                    <span class="project-action-plan-letter">@actionPlanLabel</span>
-                                    <div>
-                                        <MudText Typo="Typo.subtitle2" Class="project-action-plan-form-title">
-                                            Rencana @actionPlanLabel
-                                        </MudText>
-                                        <MudText Typo="Typo.caption" Class="project-action-plan-form-subtitle">
-                                            Isi langkah dan penanggung jawab.
-                                        </MudText>
+                        var plan = _actionPlans[i];
+                        var expanded = _openPlan == plan;
+                        var complete = IsComplete(plan);
+                        <div @key="plan" class="@($"pf-plan {(expanded ? "open" : "")}")">
+                            <button type="button" class="pf-plan-head" aria-expanded="@(expanded ? "true" : "false")"
+                                    @onclick="@(() => _openPlan = expanded ? null : plan)">
+                                <span class="@($"pf-num {(complete ? "ok" : "")}")">@(i + 1)</span>
+                                <span class="pf-plan-title">
+                                    @(string.IsNullOrWhiteSpace(plan.ActionPlan) ? "(belum diisi)" : plan.ActionPlan)
+                                </span>
+                                @if (complete)
+                                {
+                                    <small>@plan.PicIds.Count PIC · @plan.Status</small>
+                                }
+                                else
+                                {
+                                    <span class="pf-missing">Lengkapi</span>
+                                }
+                            </button>
+
+                            @if (expanded)
+                            {
+                                <div class="pf-plan-body">
+                                    <span class="pf-label">Rencana</span>
+                                    <textarea @bind="plan.ActionPlan" @bind:event="oninput" aria-label="Isi rencana"></textarea>
+
+                                    <span class="pf-label">PIC (klik untuk memilih)</span>
+                                    <div class="pf-chips">
+                                        @foreach (var pic in GetPicChoices(plan))
+                                        {
+                                            var selected = plan.PicIds.Contains(pic.Id);
+                                            <button type="button" @key="pic.Id"
+                                                    class="@($"pf-chip {(selected ? "active" : "")}")"
+                                                    aria-pressed="@(selected ? "true" : "false")"
+                                                    @onclick="@(() => TogglePic(plan, pic.Id))">@pic.Name</button>
+                                        }
                                     </div>
-                                </div>
-                                <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline"
-                                               Color="Color.Error" Size="Size.Small"
-                                               Class="project-action-plan-remove"
-                                               Disabled="@(_actionPlans.Count == 1)"
-                                               OnClick="@(() => RemoveActionPlan(actionPlan))"
-                                               aria-label="@($"Hapus Action Plan {actionPlanLabel}")" />
-                            </div>
-                            <MudGrid Spacing="2">
-                                <MudItem xs="12">
-                                    <MudTextField T="string" @bind-Value="actionPlan.ActionPlan"
-                                                  Label="Action Plan" Variant="Variant.Outlined"
-                                                  Placeholder="Tuliskan langkah konkret yang akan dilakukan..."
-                                                  Margin="Margin.Dense" Required="true" Lines="3"
-                                                  Class="project-issue-text-field project-issue-action-plan-input" />
-                                </MudItem>
-                                <MudItem xs="12" sm="6">
-                                    <MudAutocomplete T="ReferenceOption" Value="@GetActionPlanIssuer(actionPlan)"
-                                                     ValueChanged="@(pic => SetActionPlanIssuer(actionPlan, pic))"
-                                                     SearchFunc="SearchPicsAsync" ToStringFunc="PicToString"
-                                                     Label="Issuer" Placeholder="Ketik nama Issuer..."
-                                                     Variant="Variant.Outlined" Margin="Margin.Dense"
-                                                     Required="true" RequiredError="Pilih Issuer untuk Action Plan ini."
-                                                     MinCharacters="1" MaxItems="20" Clearable="true"
-                                                     ResetValueOnEmptyText="true" Immediate="true"
-                                                     Disabled="@(Pics.Length == 0)" />
-                                </MudItem>
-                                <MudItem xs="12" sm="6">
-                                    <MudSelect T="string" @bind-Value="actionPlan.Status" Label="Status"
-                                               Variant="Variant.Outlined" Margin="Margin.Dense"
-                                               Required="true" RequiredError="Pilih Status untuk Action Plan ini."
-                                               Disabled="@(ProjectStatuses.Length == 0)">
+                                    @if (Pics.Length > ChipLimit)
+                                    {
+                                        <MudAutocomplete T="ReferenceOption" Value="@((ReferenceOption?)null)"
+                                                         ValueChanged="@(pic => AddPic(plan, pic))"
+                                                         SearchFunc="SearchPicsAsync" ToStringFunc="OptionToString"
+                                                         Placeholder="Cari PIC lain..." Variant="Variant.Outlined"
+                                                         Margin="Margin.Dense" MinCharacters="1" MaxItems="20"
+                                                         ResetValueOnEmptyText="true" aria-label="Cari PIC"
+                                                         Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Rounded.PersonSearch"
+                                                         PopoverClass="pf-popover">
+                                            <ItemTemplate Context="pic">
+                                                <div class="pf-option">
+                                                    <span class="pf-option-avatar">@GetInitials(pic.Name)</span>
+                                                    <span class="pf-option-text">@pic.Name</span>
+                                                    @if (plan.PicIds.Contains(pic.Id))
+                                                    {
+                                                        <MudIcon Icon="@Icons.Material.Rounded.CheckCircle" Color="Color.Primary" Size="Size.Small" />
+                                                    }
+                                                </div>
+                                            </ItemTemplate>
+                                        </MudAutocomplete>
+                                    }
+
+                                    <span class="pf-label">Status</span>
+                                    <div class="pf-chips">
                                         @foreach (var status in ProjectStatuses)
                                         {
-                                            <MudSelectItem T="string" Value="@status">@status</MudSelectItem>
-                                        }
-                                    </MudSelect>
-                                </MudItem>
-                                <MudItem xs="12">
-                                    <div class="project-action-plan-pic-section">
-                                        <MudAutocomplete T="ReferenceOption" Value="@actionPlan.PendingPic"
-                                                         ValueChanged="@(pic => AddActionPlanPic(actionPlan, pic))"
-                                                         SearchFunc="@((string value, CancellationToken cancellationToken) =>
-                                                             SearchActionPlanPicsAsync(actionPlan, value, cancellationToken))"
-                                                         ToStringFunc="PicToString"
-                                                         Label="PIC" Placeholder="Ketik nama PIC untuk ditambahkan..."
-                                                         Variant="Variant.Outlined" Margin="Margin.Dense"
-                                                         MinCharacters="1" MaxItems="20" Clearable="true"
-                                                         ResetValueOnEmptyText="true" Immediate="true"
-                                                         Disabled="@(Pics.Length == 0)" />
-                                        @if (GetSelectedPics(actionPlan).Any())
-                                        {
-                                            <div class="project-action-plan-pic-list">
-                                                @foreach (var pic in GetSelectedPics(actionPlan))
-                                                {
-                                                    <MudChip T="string" @key="pic.Id" Size="Size.Small"
-                                                             Variant="Variant.Outlined" Color="Color.Primary"
-                                                             OnClose="@(() => RemoveActionPlanPic(actionPlan, pic.Id))">
-                                                        @pic.Name
-                                                    </MudChip>
-                                                }
-                                            </div>
-                                        }
-                                        else
-                                        {
-                                            <MudText Typo="Typo.caption" Class="project-action-plan-pic-hint">
-                                                Pilih minimal satu PIC untuk rencana ini.
-                                            </MudText>
+                                            <button type="button" @key="status"
+                                                    class="@($"pf-chip {ProjectIssueStatusRule.GetKind(status)} {(plan.Status == status ? "active" : "")}")"
+                                                    aria-pressed="@(plan.Status == status ? "true" : "false")"
+                                                    @onclick="@(() => plan.Status = status)">@status</button>
                                         }
                                     </div>
-                                </MudItem>
-                                <MudItem xs="12">
-                                    <MudTextField T="string" @bind-Value="actionPlan.Feedback"
-                                                  Label="Feedback" Variant="Variant.Outlined"
-                                                  Placeholder="Catat perkembangan, hasil, kendala, atau tindak lanjut..."
-                                                  Margin="Margin.Dense" Lines="3"
-                                                  Class="project-issue-text-field project-issue-feedback-input" />
-                                </MudItem>
-                            </MudGrid>
-                        </MudPaper>
+
+                                    <span class="pf-label">Issuer</span>
+                                    <MudAutocomplete T="ReferenceOption" Value="@FindPic(plan.IssuerPicId)"
+                                                     ValueChanged="@(pic => plan.IssuerPicId = pic?.Id ?? 0)"
+                                                     SearchFunc="SearchPicsAsync" ToStringFunc="OptionToString"
+                                                     Placeholder="Ketik nama issuer..." Variant="Variant.Outlined"
+                                                     Margin="Margin.Dense" MinCharacters="0" MaxItems="20"
+                                                     Clearable="true" ResetValueOnEmptyText="true" aria-label="Issuer"
+                                                     Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Rounded.Person"
+                                                     PopoverClass="pf-popover">
+                                        <ItemTemplate Context="pic">
+                                            <div class="pf-option">
+                                                <span class="pf-option-avatar">@GetInitials(pic.Name)</span>
+                                                <span class="pf-option-text">@pic.Name</span>
+                                            </div>
+                                        </ItemTemplate>
+                                    </MudAutocomplete>
+
+                                    <span class="pf-label">Feedback (opsional)</span>
+                                    <textarea @bind="plan.Feedback" @bind:event="oninput" aria-label="Feedback"></textarea>
+
+                                    <button type="button" class="pf-remove" @onclick="@(() => RemoveActionPlan(plan))">
+                                        Hapus rencana ini
+                                    </button>
+                                </div>
+                            }
+                        </div>
                     }
                 </div>
-            </section>
+            </div>
 
-            @if (ProjectStatuses.Length == 0)
-            {
-                <MudAlert Severity="Severity.Warning" Dense="true" Class="project-issue-dialog-alert">
-                    Belum ada Status Project aktif. Tambahkan atau aktifkan pilihan di
-                    <MudLink Href="/master-issue">Master Issue</MudLink>.
-                </MudAlert>
-            }
-            @if (_validationMessage is not null)
-            {
-                <MudAlert Severity="Severity.Warning" Dense="true" Class="project-issue-dialog-alert">
-                    @_validationMessage
-                </MudAlert>
-            }
+            <div class="pf-foot">
+                <span class="pf-hint">
+                    @if (ProjectStatuses.Length == 0)
+                    {
+                        <text>Belum ada status aktif di <a href="/master-issue">Master Issue</a>.</text>
+                    }
+                    else if (GetMissing() is { Count: > 0 } missing)
+                    {
+                        <text>Belum lengkap: @string.Join(", ", missing)</text>
+                    }
+                    else
+                    {
+                        <text>Siap disimpan · status issue: <strong>@GetIssueStatus()</strong></text>
+                    }
+                </span>
+                <button type="button" class="pf-btn" @onclick="Cancel">Batal</button>
+                <button type="button" class="pf-btn primary" @onclick="Save"
+                        disabled="@(ProjectStatuses.Length == 0 || GetMissing().Count > 0)">Simpan Issue</button>
+            </div>
         </div>
     </DialogContent>
-    <DialogActions>
-        <div class="add-project-actions">
-            <MudButton Variant="Variant.Text" Color="Color.Default" OnClick="Cancel">Batal</MudButton>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Save"
-                       StartIcon="@Icons.Material.Filled.Check" Class="add-project-save">
-                Simpan Issue
-            </MudButton>
-        </div>
-    </DialogActions>
 </MudDialog>
 
 @code {
+    private const int ChipLimit = 8;
+
     [CascadingParameter]
     private IMudDialogInstance MudDialog { get; set; } = default!;
 
@@ -246,19 +257,20 @@
     [Parameter] public string[] ProjectStatuses { get; set; } = [];
 
     private int? _projectId;
-    private string _statusProject = string.Empty;
+    private int _defaultIssuerId;
     private DateTime? _tanggal = DateTime.Today;
-    private string _strategicActionName = string.Empty;
     private DateTime? _dueDate;
-    private string? _validationMessage;
-    private List<ActionPlanForm> _actionPlans = [new()];
+    private string _strategicActionName = string.Empty;
+    private string _newPlanText = string.Empty;
+    private List<ActionPlanForm> _actionPlans = [];
+    private ActionPlanForm? _openPlan;
 
     protected override void OnInitialized()
     {
         if (InitialValue is not { } value) return;
         _projectId = value.ProjectId;
-        _statusProject = value.StatusProject;
         _tanggal = value.Tanggal;
+        _dueDate = value.DueDate;
         _strategicActionName = value.StrategicActionName;
         _actionPlans = value.ActionPlans
             .Select(plan => new ActionPlanForm
@@ -267,128 +279,160 @@
                 IssuerPicId = plan.IssuerPicId,
                 ActionPlan = plan.ActionPlan,
                 Status = plan.Status,
-                PicIds = plan.PicIds.ToHashSet(),
+                PicIds = plan.PicIds.ToList(),
                 Feedback = plan.Feedback
             })
             .ToList();
-        if (_actionPlans.Count == 0)
-        {
-            _actionPlans.Add(new ActionPlanForm());
-        }
-        _dueDate = value.DueDate;
+        // Issuer utama hanya diisi bila semua rencana lama memakai issuer yang sama.
+        var issuers = _actionPlans.Select(plan => plan.IssuerPicId).Distinct().ToList();
+        _defaultIssuerId = issuers.Count == 1 ? issuers[0] : 0;
     }
 
-    private void AddActionPlan() => _actionPlans.Add(new ActionPlanForm());
+    private ReferenceOption? FindPic(int picId) => Pics.FirstOrDefault(pic => pic.Id == picId);
+
+    private static string OptionToString(ReferenceOption? option) => option?.Name ?? string.Empty;
+
+    private static string GetInitials(string name)
+    {
+        var words = name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0) return "—";
+        var initials = words.Length == 1 ? words[0][..Math.Min(2, words[0].Length)] : $"{words[0][0]}{words[1][0]}";
+        return initials.ToUpperInvariant();
+    }
 
     private void OnStrategicActionNameChanged(string? name) =>
         _strategicActionName = name ?? string.Empty;
 
-    private Task<IEnumerable<ReferenceOption>> SearchPicsAsync(
-        string value,
-        CancellationToken cancellationToken) =>
-        Task.FromResult<IEnumerable<ReferenceOption>>(FindPicMatches(value));
+    private Task<IEnumerable<string>> SearchStrategicActionsAsync(string value, CancellationToken cancellationToken) =>
+        Task.FromResult(StrategicActions
+            .Select(action => action.Name)
+            .Where(name => Contains(name, value))
+            .Take(20));
 
-    private Task<IEnumerable<string>> SearchStrategicActionsAsync(
-        string value,
-        CancellationToken cancellationToken)
+    private Task<IEnumerable<ReferenceOption>> SearchProjectsAsync(string value, CancellationToken cancellationToken) =>
+        Task.FromResult(Projects.Where(project =>
+            project.Name == FindProjectName() || Contains(project.Name, value)));
+
+    private Task<IEnumerable<ReferenceOption>> SearchPicsAsync(string value, CancellationToken cancellationToken) =>
+        Task.FromResult(Pics.Where(pic => Contains(pic.Name, value)).Take(20));
+
+    private string? FindProjectName() => Projects.FirstOrDefault(project => project.Id == _projectId)?.Name;
+
+    private static bool Contains(string name, string? keyword) =>
+        string.IsNullOrWhiteSpace(keyword) || name.Contains(keyword.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    // Mengganti issuer utama tidak menimpa rencana yang issuer-nya sengaja dibuat berbeda.
+    private void SetDefaultIssuer(ReferenceOption? pic)
     {
-        IEnumerable<string> matches = string.IsNullOrWhiteSpace(value)
-            ? StrategicActions.Select(action => action.Name)
-            : StrategicActions
-                .Where(action => action.Name.Contains(value.Trim(), StringComparison.OrdinalIgnoreCase))
-                .Select(action => action.Name);
-        return Task.FromResult<IEnumerable<string>>(matches.Take(20));
-    }
-
-    private Task<IEnumerable<ReferenceOption>> SearchActionPlanPicsAsync(
-        ActionPlanForm actionPlan,
-        string value,
-        CancellationToken cancellationToken) =>
-        Task.FromResult<IEnumerable<ReferenceOption>>(
-            FindPicMatches(value, actionPlan.PicIds));
-
-    private IEnumerable<ReferenceOption> FindPicMatches(
-        string value,
-        IReadOnlyCollection<int>? excludedPicIds = null)
-    {
-        IEnumerable<ReferenceOption> matches = string.IsNullOrWhiteSpace(value)
-            ? Pics
-            : Pics.Where(pic => pic.Name.Contains(value.Trim(), StringComparison.OrdinalIgnoreCase));
-        if (excludedPicIds is not null)
+        var newId = pic?.Id ?? 0;
+        if (newId != 0)
         {
-            matches = matches.Where(pic => !excludedPicIds.Contains(pic.Id));
+            foreach (var plan in _actionPlans.Where(plan =>
+                         plan.IssuerPicId == 0 || plan.IssuerPicId == _defaultIssuerId))
+            {
+                plan.IssuerPicId = newId;
+            }
         }
 
-        return matches.Take(20);
+        _defaultIssuerId = newId;
     }
 
-    private static string PicToString(ReferenceOption? pic) => pic?.Name ?? string.Empty;
+    private void SetDueDate(Func<DateTime, DateTime> add) =>
+        _dueDate = add((_tanggal ?? DateTime.Today).Date);
 
-    private ReferenceOption? GetActionPlanIssuer(ActionPlanForm actionPlan) =>
-        Pics.FirstOrDefault(pic => pic.Id == actionPlan.IssuerPicId);
-
-    private static void SetActionPlanIssuer(ActionPlanForm actionPlan, ReferenceOption? pic) =>
-        actionPlan.IssuerPicId = pic?.Id ?? 0;
-
-    private IEnumerable<ReferenceOption> GetSelectedPics(ActionPlanForm actionPlan) =>
-        Pics.Where(pic => actionPlan.PicIds.Contains(pic.Id));
-
-    private static void AddActionPlanPic(ActionPlanForm actionPlan, ReferenceOption? pic)
+    private void OnQuickAddKeyDown(KeyboardEventArgs args)
     {
-        actionPlan.PendingPic = null;
-        if (pic is not null && !actionPlan.PicIds.Contains(pic.Id))
+        if (args.Key == "Enter")
         {
-            actionPlan.PicIds = actionPlan.PicIds.Append(pic.Id).ToArray();
+            AddActionPlan();
         }
     }
 
-    private static void RemoveActionPlanPic(ActionPlanForm actionPlan, int picId) =>
-        actionPlan.PicIds = actionPlan.PicIds.Where(id => id != picId).ToArray();
-
-    private void RemoveActionPlan(ActionPlanForm actionPlan)
+    private void AddActionPlan()
     {
-        if (_actionPlans.Count > 1)
+        if (string.IsNullOrWhiteSpace(_newPlanText)) return;
+
+        var plan = new ActionPlanForm
         {
-            _actionPlans.Remove(actionPlan);
+            ActionPlan = _newPlanText.Trim(),
+            IssuerPicId = _defaultIssuerId,
+            Status = ProjectStatuses.FirstOrDefault(status => ProjectIssueStatusRule.GetKind(status) == "open")
+                     ?? ProjectStatuses.FirstOrDefault() ?? string.Empty,
+            PicIds = _actionPlans.LastOrDefault()?.PicIds.ToList() ?? []
+        };
+        _actionPlans.Add(plan);
+        _openPlan = plan;
+        _newPlanText = string.Empty;
+    }
+
+    private void RemoveActionPlan(ActionPlanForm plan)
+    {
+        _actionPlans.Remove(plan);
+        _openPlan = null;
+    }
+
+    private IEnumerable<ReferenceOption> GetPicChoices(ActionPlanForm plan)
+    {
+        if (Pics.Length <= ChipLimit) return Pics;
+
+        // PIC terpilih, ditambah PIC yang sudah dipakai di rencana lain sebagai pilihan cepat.
+        var ids = plan.PicIds
+            .Concat(_actionPlans.SelectMany(item => item.PicIds))
+            .Distinct()
+            .Take(Math.Max(ChipLimit, plan.PicIds.Count))
+            .ToHashSet();
+        return Pics.Where(pic => ids.Contains(pic.Id));
+    }
+
+    private static void TogglePic(ActionPlanForm plan, int picId)
+    {
+        if (!plan.PicIds.Remove(picId))
+        {
+            plan.PicIds.Add(picId);
         }
     }
+
+    private static void AddPic(ActionPlanForm plan, ReferenceOption? pic)
+    {
+        if (pic is not null && !plan.PicIds.Contains(pic.Id))
+        {
+            plan.PicIds.Add(pic.Id);
+        }
+    }
+
+    private bool IsComplete(ActionPlanForm plan) =>
+        !string.IsNullOrWhiteSpace(plan.ActionPlan) &&
+        FindPic(plan.IssuerPicId) is not null &&
+        plan.PicIds.Count > 0 &&
+        ProjectStatuses.Contains(plan.Status, StringComparer.Ordinal);
+
+    private List<string> GetMissing()
+    {
+        var missing = new List<string>();
+        if (string.IsNullOrWhiteSpace(_strategicActionName) || _strategicActionName.Trim().Length > 200)
+            missing.Add("Strategic Action");
+        if (_projectId is not > 0) missing.Add("Project");
+        if (_tanggal is null) missing.Add("Tanggal");
+        if (_actionPlans.Count == 0) missing.Add("Action Plan");
+        for (var i = 0; i < _actionPlans.Count; i++)
+        {
+            if (!IsComplete(_actionPlans[i])) missing.Add($"rencana {i + 1} (isi, issuer, PIC, status)");
+        }
+
+        if (!string.IsNullOrWhiteSpace(_newPlanText)) missing.Add("tekan Tambah untuk rencana yang diketik");
+        return missing;
+    }
+
+    private string GetIssueStatus() =>
+        ProjectIssueStatusRule.Derive(_actionPlans.Select(plan => plan.Status).ToList(), ProjectStatuses)
+        ?? "mengikuti data saat ini";
 
     private void Save()
     {
-        if (_projectId is not int projectId || projectId <= 0 ||
-            string.IsNullOrWhiteSpace(_strategicActionName) ||
-            _strategicActionName.Trim().Length > 200)
-        {
-            _validationMessage = "Pilih Project, lalu pilih atau isi Strategic Action (maksimal 200 karakter).";
-            return;
-        }
-        if (string.IsNullOrWhiteSpace(_statusProject) ||
-            !ProjectStatuses.Contains(_statusProject, StringComparer.Ordinal))
-        {
-            _validationMessage = "Pilih Status Project yang tersedia di Master Issue.";
-            return;
-        }
-        if (_actionPlans.Count == 0 ||
-            _actionPlans.Any(plan =>
-                string.IsNullOrWhiteSpace(plan.ActionPlan) ||
-                plan.IssuerPicId <= 0 ||
-                !Pics.Any(pic => pic.Id == plan.IssuerPicId) ||
-                !plan.PicIds.Any() ||
-                plan.PicIds.Any(picId => picId <= 0) ||
-                string.IsNullOrWhiteSpace(plan.Status) ||
-                !ProjectStatuses.Contains(plan.Status, StringComparer.Ordinal)))
-        {
-            _validationMessage = "Isi Action Plan, pilih Issuer dan Status, serta minimal satu PIC untuk setiap rencana.";
-            return;
-        }
-        if (_tanggal is null)
-        {
-            _validationMessage = "Tanggal wajib diisi.";
-            return;
-        }
+        if (GetMissing().Count > 0 || _projectId is not int projectId || _tanggal is not { } tanggal) return;
 
         MudDialog.Close(DialogResult.Ok(new ProjectIssueInput(
-            projectId, _statusProject.Trim(), _tanggal.Value.Date, _strategicActionName.Trim(),
+            projectId, tanggal.Date, _strategicActionName.Trim(),
             _actionPlans.Select(plan => new ProjectIssueActionPlanInput(
                 plan.Id,
                 plan.IssuerPicId,
@@ -407,8 +451,7 @@
         public int IssuerPicId { get; set; }
         public string ActionPlan { get; set; } = string.Empty;
         public string Status { get; set; } = string.Empty;
-        public IReadOnlyCollection<int> PicIds { get; set; } = [];
-        public ReferenceOption? PendingPic { get; set; }
+        public List<int> PicIds { get; set; } = [];
         public string? Feedback { get; set; }
     }
 }

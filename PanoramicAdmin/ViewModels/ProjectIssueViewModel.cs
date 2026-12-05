@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using MudBlazor;
@@ -54,7 +55,7 @@ public sealed class ProjectIssueViewModel(
             await using var db = await dbContextFactory.CreateDbContextAsync();
             Projects = await db.Projects.AsNoTracking()
                 .OrderBy(project => project.Name)
-                .Select(project => new ReferenceOption(project.Id, project.Name))
+                .Select(project => new ReferenceOption(project.Id, project.Name, null, null, project.LogoIcon))
                 .ToListAsync();
             Pics = await db.MasterPics.AsNoTracking()
                 .OrderBy(pic => pic.Nama)
@@ -410,7 +411,6 @@ public sealed class ProjectIssueViewModel(
 
     private async Task SaveAsync(int? id, ProjectIssueInput input)
     {
-        var status = input.StatusProject.Trim();
         var strategicActionName = input.StrategicActionName.Trim();
         var actionPlans = input.ActionPlans.Select(plan => new ProjectIssueActionPlanInput(
             plan.Id,
@@ -419,7 +419,7 @@ public sealed class ProjectIssueViewModel(
             plan.Status.Trim(),
             plan.PicIds.Distinct().ToArray(),
             string.IsNullOrWhiteSpace(plan.Feedback) ? null : plan.Feedback.Trim())).ToList();
-        if (!Validate(input, status, actionPlans)) return;
+        if (!Validate(input, actionPlans)) return;
 
         IsSaving = true;
         NotifyStateChanged();
@@ -453,21 +453,11 @@ public sealed class ProjectIssueViewModel(
                 .Select(masterIssue => masterIssue.Issue)
                 .ToListAsync();
             var activeStatusSet = activeStatuses.ToHashSet(StringComparer.Ordinal);
-            var statusIsActive = activeStatusSet.Contains(status);
-            var isUnchangedStatus = !statusIsActive && id is not null &&
-                await db.ProjectIssues.AnyAsync(existingIssue =>
-                    existingIssue.Id == id && existingIssue.StatusProject == status);
-            if (!statusIsActive && !isUnchangedStatus)
-            {
-                snackbar.Add("Status Project sudah tidak aktif. Muat ulang data dan pilih Status Project yang aktif.", Severity.Warning);
-                await LoadAsync();
-                return;
-            }
 
             ProjectIssue issue;
             if (id is null)
             {
-                issue = new ProjectIssue { StatusProject = status };
+                issue = new ProjectIssue { StatusProject = actionPlans[0].Status };
                 db.ProjectIssues.Add(issue);
             }
             else
@@ -506,7 +496,8 @@ public sealed class ProjectIssueViewModel(
             }
 
             issue.ProjectId = input.ProjectId;
-            issue.StatusProject = status;
+            issue.StatusProject = ProjectIssueStatusRule.Derive(
+                actionPlans.Select(plan => plan.Status).ToList(), activeStatuses) ?? issue.StatusProject;
             issue.Tanggal = input.Tanggal.Date;
             issue.StrategicAction = strategicAction;
             issue.DueDate = input.DueDate?.Date;
@@ -586,7 +577,6 @@ public sealed class ProjectIssueViewModel(
 
     private bool Validate(
         ProjectIssueInput input,
-        string status,
         IReadOnlyList<ProjectIssueActionPlanInput> actionPlans)
     {
         if (input.ProjectId <= 0 ||
@@ -594,11 +584,6 @@ public sealed class ProjectIssueViewModel(
             input.StrategicActionName.Trim().Length > 200)
         {
             snackbar.Add("Pilih Project, lalu pilih atau isi Strategic Action (maksimal 200 karakter).", Severity.Warning);
-            return false;
-        }
-        if (string.IsNullOrWhiteSpace(status) || status.Length > 200)
-        {
-            snackbar.Add("Status Project wajib diisi dan maksimal 200 karakter.", Severity.Warning);
             return false;
         }
         if (actionPlans.Count == 0 ||
@@ -664,6 +649,92 @@ public sealed class ProjectIssueViewModel(
         }
     }
 
+    /// <summary>
+    /// Menyimpan status dan feedback Action Plan saja. Data ditolak bila sudah diubah pihak lain
+    /// (misalnya lewat link follow-up) sejak dibuka, supaya tidak tertimpa.
+    /// </summary>
+    public async Task<bool> SaveActionPlanProgressAsync(
+        int issueId,
+        IReadOnlyList<ProjectIssueActionPlanProgress> changes)
+    {
+        if (changes.Count == 0 || IsSaving) return false;
+
+        IsSaving = true;
+        NotifyStateChanged();
+        try
+        {
+            // Koneksi memakai retry otomatis, jadi transaksi harus dijalankan lewat execution strategy.
+            await using var strategyContext = await dbContextFactory.CreateDbContextAsync();
+            var warning = await strategyContext.Database.CreateExecutionStrategy()
+                .ExecuteAsync(() => ApplyActionPlanProgressAsync(issueId, changes));
+            if (warning is not null)
+            {
+                snackbar.Add(warning, Severity.Warning);
+                return false;
+            }
+
+            snackbar.Add("Perubahan Action Plan berhasil disimpan.", Severity.Success);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Failed to save Action Plan progress for Project Issue {IssueId}.", issueId);
+            snackbar.Add("Perubahan gagal disimpan. Periksa koneksi database lalu coba lagi.", Severity.Error);
+            return false;
+        }
+        finally
+        {
+            IsSaving = false;
+            NotifyStateChanged();
+        }
+
+        await LoadAsync();
+        return true;
+    }
+
+    /// <summary>Mengembalikan pesan peringatan bila perubahan ditolak, atau null bila tersimpan.</summary>
+    private async Task<string?> ApplyActionPlanProgressAsync(
+        int issueId,
+        IReadOnlyList<ProjectIssueActionPlanProgress> changes)
+    {
+        await using var db = await dbContextFactory.CreateDbContextAsync();
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        var issue = await db.ProjectIssues
+            .Include(item => item.ActionPlans)
+            .SingleOrDefaultAsync(item => item.Id == issueId);
+        if (issue is null) return "Project Issue tidak ditemukan.";
+
+        var plans = issue.ActionPlans.ToDictionary(plan => plan.Id);
+        var activeStatuses = await db.MasterIssues.AsNoTracking()
+            .Where(masterIssue => masterIssue.Active)
+            .Select(masterIssue => masterIssue.Issue)
+            .ToListAsync();
+
+        foreach (var change in changes)
+        {
+            if (!plans.TryGetValue(change.ActionPlanId, out var plan) ||
+                !string.Equals(plan.Status, change.OriginalStatus, StringComparison.Ordinal) ||
+                !string.Equals(plan.Feedback, change.OriginalFeedback, StringComparison.Ordinal))
+            {
+                return "Action Plan sudah diubah pihak lain. Salin teks Anda, tutup popup, lalu buka lagi.";
+            }
+
+            if (!string.Equals(plan.Status, change.Status, StringComparison.Ordinal) &&
+                !activeStatuses.Contains(change.Status, StringComparer.Ordinal))
+            {
+                return "Status tersebut sudah tidak aktif di Master Issue.";
+            }
+
+            plan.Status = change.Status;
+            plan.Feedback = string.IsNullOrWhiteSpace(change.Feedback) ? null : change.Feedback.Trim();
+        }
+
+        issue.StatusProject = ProjectIssueStatusRule.Derive(
+            issue.ActionPlans.Select(plan => plan.Status).ToList(), activeStatuses) ?? issue.StatusProject;
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return null;
+    }
+
     private void HandleError(Exception exception, string operation, string fallback)
     {
         if (exception.GetBaseException() is SqlException)
@@ -688,7 +759,8 @@ public sealed record ReferenceOption(
     int Id,
     string Name,
     string? PhoneNumber = null,
-    string? Email = null);
+    string? Email = null,
+    string? LogoIcon = null);
 
 public sealed record ProjectIssueRow(
     int Id,
@@ -704,7 +776,6 @@ public sealed record ProjectIssueRow(
 
 public sealed record ProjectIssueInput(
     int ProjectId,
-    string StatusProject,
     DateTime Tanggal,
     string StrategicActionName,
     IReadOnlyList<ProjectIssueActionPlanInput> ActionPlans,
@@ -718,6 +789,13 @@ public sealed record ProjectIssueActionPlanRow(
     string Status,
     IReadOnlyList<int> PicIds,
     IReadOnlyList<ReferenceOption> Pics,
+    string? Feedback);
+
+public sealed record ProjectIssueActionPlanProgress(
+    int ActionPlanId,
+    string OriginalStatus,
+    string? OriginalFeedback,
+    string Status,
     string? Feedback);
 
 public sealed record ProjectIssueActionPlanInput(

@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contoh Desain - Project Issue</title>
+<style>
+  :root{--navy:#263c7f;--yellow:#f7c400;--bg:#f4f6fb;--card:#fff;--line:#e6e9f2;--text:#1c2540;--muted:#6b7591;
+        --red:#c9372c;--amber:#a86500;--green:#1d7a4d;--blue:#2563c9}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font:13.5px/1.45 "Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text)}
+  button,input,select{font:inherit;color:inherit}
+  button{cursor:pointer}
+  :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  .shell{display:flex;min-height:100vh}
+  aside.side{width:240px;flex:none;background:linear-gradient(180deg,#1a477e,#102d59);color:#dbe5f7;padding:18px 14px}
+  .logo{font-weight:700;color:#fff;font-size:15px;margin-bottom:20px}
+  .logo span{color:var(--yellow)}
+  .nav div{padding:8px 10px;border-radius:8px;margin-bottom:2px}
+  .nav .on{background:rgba(255,255,255,.12);color:var(--yellow);font-weight:600}
+  main{flex:1;min-width:0;padding:24px 28px}
+  .head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+  h1{font-size:21px}
+  .sub{color:var(--muted)}
+  .primary{background:var(--navy);color:#fff;border:0;border-radius:9px;padding:9px 16px;font-weight:600}
+  .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 16px;text-align:left;border-left:4px solid var(--c)}
+  .stat b{display:block;font-size:22px;color:var(--c);line-height:1.2}
+  .stat.on{border-color:var(--c);box-shadow:0 4px 14px rgba(38,60,127,.12)}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .filters{display:flex;gap:10px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--line);align-items:center}
+  .filters input,.filters select{border:1px solid var(--line);border-radius:9px;padding:8px 11px;background:#fff}
+  .filters input{flex:1;min-width:200px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 12px}
+  .chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+  .row{display:grid;grid-template-columns:minmax(0,1fr) 110px 140px 130px 20px;gap:14px;align-items:center;padding:12px 16px;
+       border:0;border-bottom:1px solid var(--line);background:#fff;width:100%;text-align:left}
+  button.row:hover{background:#f7f9ff}
+  .row.th{font-size:11.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;background:#fafbfe;padding-block:9px}
+  .title{display:block;font-weight:600}
+  .meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:12.5px;margin-top:3px}
+  .badge{display:inline-flex;align-items:center;gap:5px;border-radius:99px;padding:1px 9px;font-size:11.5px;font-weight:600;color:var(--c);
+         background:color-mix(in srgb,var(--c) 11%,#fff)}
+  .badge::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--c)}
+  .avatars{display:flex}
+  .av{width:30px;height:30px;border-radius:50%;background:var(--navy);color:#fff;border:2px solid #fff;display:grid;place-items:center;
+      font-size:11px;font-weight:600;margin-left:-7px;flex:none}
+  .av:first-child{margin-left:0}
+  .due small{display:block;color:var(--muted)}
+  .late{color:var(--red);font-weight:600}.soon{color:var(--amber);font-weight:600}.ok{color:var(--green)}
+  .bar{height:6px;background:#e9ecf5;border-radius:9px;overflow:hidden;margin-bottom:4px}
+  .bar i{display:block;height:100%;background:var(--navy)}
+  .empty{padding:36px;text-align:center;color:var(--muted)}
+  .shade{position:fixed;inset:0;background:rgba(12,22,48,.4);display:none}
+  .drawer{position:fixed;top:0;right:0;bottom:0;width:min(460px,100%);background:var(--bg);box-shadow:-10px 0 30px rgba(0,0,0,.18);
+          transform:translateX(105%);transition:transform .22s,visibility .22s;visibility:hidden;display:flex;flex-direction:column}
+  body.open .shade{display:block}
+  body.open .drawer{transform:none;visibility:visible}
+  .dhead{background:#fff;padding:16px 18px;border-bottom:3px solid var(--yellow)}
+  .dhead .top{display:flex;justify-content:space-between;gap:12px}
+  .dhead h2{font-size:16px}
+  .icon{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 10px;font-size:12px}
+  .dbody{padding:16px 18px;overflow:auto;flex:1}
+  .plan{background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px 14px;margin-bottom:12px}
+  .plan .top{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:7px}
+  .person{display:flex;align-items:center;gap:9px;padding:7px 0;border-top:1px solid var(--line)}
+  .person span.name{flex:1}
+  .feedback{background:#f6f8fd;border-radius:8px;padding:8px 10px;margin:9px 0;color:var(--muted)}
+  .dfoot{background:#fff;border-top:1px solid var(--line);padding:12px 18px;display:flex;gap:8px;justify-content:flex-end}
+  .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--text);color:#fff;padding:9px 16px;border-radius:9px;display:none}
+  @media (max-width:900px){
+    aside.side{display:none}
+    main{padding:16px}
+    .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .row.th{display:none}
+    .row{grid-template-columns:1fr 1fr 1fr}
+    .row > :first-child{grid-column:1/-1}
+    .row > .go{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="logo">PAMA <span>Panoramic</span></div>
+    <div class="nav"><div>Main Dashboard</div><div>Daily Agenda</div><div class="on">Project Issue</div><div>Strategic Action</div></div>
+  </aside>
+  <main>
+    <div class="head">
+      <div><h1>Project Issue</h1><div class="sub">Pantau issue, PIC, dan tenggat setiap project. Data di halaman ini hanya contoh.</div></div>
+      <button class="primary" data-demo="Form Tambah Issue">+ Tambah Issue</button>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="panel">
+      <div class="filters">
+        <input id="q" type="search" placeholder="Cari issue, project, atau PIC" aria-label="Cari">
+        <select id="project" aria-label="Filter project"></select>
+        <div class="chips" id="chips"></div>
+      </div>
+      <div class="row th"><span>Issue</span><span>PIC</span><span>Due date</span><span>Progress</span><span></span></div>
+      <div id="list"></div>
+    </div>
+  </main>
+</div>
+<div class="shade" id="shade"></div>
+<section class="drawer" id="drawer" aria-label="Detail issue"></section>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const color = {Open:"var(--blue)", Progress:"var(--amber)", Hold:"var(--red)", Done:"var(--green)"};
+const plan = (text, status, pics, feedback="") => ({text, status, pics, feedback});
+const issues = [
+  {title:"Integrasi data sensor ke dashboard utama", project:"Project Alpha", status:"Progress", due:-3, plans:[
+    plan("Validasi format data dari perangkat","Done",["Andi Contoh","Bela Contoh"],"Format sudah disepakati."),
+    plan("Uji kirim data selama 7 hari","Progress",["Citra Contoh"])]},
+  {title:"Pengadaan perangkat cadangan", project:"Project Beta", status:"Open", due:2, plans:[
+    plan("Susun daftar kebutuhan perangkat","Open",["Dodi Contoh"])]},
+  {title:"Perbaikan jaringan di area pengisian", project:"Project Alpha", status:"Hold", due:-8, plans:[
+    plan("Survei titik lemah sinyal","Done",["Andi Contoh"]),
+    plan("Pemasangan access point tambahan","Hold",["Eka Contoh","Dodi Contoh"],"Menunggu material.")]},
+  {title:"Sosialisasi prosedur baru ke operator", project:"Project Gamma", status:"Open", due:14, plans:[]},
+  {title:"Penyusunan laporan mingguan otomatis", project:"Project Beta", status:"Done", due:-1, plans:[
+    plan("Rancang isi laporan","Done",["Bela Contoh"]),
+    plan("Jadwalkan pengiriman","Done",["Citra Contoh"])]}
+];
+const state = {q:"", project:"", filter:"Semua"};
+const $ = id => document.getElementById(id);
+const initials = n => n.split(" ").map(w => w[0]).join("").slice(0,2).toUpperCase();
+const pics = i => [...new Set(i.plans.flatMap(p => p.pics))];
+const isLate = i => i.status !== "Done" && i.due < 0;
+const badge = s => `<span class="badge" style="--c:${color[s]}">${s}</span>`;
+const avatar = n => `<span class="av" title="${n}">${initials(n)}</span>`;
+const date = d => { const x = new Date(); x.setDate(x.getDate()+d); return x.toLocaleDateString("id-ID",{day:"2-digit",month:"short",year:"numeric"}); };
+function dueLabel(i){
+  if (i.status === "Done") return '<span class="ok">Selesai</span>';
+  if (i.due < 0) return `<span class="late">Terlambat ${-i.due} hari</span>`;
+  return `<span class="${i.due <= 3 ? "soon" : ""}">${i.due === 0 ? "Hari ini" : i.due + " hari lagi"}</span>`;
+}
+const matches = (i,f) => f === "Semua" || (f === "Terlambat" ? isLate(i) : i.status === f);
+
+function render(){
+  $("stats").innerHTML = [["Open","var(--blue)"],["Progress","var(--amber)"],["Hold","#7a4bb5"],["Terlambat","var(--red)"]]
+    .map(([f,c]) => `<button class="stat ${state.filter===f?"on":""}" style="--c:${c}" data-filter="${f}"><b>${issues.filter(i=>matches(i,f)).length}</b>${f}</button>`).join("");
+  $("chips").innerHTML = ["Semua","Open","Progress","Hold","Done"]
+    .map(f => `<button class="chip ${state.filter===f?"on":""}" data-filter="${f}">${f}</button>`).join("");
+  const rows = issues.map((i,n) => [i,n]).filter(([i]) => matches(i,state.filter)
+    && (!state.project || i.project === state.project)
+    && [i.title,i.project,...pics(i)].join(" ").toLowerCase().includes(state.q.toLowerCase()));
+  $("list").innerHTML = rows.map(([i,n]) => {
+    const done = i.plans.filter(p => p.status === "Done").length, total = i.plans.length;
+    return `<button class="row" data-open="${n}">
+      <span><span class="title">${i.title}</span><span class="meta">${i.project} ${badge(i.status)}</span></span>
+      <span class="avatars">${pics(i).map(avatar).join("") || "—"}</span>
+      <span class="due">${dueLabel(i)}<small>${date(i.due)}</small></span>
+      <span><span class="bar" style="display:block"><i style="width:${total ? done/total*100 : 0}%"></i></span><span class="sub">${done} dari ${total} rencana</span></span>
+      <span class="go sub">›</span></button>`;
+  }).join("") || '<div class="empty">Tidak ada issue yang cocok dengan filter.</div>';
+}
+
+function openDrawer(i){
+  $("drawer").innerHTML = `<div class="dhead"><div class="top"><h2>${i.title}</h2><button class="icon" data-close>Tutup</button></div>
+      <div class="meta">${i.project} ${badge(i.status)} · ${date(i.due)} · ${dueLabel(i)}</div></div>
+    <div class="dbody">${i.plans.map((p,n) => `<div class="plan"><div class="top"><b>Action Plan ${String.fromCharCode(65+n)}</b>${badge(p.status)}</div>
+      <p>${p.text}</p><div class="feedback">${p.feedback || "Belum ada feedback."}</div>
+      ${p.pics.map(name => `<div class="person">${avatar(name)}<span class="name">${name}</span>
+        <button class="icon" data-demo="Kirim WA ke ${name}">WA</button><button class="icon" data-demo="Kirim email ke ${name}">Email</button></div>`).join("")}
+      </div>`).join("") || '<div class="empty">Belum ada Action Plan.</div>'}</div>
+    <div class="dfoot"><button class="icon" style="color:var(--red)" data-demo="Konfirmasi hapus issue">Hapus</button><button class="primary" data-demo="Form Edit Issue">Edit Issue</button></div>`;
+  document.body.classList.add("open");
+}
+
+let timer;
+function toast(text){ $("toast").textContent = "Contoh saja: " + text; $("toast").style.display = "block"; clearTimeout(timer); timer = setTimeout(() => $("toast").style.display = "none", 2200); }
+const close = () => document.body.classList.remove("open");
+
+$("project").innerHTML = '<option value="">Semua project</option>' + [...new Set(issues.map(i=>i.project))].map(p => `<option>${p}</option>`).join("");
+$("q").oninput = e => { state.q = e.target.value; render(); };
+$("project").onchange = e => { state.project = e.target.value; render(); };
+$("shade").onclick = close;
+document.onkeydown = e => { if (e.key === "Escape") close(); };
+document.onclick = e => {
+  const t = e.target.closest("[data-filter],[data-open],[data-close],[data-demo]");
+  if (!t) return;
+  if (t.dataset.filter) { state.filter = state.filter === t.dataset.filter ? "Semua" : t.dataset.filter; render(); }
+  else if (t.dataset.open) openDrawer(issues[t.dataset.open]);
+  else if (t.dataset.demo) toast(t.dataset.demo);
+  else close();
+};
+render();
+</script>
+</body>
+</html>

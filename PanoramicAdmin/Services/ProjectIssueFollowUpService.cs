@@ -196,9 +196,11 @@ public sealed class ProjectIssueFollowUpService(
                 return FollowUpSaveResult.StatusMustChange;
             }
 
-            if (!await db.MasterIssues.AnyAsync(
-                    issue => issue.Active && issue.Issue == newStatus.Trim(),
-                    cancellationToken))
+            var activeStatuses = await db.MasterIssues.AsNoTracking()
+                .Where(issue => issue.Active)
+                .Select(issue => issue.Issue)
+                .ToListAsync(cancellationToken);
+            if (!activeStatuses.Contains(newStatus.Trim(), StringComparer.OrdinalIgnoreCase))
             {
                 return FollowUpSaveResult.InvalidStatus;
             }
@@ -207,6 +209,12 @@ public sealed class ProjectIssueFollowUpService(
                 ? cleanedFeedback
                 : $"{plan.Feedback.Trim()}\n\nFollow-up ({now:yyyy-MM-dd HH:mm} UTC):\n{cleanedFeedback}";
             plan.Status = newStatus.Trim();
+            var projectIssue = await db.ProjectIssues
+                .Include(item => item.ActionPlans)
+                .SingleAsync(item => item.Id == plan.ProjectIssueId, cancellationToken);
+            projectIssue.StatusProject = ProjectIssueStatusRule.Derive(
+                projectIssue.ActionPlans.Select(item => item.Status).ToList(),
+                activeStatuses) ?? projectIssue.StatusProject;
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return FollowUpSaveResult.Saved;

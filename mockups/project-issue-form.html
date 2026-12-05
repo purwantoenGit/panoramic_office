@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contoh Desain - Form Tambah Issue</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font:13.5px/1.45 "Segoe UI",Roboto,Arial,sans-serif;color:#161e38;background:#0d1633;min-height:100vh;display:grid;place-items:center;padding:14px}
+  button,input,textarea,select{font:inherit;color:inherit}
+  button{cursor:pointer;border:0;background:none}
+  :focus-visible{outline:2px solid #4468e8;outline-offset:1px}
+  .modal{width:min(980px,100%);height:min(690px,calc(100vh - 28px));display:flex;flex-direction:column;border-radius:24px;overflow:hidden;background:#fff}
+  header{padding:18px 22px;color:#fff;background:radial-gradient(circle at 90% 0,#5d7df0 0,transparent 45%),linear-gradient(135deg,#1c2f6b,#2f4aa3)}
+  header h1{font-size:18px}header small{opacity:.8}
+  .split{flex:1;min-height:0;display:grid;grid-template-columns:340px minmax(0,1fr)}
+  .left{padding:16px 20px;overflow:auto;background:#f6f8fd;border-right:1px solid #e8ebf5}
+  .right{padding:16px 20px;overflow:auto}
+  label,.label{display:block;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#8b94b0;margin:14px 0 6px}
+  label:first-child{margin-top:0}
+  input,textarea,select{width:100%;padding:10px 13px;border:1px solid #e3e7f3;border-radius:12px;background:#fff;outline:0}
+  textarea{resize:vertical;min-height:62px}
+  input:focus,textarea:focus,select:focus{border-color:#4468e8;box-shadow:0 0 0 4px #4468e822}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{padding:6px 12px;border-radius:99px;background:#fff;border:1px solid #e3e7f3;font-size:12px;font-weight:600;color:#5b6482}
+  .chip.on{background:#263c7f;border-color:#263c7f;color:#fff}
+  .quick{display:flex;gap:8px}
+  .quick input{background:#f3f5fb;border:2px dashed #c9d3f3}
+  .btn{padding:10px 20px;border-radius:99px;font-weight:700;background:#f0f2f9;white-space:nowrap}
+  .btn.main{background:linear-gradient(135deg,#4468e8,#263c7f);color:#fff;box-shadow:0 12px 22px -12px #263c7f}
+  .plan{margin-top:10px;border:1px solid #e8ebf5;border-radius:16px;overflow:hidden}
+  .plan.open{border-color:#9fb2f2;box-shadow:0 14px 28px -22px #263c7f}
+  .head{display:flex;align-items:center;gap:10px;width:100%;padding:11px 13px;text-align:left}
+  .num{width:28px;height:28px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:12px;background:#fdecec;color:#c9372c}
+  .num.ok{background:#e4f5ec;color:#168054}
+  .head b{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600}
+  .miss{font-size:11.5px;color:#c26a00;font-weight:700}
+  .body{padding:0 13px 14px 51px}
+  .av{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;margin-right:6px;font-size:9.5px;font-weight:700;color:#fff;background:#5b7cf0}
+  .remove{margin-top:12px;color:#c9372c;font-weight:700;font-size:12px}
+  footer{display:flex;gap:10px;align-items:center;justify-content:flex-end;padding:13px 20px;border-top:1px solid #e8ebf5}
+  footer span{margin-right:auto;color:#6b7591;font-size:12.5px}
+  .btn:disabled{opacity:.4;cursor:default;box-shadow:none}
+  .empty{margin-top:14px;padding:34px 16px;text-align:center;color:#8b94b0;border:2px dashed #e3e7f3;border-radius:16px}
+  @media(max-width:760px){.modal{height:auto}.split{grid-template-columns:1fr}.body{padding-left:13px}}
+</style>
+</head>
+<body>
+<div class="modal">
+  <header><h1>Tambah Project Issue</h1><small>Contoh saja, tidak menyimpan apa pun. Status issue dihitung otomatis.</small></header>
+  <div class="split">
+    <div class="left">
+      <label for="title">Strategic Action</label>
+      <textarea id="title"placeholder="Apa issue-nya? Tulis singkat dan jelas"></textarea>
+      <span class="label">Project</span><div class="chips" id="projects"></div>
+      <label for="issuer">Issuer (berlaku untuk semua rencana)</label><select id="issuer"></select>
+      <label for="date">Tanggal</label><input id="date" type="date">
+      <label for="due">Due date</label><input id="due" type="date">
+      <div class="chips" style="margin-top:8px"><button class="chip" data-days="7">+1 minggu</button><button class="chip" data-days="14">+2 minggu</button><button class="chip" data-days="30">+1 bulan</button></div>
+    </div>
+    <div class="right">
+      <span class="label" style="margin-top:0">Action Plan</span>
+      <div class="quick"><input id="new" placeholder="Ketik rencana lalu tekan Enter..." aria-label="Rencana baru"><button class="btn main" id="add">Tambah</button></div>
+      <div id="plans"></div>
+    </div>
+  </div>
+  <footer><span id="hint"></span><button class="btn" id="reset">Kosongkan</button><button class="btn main" id="save">Simpan Issue</button></footer>
+</div>
+<script>
+const projects=["Project Alpha","Project Beta","Project Gamma"], people=["Andi Contoh","Bela Contoh","Citra Contoh","Dodi Contoh","Eka Contoh"];
+const statuses=["Open","Progress","Hold","Closed"];
+let project="", plans=[], open=-1;
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const iso=d=>d.toLocaleDateString("en-CA");
+function missing(){
+  const m=[]; if(!$("title").value.trim())m.push("Strategic Action"); if(!project)m.push("Project"); if(!$("issuer").value)m.push("Issuer");
+  if(!plans.length)m.push("Action Plan"); else if(plans.some(p=>!p.text.trim()||!p.pics.length))m.push("PIC atau isi rencana"); return m;
+}
+function status(){
+  const s=plans.map(p=>p.status); if(!s.length)return "-";
+  if(s.every(x=>x==="Closed"))return "Closed"; if(s.every(x=>x==="Open"))return "Open"; if(s.includes("Progress"))return "Progress";
+  if(s.filter(x=>x!=="Closed").every(x=>x==="Hold"))return "Hold"; return s.includes("Closed")?"Progress":"Open";
+}
+function check(){ const m=missing(); $("hint").textContent=m.length?"Belum lengkap: "+m.join(", "):"Siap disimpan · status issue: "+status(); $("save").disabled=m.length>0; }
+function render(){
+  $("projects").innerHTML=projects.map(p=>`<button class="chip ${p===project?"on":""}" data-project="${p}">${p}</button>`).join("");
+  $("plans").innerHTML=plans.map((p,i)=>`<div class="plan ${i===open?"open":""}">
+    <button class="head" data-open="${i}"><span class="num ${p.pics.length?"ok":""}">${i+1}</span><b>${esc(p.text)||"(tanpa isi)"}</b>${p.pics.length?`<small>${p.pics.length} PIC · ${p.status}</small>`:'<span class="miss">Pilih PIC</span>'}</button>
+    ${i===open?`<div class="body"><span class="label">Rencana</span><textarea data-text="${i}">${esc(p.text)}</textarea>
+      <span class="label">PIC (klik untuk memilih)</span><div class="chips">${people.map(n=>`<button class="chip ${p.pics.includes(n)?"on":""}" data-pic="${n}"><span class="av">${n.split(" ").map(w=>w[0]).join("")}</span>${n}</button>`).join("")}</div>
+      <span class="label">Status</span><div class="chips">${statuses.map(s=>`<button class="chip ${p.status===s?"on":""}" data-status="${s}">${s}</button>`).join("")}</div>
+      <span class="label">Feedback (opsional)</span><textarea data-note="${i}">${esc(p.note)}</textarea>
+      <button class="remove" data-remove="${i}">Hapus rencana ini</button></div>`:""}</div>`).join("")
+    ||'<div class="empty">Belum ada rencana. Ketik di kotak atas lalu tekan Enter.</div>';
+  check();
+}
+function add(){ const t=$("new").value.trim(); if(!t){$("new").focus();return;}
+  plans.push({text:t,status:"Open",pics:plans.length?[...plans[plans.length-1].pics]:[],note:""}); open=plans.length-1; $("new").value=""; render(); $("new").focus(); }
+function reset(){ project=""; plans=[]; open=-1; $("title").value=""; $("new").value=""; $("issuer").value=""; $("date").value=iso(new Date()); $("due").value=""; render(); }
+$("issuer").innerHTML='<option value="">Pilih issuer...</option>'+people.map(n=>`<option>${n}</option>`).join("");
+$("add").onclick=add; $("reset").onclick=reset;
+$("new").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();add();}};
+$("save").onclick=()=>alert("Contoh: issue akan disimpan dengan status "+status());
+document.addEventListener("input",e=>{const d=e.target.dataset; if(d.text!==undefined){plans[d.text].text=e.target.value;} if(d.note!==undefined)plans[d.note].note=e.target.value; check();});
+document.addEventListener("click",e=>{const t=e.target.closest("button"); if(!t)return; const d=t.dataset;
+  if(d.project)project=d.project;
+  else if(d.days){const x=new Date($("date").value||new Date()); x.setDate(x.getDate()+ +d.days); $("due").value=iso(x);}
+  else if(d.open!==undefined)open=open===+d.open?-1:+d.open;
+  else if(d.pic){const a=plans[open].pics; a.includes(d.pic)?a.splice(a.indexOf(d.pic),1):a.push(d.pic);}
+  else if(d.status)plans[open].status=d.status;
+  else if(d.remove!==undefined){plans.splice(+d.remove,1);open=-1;}
+  else return;
+  render();});
+reset();
+</script>
+</body>
+</html>

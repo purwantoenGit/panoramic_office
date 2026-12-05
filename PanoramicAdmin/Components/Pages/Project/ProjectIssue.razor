@@ -8,405 +8,451 @@
 
 <PageTitle>Project Issue | Panoramic Office</PageTitle>
 
-<div class="page-heading">
-    <div>
-        <MudText Typo="Typo.h4" Class="page-title">Project Issue</MudText>
-        <MudText Typo="Typo.body2" Class="page-subtitle">
-            Kelola dan pantau issue pada project.
-        </MudText>
-    </div>
-    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
-               OnClick="@(() => OpenDialogAsync(null))"
-               Disabled="@(ViewModel.IsLoading || ViewModel.IsSaving || ViewModel.DatabaseError is not null ||
-                           ViewModel.Projects.Count == 0 || ViewModel.Pics.Count == 0 ||
-                                  ViewModel.ProjectStatuses.Count == 0)">
-        Tambah Issue
-    </MudButton>
-</div>
-
-@if (!ViewModel.IsLoading && ViewModel.DatabaseError is null && ViewModel.ProjectStatuses.Count == 0)
-{
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mb-4">
-        Belum ada Status Project aktif. Tambahkan atau aktifkan pilihan di
-        <MudLink Href="/master-issue">Master Issue</MudLink>.
-    </MudAlert>
-}
-
-<MudPaper Class="section-card project-list-card" Elevation="0">
-    <div class="section-heading project-list-heading">
+<div class="pi-page">
+    <div class="pi-head">
         <div>
-            <MudText Typo="Typo.h6" Class="section-title">Daftar Project Issue</MudText>
-            <MudText Typo="Typo.body2" Class="section-subtitle">
-                @ViewModel.FilteredIssues.Count dari @ViewModel.Issues.Count issue ditampilkan
-            </MudText>
+            <h1>Project Issue</h1>
+            <p>Pantau issue, PIC, dan tenggat setiap project.</p>
         </div>
-        <div class="project-issue-filters">
-            <MudAutocomplete T="ReferenceOption" Value="@_selectedProject"
-                             ValueChanged="OnProjectSelected"
-                             Text="@_projectSearchText"
-                             TextChanged="OnProjectSearchTextChanged"
-                             SearchFunc="SearchProjectsAsync"
-                             ToStringFunc="ProjectOptionToString"
-                             Label="Filter Project" Placeholder="Ketik nama project..."
-                             Variant="Variant.Outlined" Margin="Margin.Dense"
-                             MinCharacters="1" MaxItems="20" Clearable="true" Immediate="true"
-                             ResetValueOnEmptyText="true"
-                             Class="project-issue-filter-autocomplete"
-                             aria-label="Ketik untuk memilih Project" />
-            <MudTextField T="string" Value="@ViewModel.SearchText" ValueChanged="OnSearchChanged"
-                          Placeholder="Cari project, status, issuer, action plan, atau PIC"
-                          Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
-                          Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense"
-                          Clearable="true" Class="search-field project-issue-search"
-                          aria-label="Cari Project Issue" />
-        </div>
+        <button type="button" class="pi-add" @onclick="@(() => OpenDialogAsync(null))"
+                disabled="@(ViewModel.IsLoading || ViewModel.IsSaving || ViewModel.DatabaseError is not null ||
+                            ViewModel.Projects.Count == 0 || ViewModel.Pics.Count == 0 ||
+                            ViewModel.ProjectStatuses.Count == 0)">
+            <span class="pi-add-icon"><MudIcon Icon="@Icons.Material.Rounded.Add" /></span>
+            Tambah Issue
+        </button>
     </div>
 
-    @if (!ViewModel.IsLoading && ViewModel.DatabaseError is null && ViewModel.Projects.Count > 0)
+    @if (!ViewModel.IsLoading && ViewModel.DatabaseError is null && ViewModel.ProjectStatuses.Count == 0)
     {
-        <MudTabs Elevation="0" Color="Color.Default" Rounded="true" Border="true"
-                 Class="project-issue-project-tabs"
-                 ActivePanelIndex="@_activeProjectTabIndex"
-                 ActivePanelIndexChanged="OnProjectTabChanged">
-            <MudTabPanel Text="Semua Project" />
-            @foreach (var project in ViewModel.Projects)
-            {
-                <MudTabPanel @key="project.Id" Text="@project.Name" />
-            }
-        </MudTabs>
-    }
-
-    @if (ViewModel.IsLoading)
-    {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-        <MudText Class="pa-6" Align="Align.Center" Color="Color.Secondary">Memuat data Project Issue...</MudText>
-    }
-    else if (ViewModel.DatabaseError is not null)
-    {
-        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="ma-4">
-            <div class="d-flex align-center justify-space-between flex-wrap gap-2">
-                <span>@ViewModel.DatabaseError</span>
-                <MudButton Variant="Variant.Outlined" Color="Color.Error"
-                           OnClick="ViewModel.LoadAsync" Disabled="@ViewModel.IsSaving">Coba lagi</MudButton>
-            </div>
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mb-4">
+            Belum ada status Action Plan aktif. Tambahkan atau aktifkan pilihan di
+            <MudLink Href="/master-issue">Master Issue</MudLink>.
         </MudAlert>
     }
-    else if (ViewModel.FilteredIssues.Count == 0)
-    {
-        <MudText Class="pa-6" Align="Align.Center" Color="Color.Secondary">
-            @GetEmptyStateMessage()
-        </MudText>
-    }
-    else
-    {
-        <div class="project-table-wrap">
-            <MudTable Items="@ViewModel.FilteredIssues" Hover="true" Dense="true"
-                      Breakpoint="Breakpoint.Md" Class="project-table">
-                <HeaderContent>
-                    <MudTh>No</MudTh>
-                    <MudTh>Project / Status</MudTh>
-                    <MudTh>Strategic Action</MudTh>
-                    <MudTh>Issuer</MudTh>
-                    <MudTh>PIC</MudTh>
-                    <MudTh>Tanggal / Due Date</MudTh>
-                    <MudTh>Action Plan</MudTh>
-                    <MudTh Class="project-actions-header">Aksi</MudTh>
-                </HeaderContent>
-                <RowTemplate>
-                    <MudTd DataLabel="No"><span class="project-number">@context.No.ToString("D2")</span></MudTd>
-                    <MudTd DataLabel="Project / Status">
-                        <div class="project-issue-primary">
-                            <span class="project-issue-project-icon">
-                                <MudIcon Icon="@Icons.Material.Filled.FolderOpen" />
+
+    <div class="pi-stats">
+        @foreach (var stat in Stats)
+        {
+            var count = ViewModel.FilteredIssues.Count(issue => Matches(issue, stat.Filter));
+            var percent = ViewModel.FilteredIssues.Count == 0 ? 0 : count * 100 / ViewModel.FilteredIssues.Count;
+            <button type="button" @key="stat.Filter"
+                    class="@($"pi-stat {stat.Css} {(_filter == stat.Filter ? "active" : "")}")"
+                    aria-pressed="@(_filter == stat.Filter ? "true" : "false")"
+                    @onclick="@(() => ToggleFilter(stat.Filter))">
+                <span class="pi-stat-icon"><MudIcon Icon="@stat.Icon" /></span>
+                <span class="pi-stat-copy">
+                    <span class="pi-stat-label">@stat.Label</span>
+                    <strong>@count</strong>
+                </span>
+                <span class="pi-stat-percent">@percent%</span>
+                <span class="pi-stat-track"><i style="width:@percent%"></i></span>
+            </button>
+        }
+    </div>
+
+    <div class="pi-panel">
+        <div class="pi-filters">
+            <div class="pi-field pi-search">
+                <MudIcon Icon="@Icons.Material.Rounded.Search" />
+                <input type="text" value="@ViewModel.SearchText"
+                       @oninput="@(args => OnSearchChanged(args.Value?.ToString()))"
+                       placeholder="Cari issue, project, action plan, atau PIC"
+                       aria-label="Cari Project Issue" />
+                @if (!string.IsNullOrEmpty(ViewModel.SearchText))
+                {
+                    <button type="button" class="pi-clear" aria-label="Hapus pencarian"
+                            @onclick="@(() => OnSearchChanged(string.Empty))">
+                        <MudIcon Icon="@Icons.Material.Rounded.Close" />
+                    </button>
+                }
+            </div>
+            <div class="pi-field pi-project">
+                <span class="pi-project-icon">
+                    <MudIcon Icon="@(_selectedProject is null
+                                       ? Icons.Material.Rounded.Apps
+                                       : ProjectLogoCatalog.GetIcon(_selectedProject.LogoIcon))" />
+                </span>
+                <MudAutocomplete T="ReferenceOption" Value="@_selectedProject"
+                                 ValueChanged="OnProjectSelected"
+                                 Text="@_projectSearchText"
+                                 TextChanged="OnProjectSearchTextChanged"
+                                 SearchFunc="SearchProjectsAsync"
+                                 ToStringFunc="ProjectOptionToString"
+                                 Placeholder="Semua project"
+                                 Variant="Variant.Text" Margin="Margin.Dense"
+                                 MinCharacters="0" MaxItems="200" Clearable="true" Immediate="true"
+                                 ResetValueOnEmptyText="true" PopoverClass="pi-project-popover"
+                                 AdornmentIcon="@Icons.Material.Rounded.KeyboardArrowDown"
+                                 aria-label="Filter Project">
+                    <ItemTemplate Context="project">
+                        <div class="pi-option">
+                            <span class="pi-option-icon">
+                                <MudIcon Icon="@ProjectLogoCatalog.GetIcon(project.LogoIcon)" />
                             </span>
-                            <div class="project-issue-project-copy">
-                                <MudText Typo="Typo.body2" Class="project-name">@context.Project</MudText>
-                                <MudChip T="string" Size="Size.Small" Variant="Variant.Filled"
-                                         Class="@GetStatusClass(context.StatusProject)">
-                                    @context.StatusProject
-                                </MudChip>
-                            </div>
-                        </div>
-                    </MudTd>
-                    <MudTd DataLabel="Strategic Action">
-                        <div class="project-issue-action-cell">
-                            <span class="project-issue-action-icon">
-                                <MudIcon Icon="@Icons.Material.Filled.Flag" />
+                            <span class="pi-option-copy">
+                                <span class="pi-option-name">@project.Name</span>
+                                <small>@ViewModel.Issues.Count(issue => issue.ProjectId == project.Id) issue</small>
                             </span>
-                            <MudText Typo="Typo.body2" Class="project-issue-action">@context.StrategicAction</MudText>
+                            @if (project.Id == _selectedProject?.Id)
+                            {
+                                <MudIcon Icon="@Icons.Material.Rounded.CheckCircle" Color="Color.Primary" Size="Size.Small" />
+                            }
                         </div>
-                    </MudTd>
-                    <MudTd DataLabel="Issuer">
-                        @GetIssueIssuerNames(context)
-                    </MudTd>
-                    <MudTd DataLabel="PIC">@GetIssuePicNames(context)</MudTd>
-                    <MudTd DataLabel="Tanggal / Due Date">
-                        <div class="project-issue-date-stack">
-                            <div class="project-issue-date-item">
-                                <span class="project-issue-date-icon">
-                                    <MudIcon Icon="@Icons.Material.Filled.CalendarToday" />
+                    </ItemTemplate>
+                </MudAutocomplete>
+            </div>
+            <div class="pi-chips">
+                <button type="button" class="@($"pi-chip {(_filter is null ? "active" : "")}")"
+                        @onclick="@(() => _filter = null)">Semua</button>
+                @foreach (var status in ViewModel.Issues.Select(issue => issue.StatusProject).Distinct().Order())
+                {
+                    var filter = StatusPrefix + status;
+                    <button type="button" @key="status" class="@($"pi-chip {(_filter == filter ? "active" : "")}")"
+                            @onclick="@(() => ToggleFilter(filter))">@status</button>
+                }
+            </div>
+        </div>
+
+        @if (ViewModel.IsLoading)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+            <div class="pi-empty">Memuat data Project Issue...</div>
+        }
+        else if (ViewModel.DatabaseError is not null)
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="ma-4">
+                <div class="d-flex align-center justify-space-between flex-wrap gap-2">
+                    <span>@ViewModel.DatabaseError</span>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Error"
+                               OnClick="ViewModel.LoadAsync" Disabled="@ViewModel.IsSaving">Coba lagi</MudButton>
+                </div>
+            </MudAlert>
+        }
+        else if (VisibleIssues.Count == 0)
+        {
+            <div class="pi-empty">
+                @(ViewModel.Issues.Count == 0 ? "Belum ada Project Issue." : "Tidak ada issue yang cocok dengan filter.")
+            </div>
+        }
+        else
+        {
+            <div class="pi-line pi-line-head" aria-hidden="true">
+                <div class="pi-row pi-row-head">
+                    <span>No</span><span>Issue</span><span>PIC</span><span>Due date</span><span>Progress</span><span></span>
+                </div>
+                <div class="pi-actions">Aksi</div>
+            </div>
+            var number = 0;
+            @foreach (var issue in VisibleIssues)
+            {
+                number++;
+                var pics = GetIssuePics(issue);
+                var done = issue.ActionPlans.Count(plan => GetStatusKind(plan.Status) == "done");
+                var total = issue.ActionPlans.Count;
+                <div @key="issue.Id" class="pi-line">
+                <button type="button" class="pi-row pi-item" aria-haspopup="dialog"
+                        @onclick="@(() => OpenPopup(issue))">
+                    <span class="pi-no">@number.ToString("D2")</span>
+                    <span class="pi-main">
+                        <span class="pi-title">@issue.StrategicAction</span>
+                        <span class="pi-meta">
+                            @issue.Project
+                            <span class="@($"pi-badge {GetStatusKind(issue.StatusProject)}")">@issue.StatusProject</span>
+                        </span>
+                        <span class="pi-preview">
+                            @* Rencana yang belum selesai ditampilkan lebih dulu. *@
+                            @foreach (var preview in issue.ActionPlans.OrderBy(row => !IsUnfinished(row)).Take(2))
+                            {
+                                <span class="@($"pi-preview-item pi-tone {GetStatusKind(preview.Status)}")"
+                                      title="@preview.ActionPlan">
+                                    <span class="pi-preview-icon"><MudIcon Icon="@GetStatusIcon(preview.Status)" /></span>
+                                    <span class="pi-preview-text">@preview.ActionPlan</span>
+                                    <span class="pi-preview-status">@preview.Status</span>
                                 </span>
-                                <span>
-                                    <span class="project-issue-meta-label">Tanggal</span>
-                                    <span class="project-issue-date-value">@context.Tanggal.ToString("dd/MM/yyyy")</span>
-                                </span>
-                            </div>
-                            <div class="project-issue-date-item">
-                                <span class="project-issue-date-icon project-issue-date-icon-due">
-                                    <MudIcon Icon="@Icons.Material.Filled.EventAvailable" />
-                                </span>
-                                <span>
-                                    <span class="project-issue-meta-label">Due Date</span>
-                                    <span class="project-issue-date-value">
-                                        @(context.DueDate?.ToString("dd/MM/yyyy") ?? "—")
-                                    </span>
-                                </span>
-                            </div>
-                        </div>
-                    </MudTd>
-                    <MudTd DataLabel="Action Plan" Class="project-issue-detail-toggle">
-                        <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
-                                   Class="project-issue-details-button"
-                                   StartIcon="@(_expandedIssueId == context.Id
-                                                   ? Icons.Material.Filled.ExpandLess
-                                                   : Icons.Material.Filled.ExpandMore)"
-                                   OnClick="@(() => ToggleDetails(context.Id))"
-                                   aria-label="@(_expandedIssueId == context.Id
-                                                     ? $"Sembunyikan Action Plan issue {context.No}"
-                                                     : $"Lihat Action Plan issue {context.No}")">
-                            @context.ActionPlans.Count Rencana
-                        </MudButton>
-                    </MudTd>
-                    <MudTd DataLabel="Aksi" Class="project-actions-cell">
-                        @if (ViewModel.PendingDeleteId == context.Id)
+                            }
+                            @if (total > 2)
+                            {
+                                <small>+@(total - 2) Action Plan lainnya</small>
+                            }
+                            else if (total == 0)
+                            {
+                                <small>Belum ada Action Plan</small>
+                            }
+                        </span>
+                    </span>
+                    <span class="pi-pics">
+                        @foreach (var pic in pics.Take(3))
                         {
-                            <div class="project-actions">
-                                <MudIconButton Icon="@Icons.Material.Filled.Check" Color="Color.Error" Size="Size.Small"
-                                               OnClick="@(() => ViewModel.DeleteAsync(context.Id))"
-                                               Disabled="@ViewModel.IsSaving" Class="project-row-delete-confirm"
-                                               aria-label="Konfirmasi hapus" />
-                                <MudIconButton Icon="@Icons.Material.Filled.Close" Color="Color.Default" Size="Size.Small"
-                                               OnClick="ViewModel.CancelDelete" Disabled="@ViewModel.IsSaving"
-                                               aria-label="Batal menghapus" />
+                            <span class="pi-pic" title="@pic.Name">
+                                <span class="pi-avatar">@GetInitials(pic.Name)</span>
+                                <span class="pi-pic-name">@pic.Name</span>
+                            </span>
+                        }
+                        @if (pics.Count > 3)
+                        {
+                            <small title="@string.Join(", ", pics.Skip(3).Select(pic => pic.Name))">+@(pics.Count - 3) PIC lainnya</small>
+                        }
+                        else if (pics.Count == 0)
+                        {
+                            <small>Belum ada PIC</small>
+                        }
+                    </span>
+                    <span>
+                        <span class="@($"pi-due {GetDueCss(issue)}")">@GetDueLabel(issue)</span>
+                        <small>@(issue.DueDate?.ToString("dd/MM/yyyy"))</small>
+                    </span>
+                    <span>
+                        <span class="pi-bar"><i style="width:@(total == 0 ? 0 : done * 100 / total)%"></i></span>
+                        <small>@done dari @total rencana</small>
+                    </span>
+                    <span class="pi-go">
+                        <MudIcon Icon="@Icons.Material.Rounded.ChevronRight" />
+                    </span>
+                </button>
+                <div class="pi-actions">
+                    @if (ViewModel.PendingDeleteId == issue.Id)
+                    {
+                        <button type="button" class="pi-action confirm" disabled="@ViewModel.IsSaving"
+                                title="Ya, hapus" aria-label="@($"Konfirmasi hapus {issue.StrategicAction}")"
+                                @onclick="@(() => ViewModel.DeleteAsync(issue.Id))">
+                            <MudIcon Icon="@Icons.Material.Rounded.Check" />
+                        </button>
+                        <button type="button" class="pi-action" disabled="@ViewModel.IsSaving"
+                                title="Batal" aria-label="Batal menghapus" @onclick="ViewModel.CancelDelete">
+                            <MudIcon Icon="@Icons.Material.Rounded.Close" />
+                        </button>
+                    }
+                    else
+                    {
+                        <button type="button" class="pi-action" title="Edit issue"
+                                disabled="@(ViewModel.IsSaving || ViewModel.PendingDeleteId is not null)"
+                                aria-label="@($"Edit {issue.StrategicAction}")"
+                                @onclick="@(() => OpenDialogAsync(issue))">
+                            <MudIcon Icon="@Icons.Material.Rounded.Edit" />
+                        </button>
+                        <button type="button" class="pi-action delete" title="Hapus issue"
+                                disabled="@(ViewModel.IsSaving || ViewModel.PendingDeleteId is not null)"
+                                aria-label="@($"Hapus {issue.StrategicAction}")"
+                                @onclick="@(() => ViewModel.RequestDelete(issue.Id))">
+                            <MudIcon Icon="@Icons.Material.Rounded.DeleteOutline" />
+                        </button>
+                    }
+                </div>
+                </div>
+            }
+        }
+    </div>
+
+    @if (_popup is { } popup)
+    {
+        var planCount = popup.ActionPlans.Count;
+        var doneCount = popup.ActionPlans.Count(plan => GetStatusKind(_drafts[plan.Id].Status) == "done");
+        var progress = planCount == 0 ? 0 : doneCount * 100 / planCount;
+        <div class="pi-overlay">
+            <div class="pi-backdrop" @onclick="RequestClose"></div>
+            <section class="pi-modal" role="dialog" aria-modal="true" aria-label="Detail Project Issue"
+                     tabindex="-1" @ref="_modal" @onkeydown="OnPopupKeyDown">
+                <div class="pi-hero">
+                    <div class="pi-ring" style="--p:@(progress)%"><span>@progress%</span></div>
+                    <div class="pi-hero-info">
+                        <h2>@popup.StrategicAction</h2>
+                        <div class="pi-tags">
+                            <span>@popup.Project</span>
+                            <span>Status: @(IsDirty ? GetDraftIssueStatus(popup) : popup.StatusProject)</span>
+                            <span>Tanggal @popup.Tanggal.ToString("dd/MM/yyyy")</span>
+                            <span>Due @(popup.DueDate?.ToString("dd/MM/yyyy") ?? "—") · @GetDueLabel(popup)</span>
+                            <span>@doneCount dari @planCount rencana selesai</span>
+                        </div>
+                    </div>
+                    <button type="button" class="pi-close" aria-label="Tutup" @onclick="RequestClose">
+                        <MudIcon Icon="@Icons.Material.Rounded.Close" />
+                    </button>
+                </div>
+
+                <div class="@($"pi-split {(_mobileDetail ? "show-detail" : "")}")">
+                    <aside class="pi-list">
+                        <div class="pi-list-filter">
+                            <button type="button" class="@(_onlyUnfinished ? "" : "active")"
+                                    @onclick="@(() => SetPlanFilter(false))">Semua (@planCount)</button>
+                            <button type="button" class="@(_onlyUnfinished ? "active" : "")"
+                                    @onclick="@(() => SetPlanFilter(true))">
+                                Belum selesai (@popup.ActionPlans.Count(IsUnfinished))
+                            </button>
+                        </div>
+                        <div class="pi-list-items">
+                            @for (var i = 0; i < planCount; i++)
+                            {
+                                var item = popup.ActionPlans[i];
+                                if (_onlyUnfinished && !IsUnfinished(item))
+                                {
+                                    continue;
+                                }
+
+                                var itemStatus = _drafts[item.Id].Status;
+                                <button type="button" @key="item.Id"
+                                        class="@($"pi-list-item pi-tone {GetStatusKind(itemStatus)} {(item.Id == _activePlanId ? "active" : "")}")"
+                                        aria-current="@(item.Id == _activePlanId ? "true" : "false")"
+                                        @onclick="@(() => SelectPlan(item.Id))">
+                                    <span class="pi-letter"><MudIcon Icon="@GetStatusIcon(itemStatus)" /></span>
+                                    <span class="pi-list-copy">
+                                        <span class="pi-list-title">@item.ActionPlan</span>
+                                        <span class="pi-list-status">
+                                            @itemStatus
+                                            @if (IsChanged(item))
+                                            {
+                                                <em>• diubah</em>
+                                            }
+                                        </span>
+                                    </span>
+                                </button>
+                            }
+                        </div>
+                    </aside>
+
+                    <div class="pi-pane">
+                        @if (popup.ActionPlans.FirstOrDefault(item => item.Id == _activePlanId) is { } plan)
+                        {
+                            var draft = _drafts[plan.Id];
+                            var changed = IsChanged(plan);
+                            var planNumber = popup.ActionPlans.TakeWhile(item => item.Id != plan.Id).Count() + 1;
+                            <div @key="plan.Id" class="@($"pi-tone {GetStatusKind(draft.Status)}")">
+                                <button type="button" class="pi-back" @onclick="@(() => _mobileDetail = false)">‹ Daftar rencana</button>
+                                <div class="pi-pane-head">
+                                    <strong>Rencana @planNumber dari @planCount</strong>
+                                    <span class="pi-pill">@draft.Status</span>
+                                </div>
+                                <p class="pi-text">@plan.ActionPlan</p>
+                                <small>Issuer: @plan.IssuerPic.Name</small>
+
+                                <span class="pi-label">Status</span>
+                                <div class="pi-seg">
+                                    @foreach (var status in ViewModel.ProjectStatuses.Append(plan.Status).Distinct())
+                                    {
+                                        <button type="button" @key="status"
+                                                class="@($"{GetStatusKind(status)} {(draft.Status == status ? "active" : "")}")"
+                                                aria-pressed="@(draft.Status == status ? "true" : "false")"
+                                                disabled="@ViewModel.IsSaving"
+                                                @onclick="@(() => draft.Status = status)">@status</button>
+                                    }
+                                </div>
+
+                                <span class="pi-label">Feedback</span>
+                                <textarea value="@draft.Feedback" disabled="@ViewModel.IsSaving"
+                                          placeholder="Tulis perkembangan, hasil, atau kendala..."
+                                          aria-label="Feedback"
+                                          @oninput="@(args => draft.Feedback = args.Value?.ToString() ?? string.Empty)"></textarea>
+
+                                <span class="pi-label">PIC</span>
+                                <div class="pi-people">
+                                    @foreach (var pic in plan.Pics)
+                                    {
+                                        <div @key="pic.Id" class="pi-person">
+                                            <span class="pi-avatar">@GetInitials(pic.Name)</span>
+                                            <span class="pi-person-name">@pic.Name</span>
+                                            @if (HasValidWhatsAppNumber(pic))
+                                            {
+                                                <button type="button" class="pi-send wa"
+                                                        disabled="@(changed || ViewModel.IsSendingWhatsApp(plan.Id, pic.Id))"
+                                                        title="@(changed ? "Simpan dulu sebelum mengirim" : "Kirim WhatsApp")"
+                                                        aria-label="@($"Kirim WhatsApp ke {pic.Name}")"
+                                                        @onclick="@(() => ViewModel.SendActionPlanWhatsAppAsync(popup, plan, pic))">
+                                                    @(ViewModel.IsSendingWhatsApp(plan.Id, pic.Id) ? "Mengirim" : "WA")
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                <small title="Nomor WhatsApp belum diisi di Master PIC">Tanpa WA</small>
+                                            }
+                                            @if (HasValidEmail(pic))
+                                            {
+                                                <button type="button" class="pi-send"
+                                                        disabled="@(changed || ViewModel.IsSendingActionPlanEmail(plan.Id, pic.Id))"
+                                                        title="@(changed ? "Simpan dulu sebelum mengirim" : "Kirim email")"
+                                                        aria-label="@($"Kirim email ke {pic.Name}")"
+                                                        @onclick="@(() => ViewModel.SendActionPlanEmailAsync(popup, plan, pic))">
+                                                    @(ViewModel.IsSendingActionPlanEmail(plan.Id, pic.Id) ? "Mengirim" : "Email")
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                <small title="Alamat email belum diisi di Master PIC">Tanpa email</small>
+                                            }
+                                        </div>
+                                    }
+                                </div>
                             </div>
                         }
                         else
                         {
-                            <div class="project-actions">
-                                <MudIconButton Icon="@Icons.Material.Filled.Edit" Color="Color.Primary" Size="Size.Small"
-                                               Class="project-row-edit-button"
-                                               OnClick="@(() => OpenDialogAsync(context))"
-                                               Disabled="@(ViewModel.IsSaving || ViewModel.PendingDeleteId is not null)"
-                                               aria-label="@($"Edit issue {context.No}")" />
-                            <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Color="Color.Error"
-                                           Size="Size.Small" Class="project-row-delete-button"
-                                           OnClick="@(() => ViewModel.RequestDelete(context.Id))"
-                                           Disabled="@(ViewModel.IsSaving || ViewModel.PendingDeleteId is not null)"
-                                           aria-label="@($"Hapus issue {context.No}")" />
+                            <div class="pi-empty">
+                                @(planCount == 0
+                                    ? "Belum ada Action Plan. Klik Edit lengkap untuk menambahkan."
+                                    : "Semua rencana sudah selesai.")
                             </div>
                         }
-                    </MudTd>
-                </RowTemplate>
-                <ChildRowContent Context="issue">
-                    @if (_expandedIssueId == issue.Id)
+                    </div>
+                </div>
+
+                <div class="pi-modal-foot">
+                    @if (_confirmDiscard)
                     {
-                        <MudTd colspan="8" Class="project-issue-detail-cell">
-                            @if (issue.ActionPlans.Count == 0)
-                            {
-                                <MudText Typo="Typo.body2" Class="project-issue-no-action-plans">
-                                    Belum ada Action Plan. Edit issue untuk menambahkan rencana.
-                                </MudText>
-                            }
-                            else
-                            {
-                                <div class="project-issue-plans">
-                                    @for (var i = 0; i < issue.ActionPlans.Count; i++)
-                                    {
-                                        var plan = issue.ActionPlans[i];
-                                        var actionPlanLabel = ProjectIssueLabels.GetActionPlanLetter(i);
-                                        <MudPaper @key="plan.Id" Class="project-issue-plan-card" Elevation="0">
-                                            <div class="project-issue-plan-heading">
-                                                <div class="project-issue-plan-title-wrap">
-                                                    <span class="project-action-plan-letter">
-                                                        @actionPlanLabel
-                                                    </span>
-                                                    <MudText Typo="Typo.subtitle2" Class="project-issue-plan-title">
-                                                        Action Plan @actionPlanLabel
-                                                    </MudText>
-                                                </div>
-                                                <div class="project-issue-plan-pic">
-                                                    <span class="project-issue-meta-label">PIC</span>
-                                                    <div class="project-issue-pic-avatars">
-                                                        @foreach (var pic in plan.Pics)
-                                                        {
-                                                            <MudTooltip Text="@pic.Name">
-                                                                <MudAvatar Color="Color.Primary" Size="Size.Medium"
-                                                                           Class="project-issue-pic-avatar"
-                                                                           aria-label="@pic.Name">
-                                                                    @GetInitials(pic.Name)
-                                                                </MudAvatar>
-                                                            </MudTooltip>
-                                                        }
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="project-issue-plan-status">
-                                                <span class="project-issue-meta-label">Status</span>
-                                                <MudChip T="string" Size="Size.Small" Variant="Variant.Filled"
-                                                         Class="@GetStatusClass(plan.Status)">
-                                                    @plan.Status
-                                                </MudChip>
-                                            </div>
-                                            <div class="project-issue-plan-status">
-                                                <span class="project-issue-meta-label">Issuer</span>
-                                                <MudText Typo="Typo.body2">@plan.IssuerPic.Name</MudText>
-                                            </div>
-                                            @if (plan.Pics.Count > 0)
-                                            {
-                                                <div class="project-issue-plan-assigned-pics">
-                                                    <span class="project-issue-meta-label">PIC</span>
-                                                    <div class="project-issue-plan-pic-contact-list">
-                                                        @foreach (var pic in plan.Pics)
-                                                        {
-                                                            var hasWhatsAppNumber = HasValidWhatsAppNumber(pic);
-                                                            var hasEmail = HasValidEmail(pic);
-                                                            <div @key="pic.Id" class="project-issue-plan-pic-contact">
-                                                                <MudText Typo="Typo.body2" Class="project-issue-pic-contact-name">
-                                                                    @pic.Name
-                                                                </MudText>
-                                                                @if (hasWhatsAppNumber)
-                                                                {
-                                                                    <MudButton Class="project-issue-wa-button"
-                                                                               Variant="Variant.Outlined"
-                                                                               Color="Color.Success"
-                                                                               Size="Size.Small"
-                                                                               StartIcon="@Icons.Material.Filled.Chat"
-                                                                               Disabled="@ViewModel.IsSendingWhatsApp(plan.Id, pic.Id)"
-                                                                               OnClick="@(() => ViewModel.SendActionPlanWhatsAppAsync(issue, plan, pic))"
-                                                                               aria-label="@($"Kirim WhatsApp ke {pic.Name}")">
-                                                                        @(ViewModel.IsSendingWhatsApp(plan.Id, pic.Id)
-                                                                            ? "Mengirim"
-                                                                            : "Kirim WA")
-                                                                    </MudButton>
-                                                                }
-                                                                else
-                                                                {
-                                                                    <span class="project-issue-wa-unavailable"
-                                                                          title="Nomor WhatsApp belum diisi di Master PIC">
-                                                                        WA belum tersedia
-                                                                    </span>
-                                                                }
-                                                                @if (hasEmail)
-                                                                {
-                                                                    <MudButton Class="project-issue-email-button"
-                                                                               Variant="Variant.Outlined"
-                                                                               Color="Color.Primary"
-                                                                               Size="Size.Small"
-                                                                               StartIcon="@Icons.Material.Filled.Email"
-                                                                               Disabled="@ViewModel.IsSendingActionPlanEmail(plan.Id, pic.Id)"
-                                                                               OnClick="@(() => ViewModel.SendActionPlanEmailAsync(issue, plan, pic))"
-                                                                               aria-label="@($"Kirim email ke {pic.Name}")">
-                                                                        @(ViewModel.IsSendingActionPlanEmail(plan.Id, pic.Id)
-                                                                            ? "Mengirim"
-                                                                            : "Kirim Email")
-                                                                    </MudButton>
-                                                                }
-                                                                else
-                                                                {
-                                                                    <span class="project-issue-email-unavailable"
-                                                                          title="Alamat email belum diisi di Master PIC">
-                                                                        Email belum tersedia
-                                                                    </span>
-                                                                }
-                                                            </div>
-                                                        }
-                                                    </div>
-                                                </div>
-                                            }
-                                            <MudText Typo="Typo.body2"
-                                                     Class="@($"project-issue-plan-copy {GetStatusClass(plan.Status)}")">
-                                                @plan.ActionPlan
-                                            </MudText>
-                                            <MudDivider Class="project-issue-plan-divider" />
-                                            <div class="project-issue-feedback">
-                                                <div class="project-issue-feedback-heading">
-                                                    <MudIcon Icon="@Icons.Material.Filled.Forum" Size="Size.Small" />
-                                                    <MudText Typo="Typo.overline" Class="project-issue-detail-label">
-                                                        Feedback
-                                                    </MudText>
-                                                </div>
-                                                <MudText Typo="Typo.body2" Class="project-issue-feedback-copy">
-                                                    @(string.IsNullOrWhiteSpace(plan.Feedback)
-                                                        ? "Belum ada feedback."
-                                                        : plan.Feedback)
-                                                </MudText>
-                                            </div>
-                                        </MudPaper>
-                                    }
-                                </div>
-                            }
-                        </MudTd>
+                        <span class="pi-hint">Buang perubahan yang belum disimpan?</span>
+                        <button type="button" class="pi-btn" @onclick="@(() => _confirmDiscard = false)">Kembali</button>
+                        <button type="button" class="pi-btn danger" @onclick="ClosePopup">Ya, buang</button>
                     }
-                </ChildRowContent>
-            </MudTable>
+                    else
+                    {
+                        <span class="pi-hint">
+                            @(IsDirty
+                                ? $"{popup.ActionPlans.Count(IsChanged)} rencana belum disimpan"
+                                : "Pilih rencana di kiri untuk mengubahnya")
+                        </span>
+                        <button type="button" class="pi-btn" aria-label="Rencana sebelumnya"
+                                disabled="@(GetNeighborPlanId(-1) is null)"
+                                @onclick="@(() => MovePlan(-1))">‹</button>
+                        <button type="button" class="pi-btn" aria-label="Rencana berikutnya"
+                                disabled="@(GetNeighborPlanId(1) is null)"
+                                @onclick="@(() => MovePlan(1))">›</button>
+                        <button type="button" class="pi-btn" disabled="@(IsDirty || ViewModel.IsSaving)"
+                                title="@(IsDirty ? "Simpan dulu perubahan Anda" : "Ubah seluruh isi issue")"
+                                @onclick="@(() => OpenDialogAsync(popup))">Edit lengkap</button>
+                        <button type="button" class="pi-btn primary" disabled="@(!IsDirty || ViewModel.IsSaving)"
+                                @onclick="SaveProgressAsync">@(ViewModel.IsSaving ? "Menyimpan..." : "Simpan")</button>
+                    }
+                </div>
+            </section>
         </div>
     }
-</MudPaper>
+</div>
 
 @code {
-    private int? _expandedIssueId;
-    private int _activeProjectTabIndex;
+    private const string LateFilter = "late";
+    private const string KindPrefix = "kind:";
+    private const string StatusPrefix = "status:";
+
+    private static readonly (string Filter, string Label, string Css, string Icon)[] Stats =
+    [
+        (KindPrefix + "open", "Open", "open", Icons.Material.Rounded.RadioButtonUnchecked),
+        (KindPrefix + "progress", "Progress", "progress", Icons.Material.Rounded.TrendingUp),
+        (KindPrefix + "hold", "Hold", "hold", Icons.Material.Rounded.PauseCircle),
+        (LateFilter, "Terlambat", "late", Icons.Material.Rounded.WarningAmber)
+    ];
+
+    private string? _filter;
+    private ProjectIssueRow? _popup;
+    private Dictionary<int, PlanDraft> _drafts = [];
+    private bool _confirmDiscard;
+    private bool _focusPopup;
+    private int? _activePlanId;
+    private bool _onlyUnfinished;
+    private bool _mobileDetail;
+    private ElementReference _modal;
     private ReferenceOption? _selectedProject;
     private string _projectSearchText = string.Empty;
 
-    private static string GetStatusClass(string status) =>
-        status.Trim().ToUpperInvariant() switch
-        {
-            "OPEN" => "project-plan-status-open",
-            "PROGRESS" or "IN PROGRESS" or "IN-PROGRESS" or "ONGOING" or "ON GOING" or "SEDANG BERJALAN" =>
-                "project-plan-status-progress",
-            "HOLD" or "ON HOLD" or "BLOCKED" or "PENDING" or "TERTUNDA" =>
-                "project-plan-status-hold",
-            "DONE" or "COMPLETED" or "CLOSED" or "SELESAI" =>
-                "project-plan-status-complete",
-            _ => "project-plan-status-default"
-        };
-
-    private static string GetInitials(string name)
-    {
-        if (string.IsNullOrWhiteSpace(name) || name.StartsWith('('))
-        {
-            return "—";
-        }
-
-        var words = name.Split(
-            (char[]?)null,
-            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var initials = new char[3];
-        var count = 0;
-
-        foreach (var word in words)
-        {
-            if (count == initials.Length)
-            {
-                break;
-            }
-
-            initials[count++] = char.ToUpperInvariant(word[0]);
-        }
-
-        for (var wordIndex = 0; wordIndex < words.Length && count < initials.Length; wordIndex++)
-        {
-            for (var characterIndex = 1;
-                 characterIndex < words[wordIndex].Length && count < initials.Length;
-                 characterIndex++)
-            {
-                initials[count++] = char.ToUpperInvariant(words[wordIndex][characterIndex]);
-            }
-        }
-
-        return new string(initials, 0, count);
-    }
+    private IReadOnlyList<ProjectIssueRow> VisibleIssues =>
+        ViewModel.FilteredIssues.Where(issue => Matches(issue, _filter)).ToList();
 
     protected override async Task OnInitializedAsync()
     {
@@ -414,28 +460,17 @@
         await ViewModel.LoadAsync();
         _selectedProject = ViewModel.Projects.FirstOrDefault(
             project => project.Id == ViewModel.SelectedProjectId);
-        _activeProjectTabIndex = GetProjectTabIndex(ViewModel.SelectedProjectId);
+        _projectSearchText = _selectedProject?.Name ?? string.Empty;
     }
 
     private void OnViewModelStateChanged() => _ = InvokeAsync(StateHasChanged);
     private void OnSearchChanged(string? text) => ViewModel.Search(text);
+
     private void OnProjectSelected(ReferenceOption? project)
     {
         _selectedProject = project;
         _projectSearchText = project?.Name ?? string.Empty;
-        _activeProjectTabIndex = GetProjectTabIndex(project?.Id);
         ViewModel.FilterByProject(project?.Id);
-        ViewModel.FilterByProjectName(null);
-    }
-
-    private void OnProjectTabChanged(int index)
-    {
-        _activeProjectTabIndex = index;
-        _selectedProject = index > 0 && index <= ViewModel.Projects.Count
-            ? ViewModel.Projects[index - 1]
-            : null;
-        _projectSearchText = _selectedProject?.Name ?? string.Empty;
-        ViewModel.FilterByProject(_selectedProject?.Id);
         ViewModel.FilterByProjectName(null);
     }
 
@@ -448,57 +483,102 @@
             !string.Equals(_selectedProject.Name, _projectSearchText.Trim(), StringComparison.OrdinalIgnoreCase))
         {
             _selectedProject = null;
-            _activeProjectTabIndex = 0;
             ViewModel.FilterByProject(null);
         }
-    }
-
-    private int GetProjectTabIndex(int? projectId)
-    {
-        if (projectId is null)
-        {
-            return 0;
-        }
-
-        var index = ViewModel.Projects.ToList().FindIndex(project => project.Id == projectId.Value);
-        return index + 1;
     }
 
     private Task<IEnumerable<ReferenceOption>> SearchProjectsAsync(
         string value,
         CancellationToken cancellationToken)
     {
-        var matches = string.IsNullOrWhiteSpace(value)
-            ? ViewModel.Projects.Take(20)
-            : ViewModel.Projects.Where(project =>
-                    project.Name.Contains(value.Trim(), StringComparison.OrdinalIgnoreCase))
-                .Take(20);
-        return Task.FromResult<IEnumerable<ReferenceOption>>(matches);
+        // Saat teksnya sama dengan project terpilih, tampilkan lagi semua pilihan.
+        var keyword = value?.Trim() ?? string.Empty;
+        var showAll = keyword.Length == 0 || keyword == _selectedProject?.Name;
+        var matches = ViewModel.Projects.Where(project =>
+            showAll || project.Name.Contains(keyword, StringComparison.OrdinalIgnoreCase));
+        return Task.FromResult(matches);
     }
 
     private static string ProjectOptionToString(ReferenceOption? project) =>
         project?.Name ?? string.Empty;
 
-    private static string GetIssuePicNames(ProjectIssueRow issue)
-    {
-        var names = issue.ActionPlans
-            .SelectMany(plan => plan.Pics)
-            .DistinctBy(pic => pic.Id)
-            .Select(pic => pic.Name)
-            .ToArray();
+    private void ToggleFilter(string filter) => _filter = _filter == filter ? null : filter;
 
-        return names.Length == 0 ? "—" : string.Join(", ", names);
+    private static bool Matches(ProjectIssueRow issue, string? filter) => filter switch
+    {
+        null => true,
+        LateFilter => IsLate(issue),
+        _ when filter.StartsWith(KindPrefix) => GetStatusKind(issue.StatusProject) == filter[KindPrefix.Length..],
+        _ => issue.StatusProject == filter[StatusPrefix.Length..]
+    };
+
+    private static string GetStatusKind(string status) => ProjectIssueStatusRule.GetKind(status);
+
+    private string GetDraftIssueStatus(ProjectIssueRow issue) =>
+        ProjectIssueStatusRule.Derive(
+            issue.ActionPlans.Select(plan => _drafts[plan.Id].Status).ToList(),
+            ViewModel.ProjectStatuses.ToList()) ?? issue.StatusProject;
+
+    private static string GetStatusIcon(string status) =>
+        GetStatusKind(status) switch
+        {
+            "open" => Icons.Material.Rounded.RadioButtonUnchecked,
+            "progress" => Icons.Material.Rounded.Schedule,
+            "hold" => Icons.Material.Rounded.Pause,
+            "done" => Icons.Material.Rounded.Check,
+            _ => Icons.Material.Rounded.MoreHoriz
+        };
+
+    private static int? GetDaysLeft(ProjectIssueRow issue) =>
+        issue.DueDate is { } due ? (due.Date - DateTime.Today).Days : null;
+
+    private static bool IsLate(ProjectIssueRow issue) =>
+        GetStatusKind(issue.StatusProject) != "done" && GetDaysLeft(issue) < 0;
+
+    private static string GetDueLabel(ProjectIssueRow issue)
+    {
+        if (GetStatusKind(issue.StatusProject) == "done")
+        {
+            return "Selesai";
+        }
+
+        return GetDaysLeft(issue) switch
+        {
+            null => "Tanpa tenggat",
+            0 => "Hari ini",
+            < 0 and var days => $"Terlambat {-days} hari",
+            var days => $"{days} hari lagi"
+        };
     }
 
-    private static string GetIssueIssuerNames(ProjectIssueRow issue)
+    private static string GetDueCss(ProjectIssueRow issue)
     {
-        var names = issue.ActionPlans
-            .Select(plan => plan.IssuerPic)
-            .DistinctBy(pic => pic.Id)
-            .Select(pic => pic.Name)
-            .ToArray();
+        if (GetStatusKind(issue.StatusProject) == "done")
+        {
+            return "done";
+        }
 
-        return names.Length == 0 ? "—" : string.Join(", ", names);
+        return GetDaysLeft(issue) switch
+        {
+            < 0 => "late",
+            <= 3 => "soon",
+            _ => string.Empty
+        };
+    }
+
+    private static IReadOnlyList<ReferenceOption> GetIssuePics(ProjectIssueRow issue) =>
+        issue.ActionPlans.SelectMany(plan => plan.Pics).DistinctBy(pic => pic.Id).ToList();
+
+    private static string GetInitials(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.StartsWith('('))
+        {
+            return "—";
+        }
+
+        var words = name.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        var initials = words.Length == 1 ? words[0][..Math.Min(2, words[0].Length)] : $"{words[0][0]}{words[1][0]}";
+        return initials.ToUpperInvariant();
     }
 
     private static bool HasValidWhatsAppNumber(ReferenceOption pic) =>
@@ -509,25 +589,156 @@
         MasterPicContact.TryNormalizeEmail(pic.Email, out var email) &&
         email is not null;
 
-    private string GetEmptyStateMessage() =>
-        ViewModel.Issues.Count == 0
-            ? "Belum ada Project Issue."
-            : ViewModel.SelectedProjectId.HasValue ||
-              !string.IsNullOrWhiteSpace(_projectSearchText) ||
-              !string.IsNullOrWhiteSpace(ViewModel.SearchText)
-                ? "Tidak ada issue yang cocok dengan filter project atau pencarian."
-                : "Tidak ada issue yang cocok dengan pencarian.";
+    private bool IsDirty => _popup?.ActionPlans.Any(IsChanged) == true;
 
-    private void ToggleDetails(int issueId) =>
-        _expandedIssueId = _expandedIssueId == issueId ? null : issueId;
+    private static string NormalizeFeedback(string? feedback) =>
+        feedback?.Trim() ?? string.Empty;
+
+    private bool IsChanged(ProjectIssueActionPlanRow plan) =>
+        _drafts[plan.Id].Status != plan.Status ||
+        NormalizeFeedback(_drafts[plan.Id].Feedback) != NormalizeFeedback(plan.Feedback);
+
+    // _popup menyimpan data saat dibuka, sebagai pembanding perubahan dan deteksi bentrok.
+    private void OpenPopup(ProjectIssueRow issue)
+    {
+        _drafts = issue.ActionPlans.ToDictionary(
+            plan => plan.Id,
+            plan => new PlanDraft { Status = plan.Status, Feedback = plan.Feedback ?? string.Empty });
+        // Setelah simpan, tetap di rencana yang sama.
+        if (_popup?.Id != issue.Id)
+        {
+            _activePlanId = null;
+            _onlyUnfinished = false;
+            _mobileDetail = false;
+        }
+
+        _popup = issue;
+        if (!issue.ActionPlans.Any(plan => plan.Id == _activePlanId))
+        {
+            _activePlanId = (issue.ActionPlans.FirstOrDefault(IsUnfinished) ??
+                             issue.ActionPlans.FirstOrDefault())?.Id;
+        }
+
+        _confirmDiscard = false;
+        _focusPopup = true;
+    }
+
+    // Memakai status tersimpan, supaya rencana tidak hilang dari daftar saat sedang diubah.
+    private static bool IsUnfinished(ProjectIssueActionPlanRow plan) =>
+        GetStatusKind(plan.Status) != "done";
+
+    private List<int> ListedPlanIds() =>
+        _popup?.ActionPlans
+            .Where(plan => !_onlyUnfinished || IsUnfinished(plan))
+            .Select(plan => plan.Id)
+            .ToList() ?? [];
+
+    private void SetPlanFilter(bool onlyUnfinished)
+    {
+        _onlyUnfinished = onlyUnfinished;
+        var ids = ListedPlanIds();
+        if (_activePlanId is not int active || !ids.Contains(active))
+        {
+            _activePlanId = ids.Count > 0 ? ids[0] : null;
+        }
+    }
+
+    private void SelectPlan(int planId)
+    {
+        _activePlanId = planId;
+        _mobileDetail = true;
+    }
+
+    private int? GetNeighborPlanId(int step)
+    {
+        var ids = ListedPlanIds();
+        var index = ids.IndexOf(_activePlanId ?? 0) + step;
+        return index >= 0 && index < ids.Count ? ids[index] : null;
+    }
+
+    private void MovePlan(int step)
+    {
+        if (GetNeighborPlanId(step) is int planId)
+        {
+            SelectPlan(planId);
+        }
+    }
+
+    private void RequestClose()
+    {
+        if (IsDirty)
+        {
+            _confirmDiscard = true;
+        }
+        else
+        {
+            ClosePopup();
+        }
+    }
+
+    private void ClosePopup()
+    {
+        _popup = null;
+        _confirmDiscard = false;
+    }
+
+    private void ReloadPopup()
+    {
+        var issue = ViewModel.Issues.FirstOrDefault(item => item.Id == _popup?.Id);
+        if (issue is null)
+        {
+            ClosePopup();
+        }
+        else
+        {
+            OpenPopup(issue);
+        }
+    }
+
+    private void OnPopupKeyDown(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            RequestClose();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusPopup && _popup is not null)
+        {
+            _focusPopup = false;
+            await _modal.FocusAsync();
+        }
+    }
+
+    private async Task SaveProgressAsync()
+    {
+        if (_popup is not { } popup)
+        {
+            return;
+        }
+
+        var changes = popup.ActionPlans
+            .Where(IsChanged)
+            .Select(plan => new ProjectIssueActionPlanProgress(
+                plan.Id, plan.Status, plan.Feedback, _drafts[plan.Id].Status, _drafts[plan.Id].Feedback))
+            .ToList();
+        if (await ViewModel.SaveActionPlanProgressAsync(popup.Id, changes))
+        {
+            ReloadPopup();
+        }
+    }
+
+    private sealed class PlanDraft
+    {
+        public string Status { get; set; } = string.Empty;
+        public string Feedback { get; set; } = string.Empty;
+    }
 
     private async Task OpenDialogAsync(ProjectIssueRow? issue)
     {
         var projectStatuses = ViewModel.ProjectStatuses.ToList();
-        if (issue is not null && !projectStatuses.Contains(issue.StatusProject, StringComparer.Ordinal))
-        {
-            projectStatuses.Insert(0, issue.StatusProject);
-        }
         if (issue is not null)
         {
             foreach (var plan in issue.ActionPlans)
@@ -541,7 +752,7 @@
 
         var initialValue = issue is null
             ? null
-            : new ProjectIssueInput(issue.ProjectId, issue.StatusProject, issue.Tanggal,
+            : new ProjectIssueInput(issue.ProjectId, issue.Tanggal,
                 issue.StrategicAction,
                 issue.ActionPlans.Select(plan => new ProjectIssueActionPlanInput(
                     plan.Id, plan.IssuerPicId, plan.ActionPlan, plan.Status,
@@ -558,7 +769,9 @@
         };
         var options = new DialogOptions
         {
-            CloseOnEscapeKey = true,
+            // Tidak tertutup tanpa sengaja, supaya isian tidak hilang.
+            CloseOnEscapeKey = false,
+            BackdropClick = false,
             FullWidth = true,
             MaxWidth = MaxWidth.Medium
         };
@@ -569,6 +782,7 @@
         {
             if (issue is null) await ViewModel.CreateAsync(input);
             else await ViewModel.UpdateAsync(issue.Id, input);
+            if (_popup is not null) ReloadPopup();
         }
     }
 
