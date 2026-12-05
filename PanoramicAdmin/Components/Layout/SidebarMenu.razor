@@ -1,4 +1,8 @@
-﻿<label class="nav-search">
+﻿@implements IDisposable
+@inject NavigationManager Navigation
+@using Microsoft.AspNetCore.Components.Routing
+
+<label class="nav-search">
     <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" />
     <input type="search" @bind="_search" @bind:event="oninput" placeholder="Cari menu" aria-label="Cari menu" />
 </label>
@@ -12,19 +16,20 @@
             {
                 @if (item.Children is null)
                 {
-                    <MudNavLink @key="item.Title" Href="@item.Href" Icon="@item.Icon"
+                    <MudNavLink @key="item.Title" Href="@item.Href" Icon="@IconFor(item)"
                                 Match="@(item.Href == "/" ? NavLinkMatch.All : NavLinkMatch.Prefix)">
                         @item.Title
                     </MudNavLink>
                 }
                 else
                 {
-                    <MudNavGroup @key="item.Title" Title="@item.Title" Icon="@item.Icon"
+                    <MudNavGroup @key="item.Title" Title="@item.Title" Icon="@IconFor(item)"
+                                 Class="@(IsActive(item) ? "nav-group-active" : null)"
                                  Expanded="@(IsSearching || _expanded.Contains(item.Title))"
                                  ExpandedChanged="@(open => SetExpanded(item.Title, open))">
                         @foreach (var child in item.Children)
                         {
-                            <MudNavLink @key="child.Href" Href="@child.Href" Icon="@child.Icon">
+                            <MudNavLink @key="child.Href" Href="@child.Href" Class="nav-sub">
                                 @child.Title
                             </MudNavLink>
                         }
@@ -42,6 +47,26 @@
 @code {
     private string _search = string.Empty;
     private readonly HashSet<string> _expanded = [];
+
+    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs args) => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+
+    // Ikon outline untuk menu biasa, ikon terisi untuk menu (atau grup) yang aktif.
+    private string? IconFor(Item item) => IsActive(item) ? item.ActiveIcon : item.Icon;
+
+    private bool IsActive(Item item)
+    {
+        if (item.Children is not null) return item.Children.Any(IsActive);
+
+        var path = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/');
+        return item.Href == "/"
+            ? path == "/"
+            : string.Equals(path, item.Href, StringComparison.OrdinalIgnoreCase) ||
+              path.StartsWith(item.Href + "/", StringComparison.OrdinalIgnoreCase);
+    }
 
     private bool IsSearching => !string.IsNullOrWhiteSpace(_search);
 
@@ -75,74 +100,76 @@
     [
         new("DASHBOARD",
         [
-            new("Main Dashboard", Icons.Material.Filled.Dashboard, "/"),
-            new("Virtual Office", Icons.Material.Filled.Business, "/virtual-office")
+            new("Main Dashboard", Icons.Material.Outlined.SpaceDashboard, Icons.Material.Filled.SpaceDashboard, Href: "/"),
+            new("Virtual Office", Icons.Material.Outlined.Apartment, Icons.Material.Filled.Apartment, Href: "/virtual-office")
         ]),
         new("PERFORMANCE",
         [
-            new("KPI Divisi", Icons.Material.Filled.Assessment, "/kpi-divisi"),
-            new("Feature Availability", Icons.Material.Filled.ShowChart, "/feature-availability")
+            new("KPI Divisi", Icons.Material.Outlined.Speed, Icons.Material.Filled.Speed, Href: "/kpi-divisi"),
+            new("Feature Availability", Icons.Material.Outlined.MonitorHeart, Icons.Material.Filled.MonitorHeart, Href: "/feature-availability")
         ]),
         new("AGENDA",
         [
-            new("Daily Agenda", Icons.Material.Filled.EventNote, "/agenda")
+            new("Daily Agenda", Icons.Material.Outlined.CalendarMonth, Icons.Material.Filled.CalendarMonth, Href: "/agenda")
         ]),
         new("PROJECT",
         [
-            new("Project Issue", Icons.Material.Filled.BugReport, "/project-issue"),
-            new("Strategic Action", Icons.Material.Filled.TrendingUp, "/strategic-action"),
-            new("Scrum Activity", Icons.Material.Filled.Groups, "/scrum-activity"),
-            new("Asisten AI Scrum", Icons.Material.Filled.Chat, "/scrum-assistant")
+            new("Project Issue", Icons.Material.Outlined.ReportProblem, Icons.Material.Filled.ReportProblem, Href: "/project-issue"),
+            new("Strategic Action", Icons.Material.Outlined.Flag, Icons.Material.Filled.Flag, Href: "/strategic-action"),
+            new("Scrum Activity", Icons.Material.Outlined.Groups, Icons.Material.Filled.Groups, Href: "/scrum-activity"),
+            new("Asisten AI Scrum", Icons.Material.Outlined.AutoAwesome, Icons.Material.Filled.AutoAwesome, Href: "/scrum-assistant")
         ]),
         new("DIGITAL INITIATIVE",
         [
-            new("Smart Refueling", Icons.Material.Filled.LocalGasStation, Children:
+            new("Smart Refueling", Icons.Material.Outlined.LocalGasStation, Icons.Material.Filled.LocalGasStation, Children:
             [
-                new("Dashboard Auto CN", Icons.Material.Filled.Dashboard, "/auto-cn-dashboard"),
-                new("Sprint Monitoring", Icons.Material.Filled.Groups, "/scrum-project"),
-                new("Roadmap Project", Icons.Material.Filled.Timeline, "/smart-refueling-roadmap"),
-                new("Equipment Requirement", Icons.Material.Filled.Inventory2, "/smart-refueling-equipment-requirement"),
-                new("Curve Project", Icons.Material.Filled.ShowChart, "/smart-refueling-curve"),
-                new("Pit Stop & FT Mapping", Icons.Material.Filled.LocalGasStation, "/pit-stop-ft-mapping"),
-                new("RFID Tag Install", Icons.Material.Filled.Nfc, "/rfid-tag-install")
+                new("Dashboard Auto CN", Href: "/auto-cn-dashboard"),
+                new("Sprint Monitoring", Href: "/scrum-project"),
+                new("Roadmap Project", Href: "/smart-refueling-roadmap"),
+                new("Equipment Requirement", Href: "/smart-refueling-equipment-requirement"),
+                new("Curve Project", Href: "/smart-refueling-curve"),
+                new("Pit Stop & FT Mapping", Href: "/pit-stop-ft-mapping"),
+                new("RFID Tag Install", Href: "/rfid-tag-install")
             ]),
-            new("OMP", Icons.Material.Filled.Build, Children:
+            new("OMP", Icons.Material.Outlined.Build, Icons.Material.Filled.Build, Children:
             [
-                new("Sprint Monitoring", Icons.Material.Filled.Groups, "/omp-scrum-project")
+                new("Sprint Monitoring", Href: "/omp-scrum-project")
             ]),
-            new("IMMOCS", Icons.Material.Filled.PrecisionManufacturing, Children:
+            new("IMMOCS", Icons.Material.Outlined.PrecisionManufacturing, Icons.Material.Filled.PrecisionManufacturing, Children:
             [
-                new("Device Management", Icons.Material.Filled.Devices, "/immocs/device-management")
+                new("Device Management", Href: "/immocs/device-management")
             ])
         ]),
         new("DOCUMENT CONTROL",
         [
-            new("SOP Evaluation", Icons.Material.Filled.FactCheck, "/sop-evaluation")
+            new("SOP Evaluation", Icons.Material.Outlined.FactCheck, Icons.Material.Filled.FactCheck, Href: "/sop-evaluation")
         ]),
         new("MASTER",
         [
-            new("Master Project", Icons.Material.Filled.Folder, Children:
+            new("Master Project", Icons.Material.Outlined.FolderCopy, Icons.Material.Filled.FolderCopy, Children:
             [
-                new("Master Project", Icons.Material.Filled.Folder, "/master-project"),
-                new("Master Category Project", Icons.Material.Filled.Label, "/master-category-project"),
-                new("Master Issue", Icons.Material.Filled.BugReport, "/master-issue")
+                new("Master Project", Href: "/master-project"),
+                new("Master Category Project", Href: "/master-category-project"),
+                new("Master Issue", Href: "/master-issue")
             ]),
-            new("Master Admin", Icons.Material.Filled.Settings, Children:
+            new("Master Admin", Icons.Material.Outlined.AdminPanelSettings, Icons.Material.Filled.AdminPanelSettings, Children:
             [
-                new("Master Stream", Icons.Material.Filled.Stream, "/master-stream"),
-                new("Master Sites", Icons.Material.Filled.Place, "/master-sites"),
-                new("Master Roles", Icons.Material.Filled.Work, "/master-roles"),
-                new("Master PIC", Icons.Material.Filled.Person, "/master-pic")
+                new("Master Stream", Href: "/master-stream"),
+                new("Master Sites", Href: "/master-sites"),
+                new("Master Roles", Href: "/master-roles"),
+                new("Master PIC", Href: "/master-pic")
             ])
         ]),
         new("ADMINISTRATOR",
         [
-            new("Master Bot", Icons.Material.Filled.SmartToy, "/master-bot"),
-            new("User", Icons.Material.Filled.People, "/users")
+            new("Master Bot", Icons.Material.Outlined.SmartToy, Icons.Material.Filled.SmartToy, Href: "/master-bot"),
+            new("User", Icons.Material.Outlined.ManageAccounts, Icons.Material.Filled.ManageAccounts, Href: "/users")
         ])
     ];
 
-    private sealed record Item(string Title, string Icon, string? Href = null, Item[]? Children = null);
+    private sealed record Item(
+        string Title, string? Icon = null, string? ActiveIcon = null,
+        string? Href = null, Item[]? Children = null);
 
     private sealed record Section(string Title, Item[] Items);
 }

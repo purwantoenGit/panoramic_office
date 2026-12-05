@@ -13,7 +13,7 @@
                        OnClick="@ToggleDrawer" aria-label="Buka menu" />
         <MudText Typo="Typo.h6" Class="appbar-title">Panoramic <span>Review</span></MudText>
         <MudSpacer />
-        @if (IsDashboard)
+        @if (SupportsDarkMode)
         {
             <MudIconButton Icon="@(_darkMode ? Icons.Material.Filled.LightMode : Icons.Material.Filled.DarkMode)"
                            Color="Color.Inherit" OnClick="@ToggleDarkMode"
@@ -74,11 +74,11 @@
         PaletteDark = new PaletteDark { Primary = "#7b8fff", Background = "#0b1020", Surface = "#141b30" }
     };
 
-    // Mode gelap baru didukung oleh Main Dashboard; halaman lain masih memakai warna terang.
-    private bool IsDashboard => string.IsNullOrEmpty(
-        Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0]);
+    // Mode gelap baru didukung Main Dashboard dan Daily Agenda; halaman lain masih memakai warna terang.
+    private bool SupportsDarkMode =>
+        Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/') is "" or "agenda";
 
-    private bool IsDark => _darkMode && IsDashboard;
+    private bool IsDark => _darkMode && SupportsDarkMode;
 
     protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
 

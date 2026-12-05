@@ -1,0 +1,205 @@
+@page "/agenda"
+@implements IDisposable
+@using System.Globalization
+@using PanoramicAdmin.Components.Dialogs
+@using PanoramicAdmin.Models
+@using PanoramicAdmin.Services
+@inject AgendaStore Store
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject IWebHostEnvironment Environment
+
+<PageTitle>Daily Agenda | Panoramic Review</PageTitle>
+
+<div class="head">
+    <div>
+        <h1>Daily Agenda</h1>
+        <p>@_date.ToString("dddd, d MMMM yyyy", Indonesian)</p>
+    </div>
+    <button type="button" class="add" @onclick="AddAsync">
+        <MudIcon Icon="@Icons.Material.Filled.Add" />Tambah Agenda
+    </button>
+</div>
+
+<div class="toolbar">
+    <div class="dates">
+        <button type="button" aria-label="Hari sebelumnya" @onclick="() => ChangeDate(_date.AddDays(-1))">
+            <MudIcon Icon="@Icons.Material.Filled.ChevronLeft" />
+        </button>
+        <input type="date" aria-label="Tanggal agenda" value="@_date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)"
+               @onchange="OnDateInput" />
+        <button type="button" aria-label="Hari berikutnya" @onclick="() => ChangeDate(_date.AddDays(1))">
+            <MudIcon Icon="@Icons.Material.Filled.ChevronRight" />
+        </button>
+        <button type="button" class="today" @onclick="() => ChangeDate(Today)">Hari ini</button>
+    </div>
+    <label class="search">
+        <MudIcon Icon="@Icons.Material.Outlined.Search" />
+        <input type="search" @bind="_search" @bind:event="oninput" placeholder="Cari organizer, agenda, lokasi"
+               aria-label="Cari agenda" />
+    </label>
+</div>
+
+<div class="note">
+    Agenda belum tersimpan ke database dan akan hilang saat aplikasi dimulai ulang.
+    @if (Environment.IsDevelopment())
+    {
+        <text>Isi awal hanya data contoh.</text>
+    }
+</div>
+
+<div class="filters" role="group" aria-label="Filter jenis agenda">
+    <button type="button" class="@FilterCss(null)" aria-pressed="@Pressed(null)" @onclick="() => _routine = null">
+        Semua <b>@Matching.Count</b>
+    </button>
+    <button type="button" class="@($"nr {FilterCss(false)}")" aria-pressed="@Pressed(false)" @onclick="() => _routine = false">
+        <i></i>Non Routine (NR) <b>@Matching.Count(item => !item.IsRoutine)</b>
+    </button>
+    <button type="button" class="@FilterCss(true)" aria-pressed="@Pressed(true)" @onclick="() => _routine = true">
+        <i></i>Routine (R) <b>@Matching.Count(item => item.IsRoutine)</b>
+    </button>
+</div>
+
+@if (Visible.Count == 0)
+{
+    var filtered = !string.IsNullOrWhiteSpace(_search) || _routine is not null;
+    <div class="empty">
+        <MudIcon Icon="@Icons.Material.Outlined.EventBusy" />
+        <strong>@(filtered ? "Agenda tidak ditemukan" : "Belum ada agenda")</strong>
+        <span>@(filtered ? "Ubah kata kunci atau filter." : "Tekan Tambah Agenda untuk membuat jadwal.")</span>
+    </div>
+}
+else
+{
+    <ol class="timeline">
+        @foreach (var item in Visible)
+        {
+            var state = StateOf(item);
+            <li class="@($"{(item.IsRoutine ? "routine" : "nonroutine")} {state.Css}")" @key="item.Id">
+                <div class="when">
+                    <strong>@Time(item.Start)</strong>
+                    <span>@Time(item.End)</span>
+                    <small>@Duration(item)</small>
+                </div>
+                <div class="axis" aria-hidden="true"></div>
+                <article>
+                    <div class="body">
+                        <div class="tags">
+                            <span class="type">@(item.IsRoutine ? "ROUTINE" : "NON ROUTINE")</span>
+                            <span class="state">@state.Label</span>
+                        </div>
+                        <h2>@item.Name</h2>
+                        <div class="meta">
+                            <span class="location"><MudIcon Icon="@Icons.Material.Outlined.Place" />@item.Location</span>
+                            <span class="chips">
+                                @foreach (var audience in item.Audience.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                                {
+                                    <span>@audience</span>
+                                }
+                            </span>
+                        </div>
+                    </div>
+                    <div class="organizer">
+                        <span class="avatar" aria-hidden="true">@Initials(item.Organizer)</span>
+                        <div><small>Organizer</small>@item.Organizer</div>
+                    </div>
+                    <div class="menu">
+                        <MudMenu Icon="@Icons.Material.Filled.MoreVert" Dense="true" AriaLabel="@($"Aksi {item.Name}")"
+                                 AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                            <MudMenuItem Icon="@Icons.Material.Outlined.Edit" OnClick="() => EditAsync(item)">Edit</MudMenuItem>
+                            <MudMenuItem Icon="@Icons.Material.Outlined.Delete" IconColor="Color.Error"
+                                         OnClick="() => DeleteAsync(item)">Hapus</MudMenuItem>
+                        </MudMenu>
+                    </div>
+                </article>
+            </li>
+        }
+    </ol>
+}
+
+@code {
+    private static readonly CultureInfo Indonesian = CultureInfo.GetCultureInfo("id-ID");
+    private static readonly DialogOptions DialogSettings = new() { MaxWidth = MaxWidth.Small, FullWidth = true };
+
+    private DateOnly _date = Today;
+    private string _search = string.Empty;
+    private bool? _routine;
+    private Timer? _timer;
+
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
+
+    private IReadOnlyList<AgendaItem> Visible => Matching
+        .Where(item => _routine is null || item.IsRoutine == _routine)
+        .ToArray();
+
+    private IReadOnlyList<AgendaItem> Matching => Store.ForDate(_date)
+        .Where(item => string.IsNullOrWhiteSpace(_search) ||
+            $"{item.Organizer} {item.Name} {item.Audience} {item.Location}".Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase))
+        .ToArray();
+
+    // Perbarui status "Berlangsung" setiap menit.
+    protected override void OnInitialized() =>
+        _timer = new Timer(_ => InvokeAsync(StateHasChanged), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+
+    public void Dispose() => _timer?.Dispose();
+
+    private void ChangeDate(DateOnly date) => _date = date;
+
+    private void OnDateInput(ChangeEventArgs args)
+    {
+        if (DateOnly.TryParseExact(args.Value?.ToString(), "yyyy-MM-dd", out var date)) _date = date;
+    }
+
+    private string FilterCss(bool? value) => _routine == value ? "active" : string.Empty;
+
+    private string Pressed(bool? value) => _routine == value ? "true" : "false";
+
+    private static string Initials(string name) => string.Concat(name
+        .Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(word => char.ToUpperInvariant(word[0])));
+
+    private static string Time(TimeOnly time) => time.ToString("HH:mm", CultureInfo.InvariantCulture);
+
+    private static string Duration(AgendaItem item)
+    {
+        var span = item.End - item.Start;
+        return span.Minutes == 0 ? $"{(int)span.TotalHours} jam"
+            : span.TotalHours < 1 ? $"{span.Minutes} menit"
+            : $"{(int)span.TotalHours} jam {span.Minutes} menit";
+    }
+
+    private static (string Css, string Label) StateOf(AgendaItem item)
+    {
+        var now = DateTime.Now;
+        if (item.Date.ToDateTime(item.End) <= now) return ("done", "Selesai");
+        return item.Date.ToDateTime(item.Start) <= now ? ("live", "Berlangsung") : ("next", "Akan datang");
+    }
+
+    private Task AddAsync() =>
+        OpenAsync(new AgendaItem(
+        0, _date, string.Empty, new(7, 0), new(9, 0), false, string.Empty, string.Empty, string.Empty));
+
+    private Task EditAsync(AgendaItem item) => OpenAsync(item);
+
+    private async Task OpenAsync(AgendaItem item)
+    {
+        var parameters = new DialogParameters<AgendaDialog> { { dialog => dialog.Item, item } };
+        var reference = await DialogService.ShowAsync<AgendaDialog>(string.Empty, parameters, DialogSettings);
+        var result = await reference.Result;
+        if (result is { Canceled: false, Data: AgendaItem saved })
+        {
+            Store.Save(saved);
+            Snackbar.Add("Agenda disimpan.", Severity.Success);
+        }
+    }
+
+    private async Task DeleteAsync(AgendaItem item)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Hapus agenda", $"Hapus \"{item.Name}\"?", yesText: "Hapus", cancelText: "Batal");
+        if (confirmed == true)
+        {
+            Store.Delete(item.Id);
+            Snackbar.Add("Agenda dihapus.", Severity.Success);
+        }
+    }
+}

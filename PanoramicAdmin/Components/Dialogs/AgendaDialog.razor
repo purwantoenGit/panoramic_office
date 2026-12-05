@@ -1,0 +1,112 @@
+@using System.Globalization
+@using PanoramicAdmin.Models
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">@(Item.Id == 0 ? "Tambah Agenda" : "Edit Agenda")</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudGrid Spacing="2">
+            <MudItem xs="12">
+                <MudTextField T="string" @bind-Value="_name" Label="Nama Agenda" Variant="Variant.Outlined"
+                              MaxLength="150" Required="true" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField T="string" @bind-Value="_organizer" Label="Organizer" Variant="Variant.Outlined"
+                              MaxLength="100" Required="true" />
+            </MudItem>
+            <MudItem xs="6">
+                <MudTextField T="string" @bind-Value="_start" Label="Jam Mulai" InputType="InputType.Time"
+                              Variant="Variant.Outlined" />
+            </MudItem>
+            <MudItem xs="6">
+                <MudTextField T="string" @bind-Value="_end" Label="Jam Selesai" InputType="InputType.Time"
+                              Variant="Variant.Outlined" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudRadioGroup T="bool" @bind-Value="_isRoutine">
+                    <MudRadio T="bool" Value="true" Color="Color.Primary">Routine (R)</MudRadio>
+                    <MudRadio T="bool" Value="false" Color="Color.Primary">Non Routine (NR)</MudRadio>
+                </MudRadioGroup>
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField T="string" @bind-Value="_audience" Label="Audience" Variant="Variant.Outlined"
+                              MaxLength="150" Required="true" HelperText="Pisahkan dengan koma" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField T="string" @bind-Value="_location" Label="Lokasi" Variant="Variant.Outlined"
+                              MaxLength="150" Required="true" />
+            </MudItem>
+        </MudGrid>
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true" Class="mt-3">@_error</MudAlert>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => MudDialog.Cancel())">Batal</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Save">Simpan</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public AgendaItem Item { get; set; } = default!;
+
+    private string _organizer = string.Empty;
+    private bool _isRoutine;
+    private string _name = string.Empty;
+    private string _start = string.Empty;
+    private string _end = string.Empty;
+    private string _audience = string.Empty;
+    private string _location = string.Empty;
+    private string? _error;
+
+    protected override void OnInitialized()
+    {
+        _organizer = Item.Organizer;
+        _isRoutine = Item.IsRoutine;
+        _name = Item.Name;
+        _start = Item.Start.ToString("HH:mm", CultureInfo.InvariantCulture);
+        _end = Item.End.ToString("HH:mm", CultureInfo.InvariantCulture);
+        _audience = Item.Audience;
+        _location = Item.Location;
+    }
+
+    private void Save()
+    {
+        if (string.IsNullOrWhiteSpace(_organizer) || string.IsNullOrWhiteSpace(_name) || string.IsNullOrWhiteSpace(_audience) ||
+            string.IsNullOrWhiteSpace(_location))
+        {
+            _error = "Organizer, nama agenda, audience, dan lokasi wajib diisi.";
+            return;
+        }
+
+        if (!TimeOnly.TryParse(_start, CultureInfo.InvariantCulture, out var start) ||
+            !TimeOnly.TryParse(_end, CultureInfo.InvariantCulture, out var end))
+        {
+            _error = "Jam mulai dan jam selesai wajib diisi.";
+            return;
+        }
+
+        if (end <= start)
+        {
+            _error = "Jam selesai harus setelah jam mulai.";
+            return;
+        }
+
+        MudDialog.Close(DialogResult.Ok(Item with
+        {
+            Organizer = _organizer.Trim(),
+            IsRoutine = _isRoutine,
+            Name = _name.Trim(),
+            Start = start,
+            End = end,
+            Audience = _audience.Trim(),
+            Location = _location.Trim()
+        }));
+    }
+}

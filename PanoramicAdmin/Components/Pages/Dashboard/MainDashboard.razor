@@ -1,21 +1,18 @@
 @page "/"
+@using System.Globalization
+@using PanoramicAdmin.Models
+@using PanoramicAdmin.Services
+@inject IWebHostEnvironment Environment
 
 <PageTitle>Main Dashboard | Panoramic Review</PageTitle>
 
-<section class="pr-hero">
-    <h1>Selamat datang di Panoramic Review</h1>
-    <p>Akses cepat ke dashboard dan aplikasi operasional.</p>
+<div class="pr-head">
+    <h1>Produk Digital</h1>
     <label class="pr-search">
-        <MudIcon Icon="@Icons.Material.Filled.Search" />
+        <MudIcon Icon="@Icons.Material.Outlined.Search" />
         <input type="search" @bind="_searchText" @bind:event="oninput"
-               placeholder="Cari aplikasi" aria-label="Cari dashboard aplikasi" />
+               placeholder="Cari produk" aria-label="Cari produk" />
     </label>
-</section>
-
-<div class="pr-stats">
-    <div class="pr-stat"><strong>@Apps.Length</strong><span>Aplikasi</span></div>
-    <div class="pr-stat"><strong>@(Categories.Length - 1)</strong><span>Kategori</span></div>
-    <div class="pr-stat"><strong>@FilteredApps.Count</strong><span>Ditampilkan</span></div>
 </div>
 
 <div class="pr-chips" role="group" aria-label="Filter kategori">
@@ -23,23 +20,67 @@
     {
         <button type="button" class="@(category == _category ? "pr-chip active" : "pr-chip")"
                 aria-pressed="@(category == _category ? "true" : "false")"
-                @onclick="() => _category = category">@category</button>
+                @onclick="() => _category = category">@category &middot; @CountFor(category)</button>
     }
 </div>
+
+<div class="pr-legend">
+    <strong>YTD @DateTime.Today.Year</strong>
+    <span class="good"><MudIcon Icon="@IconFor(MetricStatus.Good)" />Tercapai</span>
+    <span class="warning"><MudIcon Icon="@IconFor(MetricStatus.Warning)" />Waspada</span>
+    <span class="bad"><MudIcon Icon="@IconFor(MetricStatus.Bad)" />Di bawah batas</span>
+    @if (Environment.IsDevelopment())
+    {
+        <em>Data contoh, bukan angka sebenarnya</em>
+    }
+</div>
+
+<p class="pr-hint"><MudIcon Icon="@Icons.Material.Outlined.TouchApp" />Pilih produk untuk membuka dashboard.</p>
 
 <div class="pr-grid">
     @foreach (var app in FilteredApps)
     {
-        <article class="pr-card" style="--c: @ColorFor(app.Category)" @key="app.Name">
+        <article class="@(LinksFor(app.Name).Count > 0 ? "pr-card linked" : "pr-card")"
+                 style="--c: @ColorFor(app.Category)" @key="app.Name">
+            <span class="pr-card-water" aria-hidden="true"><MudIcon Icon="@app.Icon" /></span>
             <div class="pr-card-top">
                 <span class="pr-card-icon"><MudIcon Icon="@app.Icon" /></span>
-                <span class="pr-card-tag">@app.Category</span>
             </div>
+            <span class="pr-card-tag">@app.Category</span>
             <h3>@app.Name</h3>
             <p>@app.Description</p>
-            @if (app.Href is not null)
+            <dl class="pr-metrics">
+                @{
+                    var values = MetricsFor(app.Name);
+                }
+                @for (var i = 0; i < MetricDefinition.All.Length; i++)
+                {
+                    var metric = MetricDefinition.All[i];
+                    var value = values[i];
+                    var status = metric.StatusOf(value);
+                    <div class="@($"pr-metric {status.ToString().ToLowerInvariant()}")">
+                        <dt>@metric.Name</dt>
+                        <dd>
+                            <span>@Format(value)</span>
+                            <MudIcon Icon="@IconFor(status)" Title="@LabelFor(status)" />
+                        </dd>
+                        <div class="pr-bar" aria-hidden="true">
+                            <i style="@($"width: {Math.Clamp(value ?? 0, 0, 100).ToString(CultureInfo.InvariantCulture)}%")"></i>
+                        </div>
+                    </div>
+                }
+            </dl>
+            @if (LinksFor(app.Name).Count > 0)
             {
-                <a class="pr-card-link" href="@app.Href">Buka aplikasi &rarr;</a>
+                <button type="button" class="pr-card-open" aria-haspopup="dialog" @onclick="() => OpenLinks(app)">
+                    <MudIcon Icon="@Icons.Material.Outlined.Dashboard" />
+                    <span>Lihat @LinksFor(app.Name).Count dashboard</span>
+                    <MudIcon Icon="@Icons.Material.Filled.ChevronRight" />
+                </button>
+            }
+            else
+            {
+                <span class="pr-card-open disabled">Dashboard belum tersedia</span>
             }
         </article>
     }
@@ -48,10 +89,44 @@
 @if (FilteredApps.Count == 0)
 {
     <div class="pr-empty">
-        <MudIcon Icon="@Icons.Material.Filled.SearchOff" />
-        <span>Tidak ada aplikasi yang cocok dengan pencarian.</span>
+        <MudIcon Icon="@Icons.Material.Outlined.SearchOff" />
+        <span>Produk tidak ditemukan.</span>
     </div>
 }
+
+<MudDialog @bind-Visible="_dialogVisible" Options="DialogSettings" ContentClass="pr-dialog">
+    <TitleContent>
+        @if (_selected is not null)
+        {
+            <div class="pr-dialog-title" style="--c: @ColorFor(_selected.Category)">
+                <span class="pr-card-icon"><MudIcon Icon="@_selected.Icon" /></span>
+                <div>
+                    <strong>@_selected.Name</strong>
+                    <small>@_selected.Description</small>
+                </div>
+            </div>
+        }
+    </TitleContent>
+    <DialogContent>
+        @if (_selected is not null)
+        {
+            <div class="pr-links">
+                @foreach (var link in LinksFor(_selected.Name))
+                {
+                    <a class="pr-link" href="@link.Url" target="_blank" rel="noopener noreferrer"
+                       style="--c: @ColorFor(_selected.Category)">
+                        <MudIcon Icon="@Icons.Material.Outlined.Dashboard" />
+                        <span>
+                            <strong>@link.Title</strong>
+                            <small>@link.Description</small>
+                        </span>
+                        <MudIcon Icon="@Icons.Material.Outlined.OpenInNew" Title="Buka di tab baru" />
+                    </a>
+                }
+            </div>
+        }
+    </DialogContent>
+</MudDialog>
 
 @code {
     private const string AllCategories = "Semua";
@@ -61,20 +136,20 @@
 
     private static readonly DashboardApp[] Apps =
     [
-        new("Safety", "OPA", "Operator Personal Assistance", Icons.Material.Filled.Watch),
-        new("Safety", "MH-02", "Mata Hati", Icons.Material.Filled.Videocam),
-        new("Safety", "OBSMS", "On Board Safety Monitoring System", Icons.Material.Filled.Videocam),
-        new("Safety", "MIR", "Mine Image Recognition", Icons.Material.Filled.DocumentScanner),
-        new("Safety", "CAS", "Collision Avoid System", Icons.Material.Filled.Radar),
-        new("Prodty", "TRANSMAN", "Transportation Management", Icons.Material.Filled.DirectionsBus),
-        new("Fuel", "IFLASH", "Int. Fuel and Oil Lub. Sys. for High Perf.", Icons.Material.Filled.LocalGasStation),
-        new("Fuel", "H2D", "Hauling DT Driving Guidance", Icons.Material.Filled.Speed),
-        new("Health Unit", "RDZ", "Remote Dozer", Icons.Material.Filled.Handyman),
-        new("Health Unit", "OMP", "Optimize Maintenance Process", Icons.Material.Filled.Build, "/omp-scrum-project"),
-        new("Health Unit", "IMMOCS", "Integrated Machine Monitoring & Control System", Icons.Material.Filled.Tune, "/immocs/device-management"),
-        new("Prodty", "D.TWIN", "Digital Twin", Icons.Material.Filled.Hub),
-        new("Tools", "CCTV", "Long Range Camera System", Icons.Material.Filled.Videocam),
-        new("Tools", "COMPVISION", "Computer Vision System", Icons.Material.Filled.Visibility)
+        new("Safety", "OPA", "Operator Personal Assistance", Icons.Material.Outlined.Watch),
+        new("Safety", "MH-02", "Mata Hati", Icons.Material.Outlined.Videocam),
+        new("Safety", "OBSMS", "On Board Safety Monitoring System", Icons.Material.Outlined.Videocam),
+        new("Safety", "MIR", "Mine Image Recognition", Icons.Material.Outlined.DocumentScanner),
+        new("Safety", "CAS", "Collision Avoid System", Icons.Material.Outlined.Radar),
+        new("Prodty", "TRANSMAN", "Transportation Management", Icons.Material.Outlined.DirectionsBus),
+        new("Fuel", "IFLASH", "Int. Fuel and Oil Lub. Sys. for High Perf.", Icons.Material.Outlined.LocalGasStation),
+        new("Fuel", "H2D", "Hauling DT Driving Guidance", Icons.Material.Outlined.Speed),
+        new("Health Unit", "RDZ", "Remote Dozer", Icons.Material.Outlined.Handyman),
+        new("Health Unit", "OMP", "Optimize Maintenance Process", Icons.Material.Outlined.Build),
+        new("Health Unit", "IMMOCS", "Integrated Machine Monitoring & Control System", Icons.Material.Outlined.Tune),
+        new("Prodty", "D.TWIN", "Digital Twin", Icons.Material.Outlined.Hub),
+        new("Tools", "CCTV", "Long Range Camera System", Icons.Material.Outlined.Videocam),
+        new("Tools", "COMPVISION", "Computer Vision System", Icons.Material.Outlined.Visibility)
     ];
 
     private static readonly string[] Categories =
@@ -89,15 +164,65 @@
                  app.Description.Contains(_searchText, StringComparison.OrdinalIgnoreCase)))
             .ToArray();
 
+    private static readonly DialogOptions DialogSettings = new()
+    {
+        MaxWidth = MaxWidth.ExtraSmall,
+        FullWidth = true,
+        CloseButton = true,
+        CloseOnEscapeKey = true
+    };
+
+    private DashboardApp? _selected;
+    private bool _dialogVisible;
+
+    private IReadOnlyList<ProductLink> LinksFor(string product) =>
+        DummyProductLinks.For(product, Environment.IsDevelopment());
+
+    private void OpenLinks(DashboardApp app)
+    {
+        _selected = app;
+        _dialogVisible = true;
+    }
+
+    private static readonly CultureInfo Indonesian = CultureInfo.GetCultureInfo("id-ID");
+
+    // Data contoh tidak boleh tampil di luar Development.
+    private double?[] MetricsFor(string product) => Environment.IsDevelopment()
+        ? DummyProductMetrics.For(product)
+        : new double?[MetricDefinition.All.Length];
+
+    private static string Format(double? value) =>
+        value is null ? "\u2013" : value.Value.ToString("0.#", Indonesian) + "%";
+
+    private static string IconFor(MetricStatus status) => status switch
+    {
+        MetricStatus.Good => Icons.Material.Filled.CheckCircle,
+        MetricStatus.Warning => Icons.Material.Filled.Warning,
+        MetricStatus.Bad => Icons.Material.Filled.Cancel,
+        _ => Icons.Material.Filled.RemoveCircleOutline
+    };
+
+    private static string LabelFor(MetricStatus status) => status switch
+    {
+        MetricStatus.Good => "Tercapai",
+        MetricStatus.Warning => "Waspada",
+        MetricStatus.Bad => "Di bawah batas",
+        _ => "Belum ada data"
+    };
+
+    private static int CountFor(string category) => category == AllCategories
+        ? Apps.Length
+        : Apps.Count(app => app.Category == category);
+
     private static string ColorFor(string category) => category switch
     {
-        "Safety" => "#f43f5e",
-        "Fuel" => "#f59e0b",
-        "Health Unit" => "#10b981",
-        "Tools" => "#8b5cf6",
-        _ => "#4f6bff"
+        "Safety" => "#e5484d",
+        "Fuel" => "#d98a00",
+        "Health Unit" => "#0f9d76",
+        "Tools" => "#7c5cd6",
+        _ => "#3455c7"
     };
 
     private sealed record DashboardApp(
-        string Category, string Name, string Description, string Icon, string? Href = null);
+        string Category, string Name, string Description, string Icon);
 }

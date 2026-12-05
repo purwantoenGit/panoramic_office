@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contoh Dashboard</title>
+<style>
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; font-family: "Segoe UI", Arial, sans-serif; background: #f7f8fa; color: #0f172a; text-align: center; padding: 24px; }
+small { color: #667085; }
+h1 { color: #263c7f; margin: 8px 0; }
+</style>
+</head>
+<body>
+<main>
+<small id="produk"></small>
+<h1 id="menu">Contoh Dashboard</h1>
+<p>Halaman contoh. Alamat dashboard sebenarnya belum diisi.</p>
+</main>
+<script>
+const q = new URLSearchParams(location.search);
+document.getElementById("produk").textContent = q.get("produk") || "";
+document.getElementById("menu").textContent = q.get("menu") || "Contoh Dashboard";
+</script>
+</body>
+</html>
