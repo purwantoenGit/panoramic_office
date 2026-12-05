@@ -147,3 +147,7 @@ button.pr-card-open::after { content: ""; position: absolute; inset: 0; z-index:
     .pr-card, .pr-card-water { transition: none; }
 }
 .pr-dark input[type="date"] { color-scheme: dark; }
+
+/* Warna jenis agenda (Daily Agenda) */
+.pr-layout { --agenda-nr: #c2410c; --agenda-r: #263c7f; --agenda-nr-badge: #c2410c; --agenda-r-badge: #263c7f; }
+.pr-layout.pr-dark { --agenda-nr: #ff9a56; --agenda-r: #a9bbff; --agenda-r-badge: #4a67c4; }
