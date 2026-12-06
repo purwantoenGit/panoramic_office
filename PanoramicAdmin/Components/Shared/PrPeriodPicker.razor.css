@@ -1,0 +1,55 @@
+.pr-year {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 2px 8px;
+    font-size: .85rem;
+    font-weight: 700;
+}
+
+.pr-year button {
+    width: 28px;
+    height: 28px;
+    border: 1px solid #e6e9f2;
+    border-radius: 8px;
+    background: #fff;
+    color: #1c2540;
+    cursor: pointer;
+}
+
+.pr-year button:disabled {
+    opacity: .3;
+    cursor: default;
+}
+
+.pr-months {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+}
+
+.pr-months button {
+    padding: 9px 0;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: #1c2540;
+    font: inherit;
+    font-size: .82rem;
+    cursor: pointer;
+}
+
+.pr-months button:hover:enabled {
+    background: #f6f8fd;
+}
+
+.pr-months button:disabled {
+    color: #c0c6d6;
+    cursor: default;
+}
+
+.pr-months button.selected {
+    background: #263c7f;
+    color: #fff;
+    font-weight: 700;
+}

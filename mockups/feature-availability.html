@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contoh Desain - Feature Availability</title>
+<style>
+  :root{--navy:#263c7f;--navy2:#1a477e;--yellow:#f7c400;--bg:#f4f6fb;--card:#fff;--line:#e6e9f2;--soft:#f6f8fd;--text:#1c2540;--muted:#6b7591;
+        --green:#14825a;--greenbg:#e4f5ec;--amber:#9a6300;--amberbg:#fff3d1;--red:#c2342b;--redbg:#fde8e6}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font:13.5px/1.45 "Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text)}
+  button,input{font:inherit;color:inherit}
+  button{cursor:pointer;border:0;background:none}
+  :focus-visible{outline:2px solid #2563c9;outline-offset:2px}
+  .shell{display:flex;min-height:100vh}
+  aside{width:240px;flex:none;background:linear-gradient(180deg,#1a477e,#102d59);color:#c3d1ec;padding:18px 12px}
+  .logo{font-weight:700;color:#fff;font-size:15px;padding:0 8px 18px;border-bottom:1px solid #ffffff1f;margin-bottom:10px}
+  .logo span{color:var(--yellow)}
+  aside div.nav{padding:9px 12px;border-radius:8px;margin-bottom:2px}
+  aside div.on{background:#ffffff1f;color:#fff;font-weight:600;box-shadow:inset 4px 0 var(--yellow)}
+  main{flex:1;min-width:0;padding:22px 26px 40px}
+  .head{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+  .crumb{font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--muted)}
+  h1{font-size:22px;letter-spacing:-.02em}
+  h1::after{content:"";display:block;width:36px;height:4px;border-radius:9px;background:var(--yellow);margin-top:5px}
+  .updated{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px}
+  .updated i{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px var(--greenbg)}
+
+  /* Filter bar */
+  .bar{position:sticky;top:0;z-index:20;display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:10px;margin-bottom:14px;
+       background:#ffffffee;backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 18px #1c25400a}
+  .dd{position:relative}
+  .trigger{display:flex;align-items:center;gap:10px;min-width:190px;padding:6px 12px 6px 8px;border:1px solid var(--line);border-radius:11px;background:#fff;text-align:left;transition:.15s}
+  .trigger:hover{border-color:#bcc6e0;background:var(--soft)}
+  .dd.open .trigger{border-color:var(--navy);box-shadow:0 0 0 3px #263c7f1f}
+  .trigger .ic{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#eaeefa;color:var(--navy)}
+  .trigger small{display:block;font-size:10.5px;color:var(--muted);line-height:1.2}
+  .trigger b{display:block;font-size:13px;font-weight:600;white-space:nowrap}
+  .trigger .chev{margin-left:auto;color:var(--muted);transition:transform .18s}
+  .dd.open .chev{transform:rotate(180deg)}
+  svg.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .pop{position:absolute;top:calc(100% + 8px);left:0;width:270px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px;
+       box-shadow:0 18px 44px #1c254026,0 2px 8px #1c254012;opacity:0;visibility:hidden;transform:translateY(-6px) scale(.98);transform-origin:top left;transition:.16s}
+  .dd.open .pop{opacity:1;visibility:visible;transform:none}
+  .search{display:flex;align-items:center;gap:8px;padding:0 10px;margin-bottom:6px;border-radius:9px;background:var(--soft);border:1px solid transparent;color:var(--muted)}
+  .search:focus-within{border-color:var(--navy);background:#fff}
+  .search input{border:0;outline:0;background:none;padding:8px 0;width:100%;color:var(--text)}
+  .opts{max-height:264px;overflow:auto}
+  .opt{display:flex;align-items:center;gap:9px;width:100%;padding:8px 10px;border-radius:9px;text-align:left}
+  .opt:hover{background:var(--soft)}
+  .opt .name{flex:1}
+  .opt.sel{background:#eaeefa;color:var(--navy);font-weight:600}
+  .opt .tick{width:14px;visibility:hidden}.opt.sel .tick{visibility:visible}
+  .pill{font-size:11px;font-weight:700;border-radius:99px;padding:1px 8px;font-variant-numeric:tabular-nums}
+  .g{color:var(--green);background:var(--greenbg)}.y{color:var(--amber);background:var(--amberbg)}.r{color:var(--red);background:var(--redbg)}.n{color:var(--muted);background:#eef0f6}
+  .none{padding:18px;text-align:center;color:var(--muted)}
+  .year{display:flex;justify-content:space-between;align-items:center;padding:2px 2px 8px;font-weight:700}
+  .year button{width:28px;height:28px;border-radius:8px;border:1px solid var(--line)}
+  .year button:disabled{opacity:.3;cursor:default}
+  .months{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+  .months button{padding:9px 0;border-radius:9px}
+  .months button:hover:enabled{background:var(--soft)}
+  .months button:disabled{color:#c0c6d6;cursor:default}
+  .months button.sel{background:var(--navy);color:#fff;font-weight:700}
+  .seg{margin-left:auto;display:flex;padding:3px;border-radius:11px;background:#eceff7}
+  .seg button{padding:7px 18px;border-radius:9px;font-weight:600;color:var(--muted)}
+  .seg button.on{background:var(--navy);color:#fff;box-shadow:0 3px 8px #263c7f40}
+  .reset{color:var(--navy);font-weight:600;padding:7px 10px;border-radius:9px}
+  .reset:hover{background:var(--soft)}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 18px #1c25400a}
+  .kpis{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:12px;margin-bottom:12px}
+  .kpi{padding:14px 16px}
+  .kpi .lbl{color:var(--muted);font-size:12px}
+  .kpi .val{font-size:24px;font-weight:700;letter-spacing:-.02em;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+  .kpi .note{font-size:12px;color:var(--muted)}
+  .hero{display:flex;gap:18px;align-items:center;background:linear-gradient(120deg,#1a477e,#102d59);color:#fff;border:0}
+  .hero .lbl,.hero .note{color:#c3d1ec}
+  .hero .val{font-size:32px}
+  .ring{width:92px;height:92px;flex:none;transform:rotate(-90deg)}
+  .ring circle{fill:none;stroke-width:9;stroke-linecap:round}
+  .grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px;margin-bottom:12px}
+  .box{padding:15px 16px}
+  h2{font-size:14.5px}
+  .sub{color:var(--muted);font-size:12px}
+  #trend{width:100%;height:240px;display:block;margin-top:10px}
+  #trend text{font-size:11px;fill:var(--muted)}
+  #trend text.v{font-weight:700;fill:var(--text)}
+  .rank{margin-top:10px;max-height:240px;overflow:auto}
+  .row{display:grid;grid-template-columns:110px minmax(0,1fr) 54px;gap:10px;align-items:center;width:100%;padding:7px 6px;border-radius:8px;text-align:left}
+  .row:hover,.row.sel{background:var(--soft)}
+  .track{position:relative;height:8px;border-radius:9px;background:#eceff7}
+  .track i{display:block;height:100%;border-radius:9px}
+  .track u{position:absolute;left:90%;top:-4px;bottom:-4px;border-left:2px dashed #1c254080}
+  .row b{text-align:right;font-variant-numeric:tabular-nums}
+
+  .thead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px}
+  .tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .tools .search{margin:0;width:240px}
+  .chip{padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:#fff}
+  .chip.on{background:var(--redbg);border-color:#f3c3bf;color:var(--red);font-weight:600}
+  .scroll{overflow:auto;max-height:460px;border-top:1px solid var(--line)}
+  table{width:100%;border-collapse:separate;border-spacing:0;white-space:nowrap}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--line);background:#fff;text-align:center}
+  thead th{position:sticky;top:0;z-index:2;background:#fafbfe;font-size:11.5px;color:var(--muted)}
+  .first{position:sticky;left:0;text-align:left;min-width:250px;z-index:1;border-right:1px solid var(--line)}
+  thead .first{z-index:3}
+  tr.group th{background:var(--soft);text-align:left;font-size:12.5px;position:sticky;left:0}
+  tr.group td{background:var(--soft)}
+  .cell{display:block;min-width:62px;padding:5px 0;border-radius:8px;font-weight:600;font-size:12.5px;font-variant-numeric:tabular-nums}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;padding:10px 16px;color:var(--muted);font-size:12px}
+  .legend span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px;background:var(--c)}
+  .demo{margin-top:12px;color:var(--muted);font-size:12px;text-align:center}
+  @media(max-width:1100px){.kpis{grid-template-columns:1fr 1fr}.grid{grid-template-columns:minmax(0,1fr)}}
+  @media(max-width:760px){aside{display:none}main{padding:14px}.kpis{grid-template-columns:minmax(0,1fr)}.dd,.trigger{width:100%}.seg{margin-left:0}.first{min-width:190px;white-space:normal}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside>
+    <div class="logo">Panoramic <span>Office</span></div>
+    <div class="nav">Main Dashboard</div><div class="nav">Daily Agenda</div><div class="nav">Project Issue</div>
+    <div class="nav on">Feature Availability</div><div class="nav">Virtual Office</div>
+  </aside>
+  <main>
+    <div class="head">
+      <div><div class="crumb">PERFORMANCE</div><h1>Feature Availability</h1></div>
+      <div class="updated"><i></i> Diperbarui 05 Des 2026, 17:40</div>
+    </div>
+
+    <div class="bar">
+      <div class="dd" id="ddSite"></div>
+      <div class="dd" id="ddPeriod"></div>
+      <div class="dd" id="ddProject"></div>
+      <button class="reset" id="reset">Reset</button>
+      <div class="seg" id="mode"><button data-m="mtd" class="on">MTD</button><button data-m="ytd">YTD</button></div>
+    </div>
+
+    <section class="kpis" id="kpis"></section>
+
+    <section class="grid">
+      <div class="card box"><h2>Tren 12 bulan</h2><div class="sub" id="trendSub"></div><svg id="trend"></svg></div>
+      <div class="card box"><h2>Peringkat project</h2><div class="sub">Terendah di atas · garis putus = 90% · klik untuk memfilter</div><div class="rank" id="rank"></div></div>
+    </section>
+
+    <section class="card">
+      <div class="thead">
+        <div><h2>Nilai per jobsite</h2><div class="sub" id="tableSub"></div></div>
+        <div class="tools">
+          <label class="search" style="border-color:var(--line)">⌕<input id="q" placeholder="Cari project atau feature"></label>
+          <button class="chip" id="onlyLow" aria-pressed="false">Hanya di bawah 85%</button>
+        </div>
+      </div>
+      <div class="scroll"><table id="table"></table></div>
+      <div class="legend"><span style="--c:#14825a">di atas 90%</span><span style="--c:#e0a400">85–90%</span><span style="--c:#c2342b">di bawah 85%</span><span style="--c:#c0c6d6">– belum ada data</span></div>
+    </section>
+    <div class="demo">Contoh desain dengan data karangan. Angka, site, dan project bukan data asli.</div>
+  </main>
+</div>
+
+<script>
+const SITES=["Site A","Site B","Site C","Site D","Site E","Site F","Site G","Site H"];
+const PROJECTS={"Project Alpha":94,"Project Beta":96,"Project Gamma":89,"Project Delta":82,"Project Epsilon":92,"Project Zeta":87};
+const ITEMS=["Dashboard Monitoring","Notifikasi Alarm","Sinkronisasi Data"];
+const MON=["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
+const PERIODS=[];for(let y=2025;y<=2026;y++)for(let m=0;m<12;m++)if(!(y==2026&&m==11))PERIODS.push({y,m});
+const state={site:"",project:"",p:PERIODS.length-1,mode:"mtd",q:"",low:false,year:2026};
+const $=s=>document.querySelector(s);
+const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0)/4294967295};
+function raw(pr,it,si,p){
+  if(hash(pr+si+"x")<.12)return null;
+  return Math.min(100,Math.max(60,PROJECTS[pr]+(hash(pr+it+si)-.5)*12+(hash(pr+it+si+p)-.5)*7+(p-18)*.12));
+}
+const avg=a=>{a=a.filter(v=>v!=null);return a.length?a.reduce((s,v)=>s+v,0)/a.length:null};
+const range=(p,mode)=>mode=="mtd"?[p]:PERIODS.map((_,i)=>i).filter(i=>i<=p&&PERIODS[i].y==PERIODS[p].y);
+const sites=()=>state.site?[state.site]:SITES;
+const projects=()=>state.project?[state.project]:Object.keys(PROJECTS);
+const cell=(pr,it,si,p,mode)=>avg(range(p,mode).map(i=>raw(pr,it,si,i)));
+const projVal=(pr,p,mode,ss=sites())=>avg(range(p,mode).map(i=>avg(ITEMS.flatMap(it=>ss.map(s=>raw(pr,it,s,i))))));
+const total=(p,mode,ss=sites(),ps=projects())=>avg(ps.map(pr=>projVal(pr,p,mode,ss)));
+const cls=v=>v==null?"n":v>90?"g":v<85?"r":"y";
+const color=v=>v==null?"#c0c6d6":v>90?"#14825a":v<85?"#c2342b":"#e0a400";
+const f=v=>v==null?"–":v.toFixed(2);
+const label=i=>MON[PERIODS[i].m]+" "+PERIODS[i].y;
+const modeLabel=()=>state.mode=="mtd"?label(state.p):(PERIODS[state.p].m?"Jan–":"")+label(state.p);
+
+const icons={site:'<path d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  period:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',
+  project:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'};
+const svg=d=>`<svg class="i" viewBox="0 0 24 24">${d}</svg>`;
+function shell(id,key,title){
+  const el=$(id);
+  el.innerHTML=`<button class="trigger" aria-expanded="false"><span class="ic">${svg(icons[key])}</span><span><small>${title}</small><b></b></span><span class="chev">${svg('<path d="m7 10 5 5 5-5"/>')}</span></button><div class="pop"></div>`;
+  el.querySelector(".trigger").onclick=()=>{const o=!el.classList.contains("open");closeAll();if(o){state.year=PERIODS[state.p].y;fill();el.classList.add("open");el.firstChild.setAttribute("aria-expanded","true");el.querySelector("input")?.focus()}};
+}
+function closeAll(){document.querySelectorAll(".dd").forEach(d=>{d.classList.remove("open");d.firstChild.setAttribute("aria-expanded","false")})}
+function list(id,key,all,items,score){
+  const pop=$(id+" .pop");
+  pop.innerHTML=`<label class="search">⌕<input placeholder="Cari ${key}…"></label><div class="opts"></div>`;
+  const draw=q=>{
+    const rows=[["",all],...items.map(x=>[x,x])].filter(r=>r[1].toLowerCase().includes(q.toLowerCase()));
+    pop.lastChild.innerHTML=rows.map(([v,t])=>`<button class="opt ${state[key]==v?"sel":""}" data-v="${v}"><span class="tick">✓</span><span class="name">${t}</span>${v?`<span class="pill ${cls(score(v))}">${f(score(v))}</span>`:""}</button>`).join("")||'<div class="none">Tidak ditemukan</div>';
+    pop.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{state[key]=b.dataset.v;closeAll();render()});
+  };
+  pop.querySelector("input").oninput=e=>draw(e.target.value);draw("");
+}
+function calendar(){
+  const pop=$("#ddPeriod .pop"),y=state.year;
+  pop.innerHTML=`<div class="year"><button data-y="-1" ${y<=2025?"disabled":""} aria-label="Tahun sebelumnya">‹</button><span>${y}</span><button data-y="1" ${y>=2026?"disabled":""} aria-label="Tahun berikutnya">›</button></div><div class="months">${MON.map((m,i)=>{const x=PERIODS.findIndex(p=>p.y==y&&p.m==i);return`<button data-p="${x}" class="${x==state.p?"sel":""}" ${x<0?"disabled":""}>${m}</button>`}).join("")}</div>`;
+  pop.querySelectorAll("[data-y]").forEach(b=>b.onclick=e=>{e.stopPropagation();state.year+=+b.dataset.y;calendar()});
+  pop.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{state.p=+b.dataset.p;closeAll();render()});
+}
+function fill(){
+  list("#ddSite","site","Semua Site",SITES,s=>total(state.p,state.mode,[s]));
+  list("#ddProject","project","Semua Project",Object.keys(PROJECTS),p=>projVal(p,state.p,state.mode));
+  calendar();
+}
+function kpis(){
+  const v=total(state.p,state.mode),prev=state.p?total(state.p-1,state.mode):null,d=v-prev;
+  const other=state.mode=="mtd"?"ytd":"mtd",o=total(state.p,other);
+  const ps=projects().map(p=>projVal(p,state.p,state.mode)),ok=ps.filter(x=>x>90).length;
+  const lows=projects().flatMap(p=>ITEMS.flatMap(it=>sites().map(s=>cell(p,it,s,state.p,state.mode)))).filter(x=>x!=null&&x<85).length;
+  const c=2*Math.PI*40;
+  $("#kpis").innerHTML=`<div class="card kpi hero"><svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" stroke="#ffffff26"/><circle cx="50" cy="50" r="40" stroke="#f7c400" stroke-dasharray="${c*(v||0)/100} ${c}"/></svg>
+    <div><div class="lbl">${state.mode.toUpperCase()} · ${modeLabel()}</div><div class="val">${f(v)}%</div><span class="pill ${cls(v)}">${v>90?"Target tercapai":v<85?"Perlu tindakan":"Mendekati target"}</span> <span class="note">Target 90%</span></div></div>
+    <div class="card kpi"><div class="lbl">${other.toUpperCase()}</div><div class="val">${f(o)}%</div><div class="note">${(o-90>=0?"+":"")+(o-90).toFixed(2)} poin dari target</div></div>
+    <div class="card kpi"><div class="lbl">Dibanding bulan lalu</div><div class="val" style="color:${d>=0?"var(--green)":"var(--red)"}">${prev==null?"–":(d>=0?"▲ ":"▼ ")+Math.abs(d).toFixed(2)}</div><div class="note">${state.p?"terhadap "+label(state.p-1):""}</div></div>
+    <div class="card kpi"><div class="lbl">Project di atas target</div><div class="val">${ok}<span class="note"> / ${ps.length}</span></div><div class="note">${lows} nilai di bawah 85%</div></div>`;
+}
+function trend(){
+  const el=$("#trend"),W=el.clientWidth||600,H=240;
+  const ix=[...Array(12)].map((_,i)=>state.p-11+i).filter(i=>i>=0);
+  const vs=ix.map(i=>total(i,state.mode));
+  const lo=Math.floor((Math.min(...vs,90)-3)/5)*5,hi=Math.min(100,Math.ceil((Math.max(...vs,90)+3)/5)*5);
+  const x=i=>38+i*(W-62)/Math.max(1,ix.length-1),y=v=>16+(hi-v)/(hi-lo)*(H-48);
+  const pts=vs.map((v,i)=>`${x(i)},${y(v)}`).join(" ");
+  let s=`<defs><linearGradient id="a" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#263c7f" stop-opacity=".22"/><stop offset="1" stop-color="#263c7f" stop-opacity="0"/></linearGradient></defs>`;
+  for(let t=lo;t<=hi;t+=5)s+=`<line x1="34" x2="${W-12}" y1="${y(t)}" y2="${y(t)}" stroke="#eceff7"/><text x="4" y="${y(t)+4}">${t}</text>`;
+  s+=`<line x1="34" x2="${W-12}" y1="${y(90)}" y2="${y(90)}" stroke="#e0a400" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  s+=`<polygon points="${x(0)},${H-32} ${pts} ${x(ix.length-1)},${H-32}" fill="url(#a)"/><polyline points="${pts}" fill="none" stroke="#263c7f" stroke-width="2.5" stroke-linejoin="round"/>`;
+  const step=W<560?2:1;
+  vs.forEach((v,i)=>{const last=i==ix.length-1,show=(ix.length-1-i)%step==0;
+    s+=`<circle cx="${x(i)}" cy="${y(v)}" r="${last?5:3.5}" fill="${last?"#f7c400":"#fff"}" stroke="#263c7f" stroke-width="2"><title>${label(ix[i])}: ${f(v)}%</title></circle>`;
+    if(show)s+=`<text class="v" text-anchor="middle" x="${x(i)}" y="${y(v)-10}">${v.toFixed(1)}</text><text text-anchor="middle" x="${x(i)}" y="${H-12}">${MON[PERIODS[ix[i]].m]}</text>`});
+  el.innerHTML=s;
+  $("#trendSub").textContent=(state.mode=="mtd"?"Nilai bulanan":"Rata-rata kumulatif sejak Januari")+" · garis kuning = target 90%";
+}
+function rank(){
+  $("#rank").innerHTML=Object.keys(PROJECTS).map(p=>[p,projVal(p,state.p,state.mode)]).sort((a,b)=>a[1]-b[1]).map(([p,v])=>`<button class="row ${state.project==p?"sel":""}" data-p="${p}"><span>${p}</span><span class="track"><i style="width:${v||0}%;background:${color(v)}"></i><u></u></span><b>${f(v)}</b></button>`).join("");
+  document.querySelectorAll("#rank .row").forEach(b=>b.onclick=()=>{state.project=state.project==b.dataset.p?"":b.dataset.p;render()});
+}
+function table(){
+  const ss=sites();let body="";
+  projects().forEach(p=>{
+    const rows=ITEMS.filter(it=>(p+" "+it).toLowerCase().includes(state.q.toLowerCase()))
+      .map(it=>[it,ss.map(s=>cell(p,it,s,state.p,state.mode))]).filter(r=>!state.low||r[1].some(v=>v!=null&&v<85));
+    if(!rows.length)return;
+    body+=`<tr class="group"><th class="first">${p}</th><td colspan="${ss.length+1}"></td></tr>`+rows.map(([it,vs])=>`<tr><th class="first" style="font-weight:400;padding-left:22px">${it}</th>${vs.map(v=>`<td><span class="cell ${cls(v)}">${f(v)}</span></td>`).join("")}<td><b>${f(avg(vs))}</b></td></tr>`).join("");
+  });
+  $("#table").innerHTML=`<thead><tr><th class="first">Project / Feature</th>${ss.map(s=>`<th>${s}</th>`).join("")}<th>Rata-rata</th></tr></thead><tbody>${body||`<tr><td colspan="${ss.length+2}" class="none">Tidak ada data yang cocok</td></tr>`}</tbody>`;
+  $("#tableSub").textContent=`${state.mode.toUpperCase()} · ${modeLabel()} · satuan %`;
+}
+function render(){
+  $("#ddSite b").textContent=state.site||"Semua Site";
+  $("#ddPeriod b").textContent=label(state.p);
+  $("#ddProject b").textContent=state.project||"Semua Project";
+  kpis();trend();rank();table();
+}
+shell("#ddSite","site","Site");shell("#ddPeriod","period","Periode");shell("#ddProject","project","Project");
+document.querySelectorAll("#mode button").forEach(b=>b.onclick=()=>{state.mode=b.dataset.m;document.querySelectorAll("#mode button").forEach(x=>x.classList.toggle("on",x==b));closeAll();render()});
+$("#reset").onclick=()=>{Object.assign(state,{site:"",project:"",p:PERIODS.length-1});closeAll();render()};
+$("#q").oninput=e=>{state.q=e.target.value;table()};
+$("#onlyLow").onclick=e=>{state.low=!state.low;e.target.classList.toggle("on",state.low);e.target.setAttribute("aria-pressed",state.low);table()};
+document.addEventListener("click",e=>{if(e.target.isConnected&&!e.target.closest(".dd"))closeAll()});
+document.addEventListener("keydown",e=>{if(e.key=="Escape")closeAll()});
+addEventListener("resize",trend);
+render();
+</script>
+</body>
+</html>

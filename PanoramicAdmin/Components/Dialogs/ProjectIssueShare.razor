@@ -1,0 +1,97 @@
+@using PanoramicAdmin.ViewModels
+@inject IJSRuntime JS
+
+<div class="ps-overlay">
+    <div class="ps-backdrop" @onclick="OnClose"></div>
+    <section class="ps-modal" role="dialog" aria-modal="true" aria-label="Bagikan Project Issue"
+             tabindex="-1" @ref="_modal" @onkeydown="OnKeyDown">
+        <header>
+            <div>
+                <h2>Bagikan Project Issue</h2>
+                <p>Gambar mengikuti filter yang sedang dipilih.</p>
+            </div>
+            <button type="button" class="ps-btn" @onclick="OnClose">Tutup</button>
+        </header>
+        <div class="ps-options">
+            <label>
+                <input type="radio" name="ps-mode" checked="@_compact" @onchange="@(() => SetMode(true))" />
+                Ringkas
+            </label>
+            <label>
+                <input type="radio" name="ps-mode" checked="@(!_compact)" @onchange="@(() => SetMode(false))" />
+                Detail
+            </label>
+            @if (!_compact)
+            {
+                <label>
+                    <input type="checkbox" checked="@_onlyUnfinished"
+                           @onchange="@(args => SetOptions(args.Value is true, _showFeedback))" />
+                    Hanya yang belum selesai
+                </label>
+                <label>
+                    <input type="checkbox" checked="@_showFeedback"
+                           @onchange="@(args => SetOptions(_onlyUnfinished, args.Value is true))" />
+                    Tampilkan Feedback
+                </label>
+            }
+        </div>
+        @* Isi elemen ini dibuat oleh project-issue-share.js, supaya klik salin dan unduh langsung ditangani browser. *@
+        <div class="ps-preview" @ref="_preview"></div>
+    </section>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ProjectIssueShareData Data { get; set; } = default!;
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private ElementReference _modal;
+    private ElementReference _preview;
+    private bool _onlyUnfinished;
+    private bool _showFeedback = true;
+    private bool _redraw = true;
+    private bool _compact = true;
+
+    private void SetMode(bool compact)
+    {
+        _compact = compact;
+        _redraw = true;
+    }
+
+    private void SetOptions(bool onlyUnfinished, bool showFeedback)
+    {
+        _onlyUnfinished = onlyUnfinished;
+        _showFeedback = showFeedback;
+        _redraw = true;
+    }
+
+    private Task OnKeyDown(KeyboardEventArgs args) =>
+        args.Key == "Escape" ? OnClose.InvokeAsync() : Task.CompletedTask;
+
+    // Data adalah salinan saat jendela dibuka, jadi gambar hanya dibuat ulang bila pilihan berubah.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_redraw)
+        {
+            return;
+        }
+
+        _redraw = false;
+        if (firstRender)
+        {
+            await _modal.FocusAsync();
+        }
+
+        var issues = Data.Issues;
+        // Tampilan Ringkas memilah sendiri issue yang sudah selesai.
+        if (!_compact && _onlyUnfinished)
+        {
+            issues = issues
+                .Where(issue => issue.Total == 0 || issue.Done < issue.Total)
+                .Select(issue => issue with { Plans = issue.Plans.Where(plan => plan.Kind != "done").ToList() })
+                .ToList();
+        }
+
+        await JS.InvokeVoidAsync("panoramicShare.render", _preview, Data with { Issues = issues },
+            _compact, _showFeedback);
+    }
+}

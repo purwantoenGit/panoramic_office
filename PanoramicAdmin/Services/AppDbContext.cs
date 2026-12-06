@@ -35,6 +35,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         Set<ScrumProductBacklogItemImage>();
     public DbSet<DivisionKpiIndicator> DivisionKpiIndicators => Set<DivisionKpiIndicator>();
     public DbSet<FeatureAvailabilityRecord> FeatureAvailabilityRecords => Set<FeatureAvailabilityRecord>();
+    public DbSet<HardwareAvailabilityRecord> HardwareAvailabilityRecords => Set<HardwareAvailabilityRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -93,6 +94,25 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             entity.HasNoKey();
             entity.ToTable("kpi_feature_availability", "dbo");
+            entity.Property(record => record.Site).HasColumnName("site");
+            entity.Property(record => record.Item).HasColumnName("item");
+            entity.Property(record => record.Project).HasColumnName("project");
+            entity.Property(record => record.Period).HasColumnName("periode");
+            entity.Property(record => record.WeekInYear).HasColumnName("week_in_year");
+            entity.Property(record => record.WeekInMonth).HasColumnName("week_in_month");
+            entity.Property(record => record.Month).HasColumnName("month");
+            entity.Property(record => record.TypeMonth).HasColumnName("type_month");
+            entity.Property(record => record.Unit).HasColumnName("satuan");
+            entity.Property(record => record.Target).HasColumnName("target");
+            entity.Property(record => record.Actual).HasColumnName("actual");
+            entity.Property(record => record.Hig).HasColumnName("hig");
+            entity.Property(record => record.UpdatedAt).HasColumnName("updated_at");
+        });
+
+        modelBuilder.Entity<HardwareAvailabilityRecord>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToTable("kpi_hardware_availability", "dbo");
             entity.Property(record => record.Site).HasColumnName("site");
             entity.Property(record => record.Item).HasColumnName("item");
             entity.Property(record => record.Project).HasColumnName("project");

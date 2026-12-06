@@ -14,13 +14,21 @@
             <h1>Project Issue</h1>
             <p>Pantau issue, PIC, dan tenggat setiap project.</p>
         </div>
-        <button type="button" class="pi-add" @onclick="@(() => OpenDialogAsync(null))"
-                disabled="@(ViewModel.IsLoading || ViewModel.IsSaving || ViewModel.DatabaseError is not null ||
-                            ViewModel.Projects.Count == 0 || ViewModel.Pics.Count == 0 ||
-                            ViewModel.ProjectStatuses.Count == 0)">
-            <span class="pi-add-icon"><MudIcon Icon="@Icons.Material.Rounded.Add" /></span>
-            Tambah Issue
-        </button>
+        <div class="pi-head-actions">
+            <button type="button" class="pi-share" @onclick="OpenShare"
+                    title="Buat gambar dari issue yang tampil untuk dikirim ke WA"
+                    disabled="@(ViewModel.IsLoading || ViewModel.DatabaseError is not null || VisibleIssues.Count == 0)">
+                <MudIcon Icon="@Icons.Material.Rounded.Share" />
+                Bagikan
+            </button>
+            <button type="button" class="pi-add" @onclick="@(() => OpenDialogAsync(null))"
+                    disabled="@(ViewModel.IsLoading || ViewModel.IsSaving || ViewModel.DatabaseError is not null ||
+                                ViewModel.Projects.Count == 0 || ViewModel.Pics.Count == 0 ||
+                                ViewModel.ProjectStatuses.Count == 0)">
+                <span class="pi-add-icon"><MudIcon Icon="@Icons.Material.Rounded.Add" /></span>
+                Tambah Issue
+            </button>
+        </div>
     </div>
 
     @if (!ViewModel.IsLoading && ViewModel.DatabaseError is null && ViewModel.ProjectStatuses.Count == 0)
@@ -244,6 +252,11 @@
         }
     </div>
 
+    @if (_share is { } share)
+    {
+        <ProjectIssueShare Data="share" OnClose="@(() => _share = null)" />
+    }
+
     @if (_popup is { } popup)
     {
         var planCount = popup.ActionPlans.Count;
@@ -450,6 +463,7 @@
     private ElementReference _modal;
     private ReferenceOption? _selectedProject;
     private string _projectSearchText = string.Empty;
+    private ProjectIssueShareData? _share;
 
     private IReadOnlyList<ProjectIssueRow> VisibleIssues =>
         ViewModel.FilteredIssues.Where(issue => Matches(issue, _filter)).ToList();
@@ -503,6 +517,53 @@
         project?.Name ?? string.Empty;
 
     private void ToggleFilter(string filter) => _filter = _filter == filter ? null : filter;
+
+    private void OpenShare()
+    {
+        var issues = VisibleIssues;
+        var projects = issues.Select(issue => issue.Project).Distinct().ToList();
+        var title = projects.Count == 1 ? projects[0]
+            : _selectedProject is null && string.IsNullOrWhiteSpace(ViewModel.ProjectNameFilter) ? "Semua project"
+            : $"{projects.Count} project";
+
+        List<string> filters = [];
+        if (_filter is not null)
+        {
+            filters.Add($"Filter: {GetFilterLabel(_filter)}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(ViewModel.SearchText))
+        {
+            filters.Add($"Pencarian: {ViewModel.SearchText.Trim()}");
+        }
+
+        _share = new ProjectIssueShareData(
+            title,
+            filters.Count == 0 ? null : string.Join(" · ", filters),
+            issues.Count(issue => Matches(issue, KindPrefix + "open")),
+            issues.Count(issue => Matches(issue, KindPrefix + "progress")),
+            issues.Count(issue => Matches(issue, KindPrefix + "hold")),
+            issues.Count(IsLate),
+            issues.Select(issue => new ProjectIssueShareIssue(
+                issue.StrategicAction,
+                projects.Count > 1 ? issue.Project : null,
+                issue.DueDate?.ToString("dd/MM/yyyy") ?? "—",
+                GetDueLabel(issue),
+                IsLate(issue),
+                issue.ActionPlans.Count(plan => !IsUnfinished(plan)),
+                issue.ActionPlans.Count,
+                issue.ActionPlans.Select(plan => new ProjectIssueSharePlan(
+                    plan.ActionPlan,
+                    plan.Status,
+                    GetStatusKind(plan.Status),
+                    plan.Pics.Count == 0 ? "—" : string.Join(", ", plan.Pics.Select(pic => pic.Name)),
+                    plan.Feedback)).ToList(),
+                GetStatusKind(issue.StatusProject),
+                GetDaysLeft(issue))).ToList());
+    }
+
+    private static string GetFilterLabel(string filter) =>
+        Stats.FirstOrDefault(stat => stat.Filter == filter).Label ?? filter[StatusPrefix.Length..];
 
     private static bool Matches(ProjectIssueRow issue, string? filter) => filter switch
     {

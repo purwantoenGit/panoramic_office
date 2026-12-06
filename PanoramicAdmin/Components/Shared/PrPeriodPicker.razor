@@ -1,0 +1,52 @@
+@using System.Globalization
+@using PanoramicAdmin.ViewModels
+
+<PrPopover @ref="_popover" Label="Periode" Icon="@Icons.Material.Outlined.CalendarMonth" Opened="OnOpened"
+           Text="@(string.IsNullOrEmpty(Value) ? "Belum ada data" : AvailabilityViewModel.FormatPeriodLabel(Value))">
+    <div class="pr-year">
+        <button type="button" disabled="@(!Years.Any(year => year < _year))"
+                @onclick="@(() => _year = Years.Where(year => year < _year).Max())"
+                aria-label="Tahun sebelumnya">‹</button>
+        <span>@_year</span>
+        <button type="button" disabled="@(!Years.Any(year => year > _year))"
+                @onclick="@(() => _year = Years.Where(year => year > _year).Min())"
+                aria-label="Tahun berikutnya">›</button>
+    </div>
+    <div class="pr-months">
+        @for (var month = 1; month <= 12; month++)
+        {
+            var period = $"{_year:0000}{month:00}";
+            <button type="button" class="@(period == Value ? "selected" : null)"
+                    disabled="@(!Periods.Contains(period))"
+                    @onclick="@(() => SelectAsync(period))">
+                @MonthNames[month - 1]
+            </button>
+        }
+    </div>
+</PrPopover>
+
+@code {
+    private static readonly string[] MonthNames =
+        CultureInfo.GetCultureInfo("id-ID").DateTimeFormat.AbbreviatedMonthNames;
+
+    [Parameter] public string Value { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter] public IReadOnlyList<string> Periods { get; set; } = [];
+
+    private PrPopover? _popover;
+    private int _year;
+
+    private IEnumerable<int> Years => Periods
+        .Select(period => AvailabilityViewModel.TryParsePeriod(period, out var date) ? date.Year : 0)
+        .Where(year => year > 0)
+        .Distinct();
+
+    private void OnOpened() =>
+        _year = AvailabilityViewModel.TryParsePeriod(Value, out var date) ? date.Year : DateTime.Today.Year;
+
+    private async Task SelectAsync(string period)
+    {
+        _popover?.Close();
+        await ValueChanged.InvokeAsync(period);
+    }
+}

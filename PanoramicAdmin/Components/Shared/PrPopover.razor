@@ -1,0 +1,56 @@
+@* Tombol filter dengan panel melayang. Dipakai oleh PrDropdown dan PrPeriodPicker. *@
+
+<div class="pr-dd @(_open ? "open" : null)" @onkeydown="OnKeyDown">
+    @if (_open)
+    {
+        <div class="pr-dd-backdrop" @onclick="Close"></div>
+    }
+    <button type="button" class="pr-dd-trigger" @ref="_trigger" @onclick="ToggleAsync"
+            aria-expanded="@(_open ? "true" : "false")">
+        <span class="pr-dd-icon"><MudIcon Icon="@Icon" Size="Size.Small" /></span>
+        <span class="pr-dd-text">
+            <small>@Label</small>
+            <b>@Text</b>
+        </span>
+        <span class="pr-dd-chevron"><MudIcon Icon="@Icons.Material.Filled.ExpandMore" Size="Size.Small" /></span>
+    </button>
+    @if (_open)
+    {
+        <div class="pr-dd-panel">@ChildContent</div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Text { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Icon { get; set; } = string.Empty;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public EventCallback Opened { get; set; }
+
+    private bool _open;
+    private ElementReference _trigger;
+
+    private async Task ToggleAsync()
+    {
+        _open = !_open;
+        if (_open)
+        {
+            await Opened.InvokeAsync();
+        }
+    }
+
+    public void Close()
+    {
+        _open = false;
+        StateHasChanged();
+    }
+
+    private async Task OnKeyDown(KeyboardEventArgs args)
+    {
+        if (_open && args.Key == "Escape")
+        {
+            Close();
+            await _trigger.FocusAsync();
+        }
+    }
+}

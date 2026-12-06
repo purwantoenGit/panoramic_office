@@ -1,0 +1,75 @@
+@using PanoramicAdmin.ViewModels
+
+<PrPopover @ref="_popover" Label="@Label" Icon="@Icon" Opened="OnOpened"
+           Text="@(string.IsNullOrEmpty(Value) ? AllText : Value)">
+    <label class="pr-search-box">
+        <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" />
+        <input @ref="_input" @bind="_query" @bind:event="oninput"
+               placeholder="@($"Cari {Label.ToLowerInvariant()}…")"
+               aria-label="@($"Cari {Label}")" autocomplete="off" />
+    </label>
+    <div class="pr-options">
+        @if (Matches(AllText))
+        {
+            <button type="button" class="pr-option @(string.IsNullOrEmpty(Value) ? "selected" : null)"
+                    @onclick="@(() => SelectAsync(string.Empty))">
+                <span class="pr-tick">✓</span>
+                <span class="pr-name">@AllText</span>
+            </button>
+        }
+        @foreach (var option in Options.Where(option => Matches(option.Name)))
+        {
+            <button type="button" @key="option.Name"
+                    class="pr-option @(option.Name == Value ? "selected" : null)"
+                    @onclick="@(() => SelectAsync(option.Name))">
+                <span class="pr-tick">✓</span>
+                <span class="pr-name">@option.Name</span>
+                <span class="pr-score @ScoreCss(option.Score)">
+                    @AvailabilityViewModel.Format(option.Score)
+                </span>
+            </button>
+        }
+        @if (!Matches(AllText) && !Options.Any(option => Matches(option.Name)))
+        {
+            <div class="pr-no-result">Tidak ditemukan</div>
+        }
+    </div>
+</PrPopover>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Icon { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string AllText { get; set; } = string.Empty;
+    [Parameter] public string Value { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter] public IReadOnlyList<AvailabilityOption> Options { get; set; } = [];
+    [Parameter, EditorRequired] public Func<double?, string> ScoreCss { get; set; } = _ => "none";
+
+    private PrPopover? _popover;
+    private ElementReference _input;
+    private string _query = string.Empty;
+    private bool _focusPending;
+
+    private void OnOpened()
+    {
+        _query = string.Empty;
+        _focusPending = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusPending)
+        {
+            _focusPending = false;
+            await _input.FocusAsync();
+        }
+    }
+
+    private bool Matches(string name) => name.Contains(_query.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private async Task SelectAsync(string value)
+    {
+        _popover?.Close();
+        await ValueChanged.InvokeAsync(value);
+    }
+}

@@ -1,0 +1,345 @@
+@implements IDisposable
+@using System.Globalization
+@using PanoramicAdmin.Models
+@using PanoramicAdmin.ViewModels
+
+<div class="fa">
+    <header class="fa-head">
+        <div>
+            <span class="fa-crumb">PERFORMANCE</span>
+            <h1>@ViewModel.MetricName</h1>
+        </div>
+        @if (ViewModel.LastUpdatedAt is { } updatedAt)
+        {
+            <div class="fa-updated">
+                <i></i>
+                Diperbarui @updatedAt.ToString("dd MMM yyyy, HH:mm", CultureInfo.GetCultureInfo("id-ID"))
+            </div>
+        }
+    </header>
+
+    @if (ViewModel.IsLoading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+    else if (ViewModel.DatabaseError is not null)
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
+            <div class="d-flex align-center justify-space-between flex-wrap gap-2">
+                <span>@ViewModel.DatabaseError</span>
+                <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="ViewModel.LoadAsync">
+                    Coba lagi
+                </MudButton>
+            </div>
+        </MudAlert>
+    }
+    else
+    {
+        <div class="fa-filters">
+            <div class="fa-filter">
+                <PrDropdown Label="Site" AllText="Semua Site" Icon="@Icons.Material.Outlined.Place"
+                            Value="@ViewModel.SelectedSite" Options="ViewModel.SiteOptions"
+                            ScoreCss="ViewModel.CssOf" ValueChanged="ViewModel.SelectSite" />
+            </div>
+            <div class="fa-filter">
+                <PrPeriodPicker Value="@ViewModel.SelectedPeriod" Periods="ViewModel.AvailablePeriods"
+                                ValueChanged="ViewModel.SelectPeriod" />
+            </div>
+            <div class="fa-filter">
+                <PrDropdown Label="Project" AllText="Semua Project" Icon="@Icons.Material.Outlined.Folder"
+                            Value="@ViewModel.SelectedProject" Options="ViewModel.ProjectOptions"
+                            ScoreCss="ViewModel.CssOf" ValueChanged="ViewModel.SelectProject" />
+            </div>
+            <button type="button" class="fa-reset" @onclick="ViewModel.ResetFilters">Reset</button>
+            <div class="fa-mode" role="group" aria-label="Mode perhitungan">
+                <button type="button" class="@(ViewModel.IsYtd ? null : "on")"
+                        aria-pressed="@(ViewModel.IsYtd ? "false" : "true")"
+                        @onclick="@(() => ViewModel.SetMode(false))">MTD</button>
+                <button type="button" class="@(ViewModel.IsYtd ? "on" : null)"
+                        aria-pressed="@(ViewModel.IsYtd ? "true" : "false")"
+                        @onclick="@(() => ViewModel.SetMode(true))">YTD</button>
+            </div>
+        </div>
+
+        <section class="fa-kpis">
+            <div class="fa-card fa-kpi fa-hero">
+                <svg class="fa-ring" viewBox="0 0 100 100" aria-hidden="true">
+                    <circle cx="50" cy="50" r="40" stroke="#ffffff26" />
+                    @if (ViewModel.Actual is { } ringValue)
+                    {
+                        <circle cx="50" cy="50" r="40" stroke="#f7c400"
+                                stroke-dasharray="@($"{Number(RingLength * Math.Clamp(ringValue, 0, 100) / 100)} {Number(RingLength)}")" />
+                    }
+                </svg>
+                <div>
+                    <div class="fa-label">@ViewModel.ModeLabel · @ViewModel.PeriodRangeLabel</div>
+                    <div class="fa-value">@Percent(ViewModel.Actual)</div>
+                    <span class="fa-pill @ViewModel.CssOf(ViewModel.Actual)">@StatusText</span>
+                    <span class="fa-note">Target @Number(ViewModel.Target)%</span>
+                </div>
+            </div>
+            <div class="fa-card fa-kpi">
+                <div class="fa-label">@ViewModel.OtherModeLabel · @ViewModel.OtherPeriodRangeLabel</div>
+                <div class="fa-value">@Percent(ViewModel.OtherModeActual)</div>
+                <div class="fa-note">@Gap(ViewModel.OtherModeActual)</div>
+            </div>
+            <div class="fa-card fa-kpi">
+                <div class="fa-label">Dibanding periode sebelumnya</div>
+                @if (ViewModel.Delta is { } delta)
+                {
+                    <div class="fa-value @(delta >= 0 ? "fa-up" : "fa-down")">
+                        @(delta >= 0 ? "▲" : "▼") @AvailabilityViewModel.Format(Math.Abs(delta))
+                    </div>
+                    <div class="fa-note">
+                        poin terhadap @AvailabilityViewModel.FormatPeriodLabel(ViewModel.PreviousPeriod!)
+                    </div>
+                }
+                else
+                {
+                    <div class="fa-value">–</div>
+                    <div class="fa-note">Belum ada pembanding</div>
+                }
+            </div>
+            <div class="fa-card fa-kpi">
+                <div class="fa-label">Project di atas target</div>
+                <div class="fa-value">
+                    @ViewModel.ProjectOnTargetCount <span class="fa-note">/ @ViewModel.ProjectCount</span>
+                </div>
+                <div class="fa-note">@ViewModel.BelowValueCount nilai di bawah @Number(ViewModel.RedBelow)%</div>
+            </div>
+        </section>
+
+        <section class="fa-charts">
+            <div class="fa-card fa-box">
+                <h2>Tren @ViewModel.Trend.Count periode</h2>
+                <div class="fa-sub">
+                    @(ViewModel.IsYtd ? "Rata-rata kumulatif sejak Januari" : "Nilai bulanan")
+                    · garis kuning = target @Number(ViewModel.Target)%
+                </div>
+                @if (ViewModel.Trend.Count == 0)
+                {
+                    <div class="fa-empty">Belum ada data aktual untuk tren ini.</div>
+                }
+                else
+                {
+                    var scale = TrendScale();
+                    var points = ViewModel.Trend
+                        .Select((point, index) => (
+                            point.Period,
+                            point.Value,
+                            point.ItemCount,
+                            X: ViewModel.Trend.Count == 1 ? 50d : 3 + index * 94d / (ViewModel.Trend.Count - 1),
+                            Y: (scale.Max - point.Value) / (scale.Max - scale.Min) * 100))
+                        .ToList();
+                    var line = string.Join(" ", points.Select(point => $"{Number(point.X)},{Number(point.Y)}"));
+                    var targetY = (scale.Max - ViewModel.Target) / (scale.Max - scale.Min) * 100;
+
+                    <div class="fa-trend">
+                        <div class="fa-plot">
+                            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                                @for (var tick = scale.Min; tick <= scale.Max; tick += 5)
+                                {
+                                    var tickY = Number((scale.Max - tick) / (scale.Max - scale.Min) * 100);
+                                    <line class="fa-gridline" x1="0" x2="100" y1="@tickY" y2="@tickY" />
+                                }
+                                <polygon class="fa-area"
+                                         points="@($"{Number(points[0].X)},100 {line} {Number(points[^1].X)},100")" />
+                                <line class="fa-target" x1="0" x2="100" y1="@Number(targetY)" y2="@Number(targetY)" />
+                                <polyline class="fa-line" points="@line" />
+                            </svg>
+                            @for (var tick = scale.Min; tick <= scale.Max; tick += 5)
+                            {
+                                <span class="fa-tick"
+                                      style="@($"top:{Number((scale.Max - tick) / (scale.Max - scale.Min) * 100)}%")">@Number(tick)</span>
+                            }
+                            <span class="fa-items-label">Item</span>
+                            @for (var index = 0; index < points.Count; index++)
+                            {
+                                var point = points[index];
+                                int? change = index > 0 ? point.ItemCount - points[index - 1].ItemCount : null;
+                                <span class="fa-point @(point.Period == ViewModel.SelectedPeriod ? "current" : null)"
+                                      style="@($"left:{Number(point.X)}%;top:{Number(point.Y)}%")"
+                                      title="@($"{AvailabilityViewModel.FormatPeriodLabel(point.Period)}: {AvailabilityViewModel.Format(point.Value)}% dari {point.ItemCount} item")">
+                                    <b>@point.Value.ToString("0.0", CultureInfo.InvariantCulture)</b>
+                                </span>
+                                <span class="fa-month" style="@($"left:{Number(point.X)}%")">@MonthLabel(point.Period)</span>
+                                <span class="fa-items @(change > 0 ? "more" : change < 0 ? "less" : null)"
+                                      style="@($"left:{Number(point.X)}%")"
+                                      title="@ItemTitle(point.ItemCount, change)">
+                                    <b>@point.ItemCount</b>
+                                    @if (change is not null and not 0)
+                                    {
+                                        <small>@(change > 0 ? "+" : "")@change</small>
+                                    }
+                                </span>
+                            }
+                        </div>
+                    </div>
+                    <div class="fa-trend-note">
+                        Item = jumlah item yang dihitung pada bulan itu. <span class="more">+n</span> berarti item bertambah
+                        dari bulan sebelumnya, sehingga nilai rata-rata bisa turun walau kondisi tiap item tidak berubah.
+                    </div>
+                }
+            </div>
+
+            <div class="fa-card fa-box">
+                <h2>Peringkat project</h2>
+                <div class="fa-sub">Tertinggi di atas · garis putus = @Number(ViewModel.Target)% · klik untuk memfilter</div>
+                @if (ViewModel.Ranking.Count == 0)
+                {
+                    <div class="fa-empty">Belum ada data aktual.</div>
+                }
+                else
+                {
+                    <div class="fa-rank">
+                        @foreach (var project in ViewModel.Ranking)
+                        {
+                            var selected = project.Name == ViewModel.SelectedProject;
+                            <button type="button" @key="project.Name" class="fa-rank-row @(selected ? "selected" : null)"
+                                    aria-pressed="@(selected ? "true" : "false")"
+                                    @onclick="@(() => ViewModel.SelectProject(selected ? string.Empty : project.Name))">
+                                <span>@project.Name</span>
+                                <span class="fa-track">
+                                    <i class="@ViewModel.CssOf(project.Score)"
+                                       style="@($"width:{Number(Math.Clamp(project.Score ?? 0, 0, 100))}%")"></i>
+                                    <u style="@($"left:{Number(ViewModel.Target)}%")"></u>
+                                </span>
+                                <b>@AvailabilityViewModel.Format(project.Score)</b>
+                            </button>
+                        }
+                    </div>
+                }
+            </div>
+        </section>
+
+        <section class="fa-card">
+            <div class="fa-table-head">
+                <div>
+                    <h2>Nilai per jobsite</h2>
+                    <div class="fa-sub">
+                        @ViewModel.ModeLabel · @ViewModel.PeriodRangeLabel · satuan % ·
+                        data @AvailabilityViewModel.FormatPeriodLabel(ViewModel.SelectedPeriod):
+                        @ViewModel.ActualCount.ToString("N0") dari @ViewModel.RecordCount.ToString("N0") record terisi
+                    </div>
+                </div>
+                <div class="fa-tools">
+                    <label class="fa-search">
+                        <MudIcon Icon="@Icons.Material.Filled.Search" Size="Size.Small" />
+                        <input value="@ViewModel.Search" placeholder="Cari project atau item"
+                               aria-label="Cari project atau item"
+                               @oninput="@(args => ViewModel.SetSearch(args.Value?.ToString() ?? string.Empty))" />
+                    </label>
+                    <button type="button" class="fa-chip @(ViewModel.OnlyBelow ? "on" : null)"
+                            aria-pressed="@(ViewModel.OnlyBelow ? "true" : "false")"
+                            @onclick="ViewModel.ToggleOnlyBelow">
+                        Hanya di bawah @Number(ViewModel.RedBelow)%
+                    </button>
+                </div>
+            </div>
+            @if (ViewModel.TableGroups.Count == 0)
+            {
+                <div class="fa-empty">Tidak ada data yang cocok.</div>
+            }
+            else
+            {
+                <div class="fa-scroll" role="region" aria-label="Tabel nilai per jobsite" tabindex="0">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th class="fa-first">Project / Item</th>
+                                @foreach (var site in ViewModel.TableSites)
+                                {
+                                    <th>@site</th>
+                                }
+                                <th>Rata-rata</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var group in ViewModel.TableGroups)
+                            {
+                                <tr class="fa-group">
+                                    <th class="fa-first">@group.Project</th>
+                                    <td colspan="@(ViewModel.TableSites.Count + 1)"></td>
+                                </tr>
+                                @foreach (var row in group.Rows)
+                                {
+                                    <tr>
+                                        <th scope="row" class="fa-first fa-item">@row.Item</th>
+                                        @foreach (var value in row.Cells)
+                                        {
+                                            <td>
+                                                <span class="fa-cell @ViewModel.CssOf(value)">
+                                                    @AvailabilityViewModel.Format(value)
+                                                </span>
+                                            </td>
+                                        }
+                                        <td><b>@AvailabilityViewModel.Format(row.Average)</b></td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            <div class="fa-legend">
+                <span class="good">di atas @Number(ViewModel.Target)%</span>
+                <span class="warn">@Number(ViewModel.RedBelow)–@Number(ViewModel.Target)%</span>
+                <span class="bad">di bawah @Number(ViewModel.RedBelow)%</span>
+                <span class="none">– belum ada data</span>
+            </div>
+        </section>
+    }
+</div>
+
+@code {
+    private const double RingLength = 2 * Math.PI * 40;
+
+    [Parameter, EditorRequired] public AvailabilityViewModel ViewModel { get; set; } = default!;
+
+    private string StatusText => ViewModel.StatusOf(ViewModel.Actual) switch
+    {
+        MetricStatus.Good => "Target tercapai",
+        MetricStatus.Warning => "Mendekati target",
+        MetricStatus.Bad => "Perlu tindakan",
+        _ => "Belum ada data"
+    };
+
+    private static string Number(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private static string Percent(double? value) =>
+        value.HasValue ? $"{AvailabilityViewModel.Format(value)}%" : "–";
+
+    private string Gap(double? value) => value is { } actual
+        ? $"{(actual - ViewModel.Target).ToString("+0.00;-0.00;0.00", CultureInfo.InvariantCulture)} poin dari target"
+        : "Belum ada data";
+
+    private static string ItemTitle(int count, int? change) => change switch
+    {
+        null or 0 => $"{count} item",
+        > 0 => $"{count} item ({change} lebih banyak dari bulan sebelumnya)",
+        _ => $"{count} item ({-change} lebih sedikit dari bulan sebelumnya)"
+    };
+
+    private static string MonthLabel(string period) =>
+        AvailabilityViewModel.TryParsePeriod(period, out var date)
+            ? date.ToString("MMM", CultureInfo.GetCultureInfo("id-ID"))
+            : period;
+
+    // Skala sumbu dibulatkan ke kelipatan 5 dan selalu memuat garis target.
+    private (double Min, double Max) TrendScale()
+    {
+        var low = Math.Min(ViewModel.Trend.Min(point => point.Value), ViewModel.Target);
+        var high = Math.Max(ViewModel.Trend.Max(point => point.Value), ViewModel.Target);
+        return (Math.Max(0, Math.Floor((low - 3) / 5) * 5), Math.Min(100, Math.Ceiling((high + 3) / 5) * 5));
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        ViewModel.StateChanged += OnViewModelStateChanged;
+        await ViewModel.LoadAsync();
+    }
+
+    private void OnViewModelStateChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => ViewModel.StateChanged -= OnViewModelStateChanged;
+}

@@ -62,6 +62,7 @@ builder.Services.AddTransient<MasterCategoryProjectViewModel>();
 builder.Services.AddTransient<MasterStreamViewModel>();
 builder.Services.AddTransient<DivisionKpiViewModel>();
 builder.Services.AddTransient<FeatureAvailabilityViewModel>();
+builder.Services.AddTransient<HardwareAvailabilityViewModel>();
 builder.Services.AddTransient<MasterSitesViewModel>();
 builder.Services.AddTransient<MasterPicViewModel>();
 builder.Services.AddTransient<MasterRolesViewModel>();
