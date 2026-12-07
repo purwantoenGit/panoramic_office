@@ -105,59 +105,175 @@ body, .mud-typography {
 }
 
 .office-floor-base {
-    fill: #f8fafc;
-    stroke: #dce4ee;
+    fill: url(#ofc-floor);
+    stroke: #d9e3f0;
     stroke-width: 2;
 }
 
-.office-grid-line {
-    fill: none;
-    stroke: #e9eef5;
-    stroke-width: 1;
+.office-grid-dot {
+    fill: #c9d6e8;
 }
 
 .office-zone {
+    --z-tint: #f2f7ff;
+    --z-tint-active: #e6f0ff;
+    --z-line: #d5e3f7;
+    --z-accent: #3d6fb8;
     cursor: pointer;
     outline: none;
 }
 
+.office-zone-1 {
+    --z-tint: #fffaf0;
+    --z-tint-active: #fff3d6;
+    --z-line: #f3e2b0;
+    --z-accent: #d99a00;
+}
+
+.office-zone-2 {
+    --z-tint: #f1faf8;
+    --z-tint-active: #e2f5f1;
+    --z-line: #cfe8e3;
+    --z-accent: #1f9d8b;
+}
+
+.office-zone-3 {
+    --z-tint: #fcf7f1;
+    --z-tint-active: #f6ebdc;
+    --z-line: #eadfcf;
+    --z-accent: #b8864b;
+}
+
+.office-zone-4 {
+    --z-tint: #f6f4ff;
+    --z-tint-active: #ebe7ff;
+    --z-line: #dcd6f7;
+    --z-accent: #6b5bd6;
+}
+
+.office-open-floor {
+    fill: none;
+    stroke: #cdc6f0;
+    stroke-width: 1.5;
+    stroke-dasharray: 6 8;
+}
+
 .office-room-fill {
-    fill: #fff;
+    fill: var(--z-tint);
+    filter: url(#ofc-shadow);
     transition: fill 160ms ease;
 }
 
 .office-room-boundary {
     fill: none;
-    stroke: #d6e0eb;
+    stroke: var(--z-line);
     stroke-width: 2;
     transition: stroke 160ms ease, stroke-width 160ms ease;
 }
 
-.office-zone:hover .office-room-fill {
-    fill: #f4f8ff;
-}
-
+.office-zone:hover .office-room-fill,
 .office-zone.selected .office-room-fill {
-    fill: #eff5ff;
+    fill: var(--z-tint-active);
 }
 
 .office-zone.selected .office-room-boundary,
 .office-zone:focus .office-room-boundary {
-    stroke: #6390d1;
+    stroke: var(--z-accent);
     stroke-width: 3;
 }
 
+.office-room-dot {
+    fill: var(--z-accent);
+}
+
 .office-room-kicker {
-    fill: #71839a;
+    fill: var(--z-accent);
     font-size: 12px;
     font-weight: 800;
-    letter-spacing: 1.5px;
+    letter-spacing: 1.8px;
 }
 
 .office-room-label {
-    fill: #1d3555;
-    font-size: 22px;
+    fill: #16294a;
+    font-size: 24px;
     font-weight: 800;
+    letter-spacing: -0.4px;
+}
+
+.office-ring-seg {
+    stroke: #fff;
+    stroke-width: 1.5;
+    filter: url(#ofc-soft);
+}
+
+.office-ring-seg-0 {
+    fill: url(#ofc-ring-0);
+}
+
+.office-ring-seg-1 {
+    fill: url(#ofc-ring-1);
+}
+
+.office-ring-core {
+    fill: #fff;
+    stroke: var(--z-line);
+    stroke-width: 2;
+}
+
+.office-ring-core-label {
+    fill: var(--z-accent);
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+    text-anchor: middle;
+}
+
+.office-chair-back {
+    fill: #b4c6df;
+}
+
+.office-zone-1 .office-chair-back {
+    fill: #ecd28a;
+}
+
+.office-zone-1 .office-chair {
+    fill: #fbefc9;
+    stroke: #ecd28a;
+}
+
+.office-person-name-label {
+    fill: #2c4268;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-anchor: middle;
+    pointer-events: none;
+}
+
+.office-corridor {
+    fill: #e8eef7;
+}
+
+.office-corridor-line {
+    stroke: #c9d6e8;
+    stroke-width: 1.5;
+    stroke-dasharray: 6 8;
+}
+
+.office-corridor-pill {
+    fill: #fff;
+    stroke: #dbe5f2;
+}
+
+.office-screen {
+    fill: #2b3a55;
+}
+
+.office-plant {
+    fill: #d5eddc;
+}
+
+.office-plant-dark {
+    fill: #6bb287;
 }
 
 .office-room-caption,
@@ -171,14 +287,15 @@ body, .mud-typography {
 }
 
 .office-person-marker-circle {
-    fill: #4778ba;
+    fill: #263c7f;
     stroke: #fff;
-    stroke-width: 2;
+    stroke-width: 2.5;
+    filter: url(#ofc-soft);
 }
 
 .office-person-marker-initials {
     fill: #fff;
-    font-size: 9px;
+    font-size: 10.5px;
     font-weight: 800;
     text-anchor: middle;
 }

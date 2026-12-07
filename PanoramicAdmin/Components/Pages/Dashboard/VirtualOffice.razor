@@ -32,121 +32,177 @@
         </div>
 
         <div class="office-map-scroll">
-            <svg class="office-floor-plan" viewBox="0 0 1200 700"
+            <svg class="office-floor-plan" viewBox="0 0 1200 760"
                  role="group" aria-label="Denah konsep Virtual Office">
                 <defs>
-                    <pattern id="office-grid" width="28" height="28" patternUnits="userSpaceOnUse">
-                        <path d="M 28 0 L 0 0 0 28" class="office-grid-line" />
+                    <pattern id="office-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+                        <circle cx="2" cy="2" r="1.1" class="office-grid-dot" />
                     </pattern>
+                    <linearGradient id="ofc-floor" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0" stop-color="#fbfdff" />
+                        <stop offset="1" stop-color="#edf2f9" />
+                    </linearGradient>
+                    <linearGradient id="ofc-ring-0" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0" stop-color="#6a9be0" />
+                        <stop offset="1" stop-color="#2d5aa0" />
+                    </linearGradient>
+                    <linearGradient id="ofc-ring-1" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0" stop-color="#ffd84d" />
+                        <stop offset="1" stop-color="#e8a600" />
+                    </linearGradient>
+                    <filter id="ofc-shadow" x="-10%" y="-10%" width="120%" height="125%">
+                        <feDropShadow dx="0" dy="8" stdDeviation="9" flood-color="#1a477e" flood-opacity="0.11" />
+                    </filter>
+                    <filter id="ofc-soft" x="-20%" y="-20%" width="140%" height="150%">
+                        <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#102d59" flood-opacity="0.22" />
+                    </filter>
                 </defs>
 
-                <rect x="12" y="12" width="1176" height="676" rx="24" class="office-floor-base" />
-                <rect x="12" y="12" width="1176" height="676" rx="24" fill="url(#office-grid)" />
+                <rect x="12" y="12" width="1176" height="736" rx="28" class="office-floor-base" />
+                <rect x="12" y="12" width="1176" height="736" rx="28" fill="url(#office-grid)" />
 
+                <!-- Koridor -->
+                <rect x="40" y="392" width="1120" height="16" rx="8" class="office-corridor" />
+                <line x1="64" y1="400" x2="1136" y2="400" class="office-corridor-line" />
+                <rect x="548" y="389" width="104" height="22" rx="11" class="office-corridor-pill" />
+                <text x="600" y="404" class="office-corridor-label">KORIDOR</text>
+
+                <!-- Ruang Rapat (kiri atas) -->
+                <g class="@GetZoneClass(1)" role="button" tabindex="0"
+                   aria-label="Pilih ruang Shuriken"
+                   aria-pressed="@(_selectedRoomIndex == 1)"
+                   @onclick="() => SelectRoom(1)"
+                   @onkeydown="args => HandleRoomKeyDown(1, args)">
+                    <rect x="40" y="40" width="550" height="340" rx="22" class="office-room-fill" />
+                    <rect x="40" y="40" width="550" height="340" rx="22" class="office-room-boundary" />
+                    <circle cx="70" cy="78" r="5" class="office-room-dot" />
+                    <text x="84" y="82" class="office-room-kicker">KOLABORASI</text>
+                    <text x="68" y="116" class="office-room-label">Shuriken</text>
+                    <text x="68" y="140" class="office-room-caption">Diskusi, review, dan</text>
+                    <text x="68" y="158" class="office-room-caption">perencanaan bersama</text>
+                    <rect x="52" y="214" width="9" height="96" rx="4.5" class="office-screen" />
+                    <rect x="68" y="324" width="34" height="34" rx="12" class="office-plant" />
+                    <circle cx="85" cy="341" r="9" class="office-plant-dark" />
+                    <OfficeRing Cx="430" Cy="215" Zone="1" SeatAngles="MeetingSeatAngles" CenterLabel="RAPAT" />
+                </g>
+
+                <!-- Ruang Project Implementor (kanan atas) -->
                 <g class="@GetZoneClass(0)" role="button" tabindex="0"
                    aria-label="Pilih ruang Project Implementor"
                    aria-pressed="@(_selectedRoomIndex == 0)"
                    @onclick="() => SelectRoom(0)"
                    @onkeydown="args => HandleRoomKeyDown(0, args)">
-                    <rect x="40" y="40" width="490" height="260" rx="18" class="office-room-fill" />
-                    <rect x="40" y="40" width="490" height="260" rx="18" class="office-room-boundary" />
-                    <text x="68" y="80" class="office-room-kicker">AREA KERJA</text>
-                    <text x="68" y="111" class="office-room-label">Project Implementor</text>
-                    <text x="68" y="135" class="office-room-caption">Ruang kerja fokus dan koordinasi project</text>
-                    <rect x="76" y="174" width="118" height="58" rx="8" class="office-furniture" />
-                    <rect x="214" y="174" width="118" height="58" rx="8" class="office-furniture" />
-                    <rect x="352" y="174" width="142" height="58" rx="8" class="office-furniture" />
-                    <rect x="91" y="187" width="34" height="23" rx="3" class="office-equipment" />
-                    <rect x="229" y="187" width="34" height="23" rx="3" class="office-equipment" />
-                    <rect x="367" y="187" width="34" height="23" rx="3" class="office-equipment" />
-                    <circle cx="135" cy="248" r="10" class="office-chair" />
-                    <circle cx="273" cy="248" r="10" class="office-chair" />
-                    <circle cx="421" cy="248" r="10" class="office-chair" />
-                    @if (!ViewModel.IsLoading && ViewModel.DatabaseError is null)
-                    {
-                        @for (var i = 0; i < ViewModel.ProjectImplementors.Count; i++)
-                        {
-                            var pic = ViewModel.ProjectImplementors[i];
-                            <g class="office-person-marker office-person-marker-@(i % 3)"
-                               transform="@GetSeatTransform(i)"
-                               role="img" aria-label="@pic.Nama">
-                                <title>@pic.Nama</title>
-                                <circle r="13" class="office-person-marker-circle" />
-                                <text y="3.5" class="office-person-marker-initials">
-                                    @GetInitials(pic.Nama)
-                                </text>
-                            </g>
-                        }
-                    }
+                    <rect x="610" y="40" width="550" height="340" rx="22" class="office-room-fill" />
+                    <rect x="610" y="40" width="550" height="340" rx="22" class="office-room-boundary" />
+                    <circle cx="640" cy="78" r="5" class="office-room-dot" />
+                    <text x="654" y="82" class="office-room-kicker">AREA KERJA</text>
+                    <text x="638" y="116" class="office-room-label">Project Implementor</text>
+                    <text x="638" y="140" class="office-room-caption">Ruang kerja fokus dan</text>
+                    <text x="638" y="158" class="office-room-caption">koordinasi project</text>
+                    <rect x="638" y="318" width="86" height="26" rx="8" class="office-furniture" />
+                    <rect x="742" y="316" width="34" height="34" rx="12" class="office-plant" />
+                    <circle cx="759" cy="333" r="9" class="office-plant-dark" />
+                    <OfficeRing Cx="1000" Cy="215" Zone="0" SeatAngles="ImplementorSeatAngles" CenterLabel="TIM"
+                                People="@(ViewModel.IsLoading || ViewModel.DatabaseError is not null ? null : ViewModel.ProjectImplementors)" />
                 </g>
 
-                <g class="@GetZoneClass(1)" role="button" tabindex="0"
-                   aria-label="Pilih ruang Rapat"
-                   aria-pressed="@(_selectedRoomIndex == 1)"
-                   @onclick="() => SelectRoom(1)"
-                   @onkeydown="args => HandleRoomKeyDown(1, args)">
-                    <rect x="670" y="40" width="490" height="260" rx="18" class="office-room-fill" />
-                    <rect x="670" y="40" width="490" height="260" rx="18" class="office-room-boundary" />
-                    <text x="698" y="80" class="office-room-kicker">KOLABORASI</text>
-                    <text x="698" y="111" class="office-room-label">Ruang Rapat</text>
-                    <text x="698" y="135" class="office-room-caption">Diskusi, review, dan perencanaan bersama</text>
-                    <rect x="792" y="166" width="246" height="76" rx="22" class="office-meeting-table" />
-                    <rect x="817" y="183" width="46" height="39" rx="5" class="office-equipment" />
-                    <circle cx="780" cy="181" r="11" class="office-chair" />
-                    <circle cx="780" cy="225" r="11" class="office-chair" />
-                    <circle cx="1050" cy="181" r="11" class="office-chair" />
-                    <circle cx="1050" cy="225" r="11" class="office-chair" />
-                    <circle cx="862" cy="153" r="10" class="office-chair" />
-                    <circle cx="966" cy="153" r="10" class="office-chair" />
-                    <circle cx="862" cy="255" r="10" class="office-chair" />
-                    <circle cx="966" cy="255" r="10" class="office-chair" />
-                </g>
-
+                <!-- Ruang Tengah (kiri bawah) -->
                 <g class="@GetZoneClass(2)" role="button" tabindex="0"
-                   aria-label="Pilih Ruang Tengah untuk Tim"
+                   aria-label="Pilih Ruang Meeting Kecil (RMK)"
                    aria-pressed="@(_selectedRoomIndex == 2)"
                    @onclick="() => SelectRoom(2)"
                    @onkeydown="args => HandleRoomKeyDown(2, args)">
-                    <rect x="40" y="360" width="710" height="300" rx="18" class="office-room-fill" />
-                    <rect x="40" y="360" width="710" height="300" rx="18" class="office-room-boundary" />
-                    <text x="68" y="402" class="office-room-kicker">RUANG BERSAMA</text>
-                    <text x="68" y="433" class="office-room-label">Ruang Tengah untuk Tim</text>
-                    <text x="68" y="457" class="office-room-caption">Area terbuka untuk kerja tim dan koordinasi harian</text>
-                    <rect x="92" y="496" width="184" height="62" rx="10" class="office-furniture" />
-                    <rect x="316" y="496" width="184" height="62" rx="10" class="office-furniture" />
-                    <rect x="540" y="496" width="166" height="62" rx="10" class="office-furniture" />
-                    <rect x="112" y="510" width="44" height="28" rx="4" class="office-equipment" />
-                    <rect x="336" y="510" width="44" height="28" rx="4" class="office-equipment" />
-                    <rect x="560" y="510" width="44" height="28" rx="4" class="office-equipment" />
-                    <circle cx="184" cy="574" r="11" class="office-chair" />
-                    <circle cx="408" cy="574" r="11" class="office-chair" />
-                    <circle cx="623" cy="574" r="11" class="office-chair" />
-                    <rect x="292" y="590" width="198" height="38" rx="19" class="office-lounge-seat" />
-                    <circle cx="316" cy="609" r="6" class="office-lounge-cushion" />
-                    <circle cx="466" cy="609" r="6" class="office-lounge-cushion" />
+                    <g transform="translate(0 60)">
+                        <rect x="40" y="360" width="360" height="300" rx="22" class="office-room-fill" />
+                        <rect x="40" y="360" width="360" height="300" rx="22" class="office-room-boundary" />
+                        <circle cx="70" cy="396" r="5" class="office-room-dot" />
+                        <text x="84" y="400" class="office-room-kicker">MEETING KECIL</text>
+                        <text x="68" y="434" class="office-room-label">Ruang Meeting Kecil (RMK)</text>
+                        <text x="68" y="458" class="office-room-caption">Diskusi singkat dengan layar monitor</text>
+
+                        <!-- Meja, monitor di sisi kanan -->
+                        <rect x="130" y="520" width="210" height="84" rx="16" class="office-meeting-table" />
+                        <rect x="346" y="534" width="10" height="56" rx="3" class="office-screen" />
+                        <rect x="318" y="552" width="22" height="20" rx="4" class="office-equipment" />
+
+                        <!-- 3 kursi sisi atas (kiri monitor) -->
+                        <OfficeChair X="170" Y="496" Rotation="180" />
+                        <OfficeChair X="235" Y="496" Rotation="180" />
+                        <OfficeChair X="300" Y="496" Rotation="180" />
+
+                        <!-- 3 kursi sisi bawah (kanan monitor) -->
+                        <OfficeChair X="170" Y="628" Rotation="0" />
+                        <OfficeChair X="235" Y="628" Rotation="0" />
+                        <OfficeChair X="300" Y="628" Rotation="0" />
+
+                        <!-- 2 kursi di depan monitor (ujung meja) -->
+                        <OfficeChair X="106" Y="541" Rotation="90" />
+                        <OfficeChair X="106" Y="583" Rotation="90" />
+                    </g>
                 </g>
 
+                <!-- Ruang Kopi Santai (tengah bawah) -->
                 <g class="@GetZoneClass(3)" role="button" tabindex="0"
                    aria-label="Pilih Ruang Kopi Santai"
                    aria-pressed="@(_selectedRoomIndex == 3)"
                    @onclick="() => SelectRoom(3)"
                    @onkeydown="args => HandleRoomKeyDown(3, args)">
-                    <rect x="800" y="360" width="360" height="300" rx="18" class="office-room-fill" />
-                    <rect x="800" y="360" width="360" height="300" rx="18" class="office-room-boundary" />
-                    <text x="828" y="402" class="office-room-kicker">RECHARGE</text>
-                    <text x="828" y="433" class="office-room-label">Ruang Kopi Santai</text>
-                    <text x="828" y="457" class="office-room-caption">Beristirahat dan berbincang santai</text>
-                    <rect x="850" y="490" width="250" height="44" rx="9" class="office-coffee-counter" />
-                    <circle cx="884" cy="512" r="10" class="office-coffee-item" />
-                    <path d="M 920 502 h 18 v 20 h -18 z M 938 506 h 8 v 11 h -8" class="office-coffee-machine" />
-                    <rect x="850" y="558" width="112" height="48" rx="20" class="office-lounge-seat" />
-                    <rect x="988" y="558" width="112" height="48" rx="20" class="office-lounge-seat" />
-                    <circle cx="906" cy="582" r="6" class="office-lounge-cushion" />
-                    <circle cx="1044" cy="582" r="6" class="office-lounge-cushion" />
-                    <circle cx="975" cy="582" r="13" class="office-coffee-table" />
+                    <g transform="translate(0 60)">
+                        <rect x="420" y="360" width="360" height="300" rx="22" class="office-room-fill" />
+                        <rect x="420" y="360" width="360" height="300" rx="22" class="office-room-boundary" />
+                        <!-- Layar di sisi koridor -->
+                        <rect x="520" y="370" width="220" height="8" rx="4" class="office-screen" />
+                        <circle cx="450" cy="396" r="5" class="office-room-dot" />
+                        <text x="464" y="400" class="office-room-kicker">RECHARGE</text>
+                        <text x="448" y="434" class="office-room-label">Ruang Kopi Santai</text>
+                        <text x="448" y="458" class="office-room-caption">Beristirahat dan berbincang santai</text>
+
+                        <!-- Mini bar di sebelah kiri -->
+                        <rect x="444" y="484" width="36" height="160" rx="12" class="office-coffee-counter" />
+                        <rect x="452" y="498" width="20" height="26" rx="5" class="office-coffee-machine" />
+                        <circle cx="462" cy="548" r="7" class="office-coffee-item" />
+                        <circle cx="462" cy="574" r="7" class="office-coffee-item" />
+                        <circle cx="506" cy="520" r="11" class="office-chair" />
+                        <circle cx="506" cy="574" r="11" class="office-chair" />
+                        <circle cx="506" cy="628" r="11" class="office-chair" />
+
+                        <!-- Meja dan kursi santai menghadap layar -->
+                        <rect x="568" y="522" width="120" height="44" rx="14" class="office-meeting-table" />
+                        <rect x="534" y="596" width="56" height="46" rx="16" class="office-lounge-seat" />
+                        <rect x="600" y="596" width="56" height="46" rx="16" class="office-lounge-seat" />
+                        <rect x="666" y="596" width="56" height="46" rx="16" class="office-lounge-seat" />
+                        <rect x="540" y="630" width="44" height="8" rx="4" class="office-lounge-cushion" />
+                        <rect x="606" y="630" width="44" height="8" rx="4" class="office-lounge-cushion" />
+                        <rect x="672" y="630" width="44" height="8" rx="4" class="office-lounge-cushion" />
+                    </g>
                 </g>
 
-                <text x="555" y="335" class="office-corridor-label">KORIDOR</text>
+                <!-- Innovation Room (kanan bawah) -->
+                <g class="@GetZoneClass(4)" role="button" tabindex="0"
+                   aria-label="Pilih Innovation Room"
+                   aria-pressed="@(_selectedRoomIndex == 4)"
+                   @onclick="() => SelectRoom(4)"
+                   @onkeydown="args => HandleRoomKeyDown(4, args)">
+                    <g transform="translate(0 60)">
+                        <rect x="800" y="360" width="360" height="300" rx="22" class="office-room-fill" />
+                        <rect x="800" y="360" width="360" height="300" rx="22" class="office-room-boundary" />
+                        <circle cx="830" cy="396" r="5" class="office-room-dot" />
+                        <text x="844" y="400" class="office-room-kicker">INOVASI</text>
+                        <text x="828" y="434" class="office-room-label">Innovation Room</text>
+                        <text x="828" y="458" class="office-room-caption">Ruang kosong dengan monitor di dinding</text>
+
+                        <!-- Monitor di dinding -->
+                        <rect x="980" y="370" width="70" height="8" rx="4" class="office-screen" />
+                        <rect x="1070" y="370" width="70" height="8" rx="4" class="office-screen" />
+                        <rect x="1150" y="470" width="8" height="110" rx="4" class="office-screen" />
+                        <rect x="802" y="470" width="8" height="110" rx="4" class="office-screen" />
+                        <rect x="880" y="642" width="110" height="8" rx="4" class="office-screen" />
+                        <rect x="1010" y="642" width="110" height="8" rx="4" class="office-screen" />
+
+                        <!-- Lantai kosong -->
+                        <rect x="850" y="490" width="260" height="130" rx="18" class="office-open-floor" />
+                    </g>
+                </g>
             </svg>
         </div>
         <div class="office-room-shortcuts" aria-label="Pilih ruangan">
@@ -161,7 +217,7 @@
             }
         </div>
         <MudText Typo="Typo.caption" Class="office-map-note">
-            Denah masih konsep. Inisial PIC ditampilkan pada kursi kerja masing-masing.
+            Denah masih konsep. Inisial PIC ditampilkan pada kursi di meja melingkar ruang Project Implementor.
         </MudText>
     </MudPaper>
 
@@ -259,20 +315,25 @@
             "Ruang kerja khusus Project Implementor untuk menjaga fokus, menyusun pekerjaan, dan berkoordinasi dalam pelaksanaan project.",
             Icons.Material.Filled.LaptopMac),
         new(
-            "Ruang Rapat",
+            "Shuriken",
             "KOLABORASI",
-            "Ruang untuk rapat, review project, dan diskusi bersama tim.",
+            "Ruang kolaborasi untuk rapat, review project, dan diskusi bersama tim.",
             Icons.Material.Filled.Groups),
         new(
-            "Ruang Tengah untuk Tim",
-            "RUANG BERSAMA",
-            "Area terbuka sebagai pusat aktivitas tim untuk bekerja dan berkoordinasi sehari-hari.",
-            Icons.Material.Filled.Groups),
+            "Ruang Meeting Kecil (RMK)",
+            "MEETING KECIL",
+            "Ruang meeting kecil dengan meja dan layar monitor, untuk 8 orang: 3 kursi di tiap sisi meja dan 2 kursi di depan monitor.",
+            Icons.Material.Filled.Tv),
         new(
             "Ruang Kopi Santai",
             "RECHARGE",
-            "Area santai untuk menikmati kopi, beristirahat sejenak, dan berbincang informal.",
-            Icons.Material.Filled.Coffee)
+            "Area santai dengan mini bar di sisi kiri, kursi santai dan meja yang menghadap layar di sisi koridor.",
+            Icons.Material.Filled.Coffee),
+        new(
+            "Innovation Room",
+            "INOVASI",
+            "Ruangan kosong yang fleksibel, dengan monitor di sepanjang dinding untuk brainstorming dan presentasi.",
+            Icons.Material.Filled.Lightbulb)
     ];
 
     private OfficeRoom SelectedRoom => Rooms[_selectedRoomIndex];
@@ -290,14 +351,10 @@
         }
     }
 
-    private static readonly string[] SeatTransforms =
-    [
-        "translate(135 248)",
-        "translate(273 248)",
-        "translate(421 248)"
-    ];
-
-    private static string GetSeatTransform(int index) => SeatTransforms[index % SeatTransforms.Length];
+    // Sudut kursi (derajat, 0 = kanan, searah jarum jam). Meja terdiri dari 3 segmen 120 derajat.
+    // Project Implementor: 1 kursi per segmen (3 orang). Ruang Rapat: 2 kursi per segmen (6 kursi).
+    private static readonly double[] ImplementorSeatAngles = [-90, 30, 150];
+    private static readonly double[] MeetingSeatAngles = [-120, -60, 0, 60, 120, 180];
 
     private void OnViewModelStateChanged() => _ = InvokeAsync(StateHasChanged);
 

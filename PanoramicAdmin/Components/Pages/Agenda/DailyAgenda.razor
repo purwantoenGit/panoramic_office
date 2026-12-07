@@ -7,7 +7,6 @@
 @inject AgendaStore Store
 @inject IDialogService DialogService
 @inject ISnackbar Snackbar
-@inject IWebHostEnvironment Environment
 
 <PageTitle>Daily Agenda | Panoramic Review</PageTitle>
 
@@ -38,14 +37,6 @@
         <input type="search" @bind="_search" @bind:event="oninput" placeholder="Cari organizer, agenda, lokasi"
                aria-label="Cari agenda" />
     </label>
-</div>
-
-<div class="note">
-    Agenda belum tersimpan ke database dan akan hilang saat aplikasi dimulai ulang.
-    @if (Environment.IsDevelopment())
-    {
-        <text>Isi awal hanya data contoh.</text>
-    }
 </div>
 
 <div class="filters" role="group" aria-label="Filter jenis agenda">
@@ -125,6 +116,7 @@ else
     private string _search = string.Empty;
     private bool? _routine;
     private Timer? _timer;
+    private IReadOnlyList<AgendaItem> _items = [];
 
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
 
@@ -132,22 +124,43 @@ else
         .Where(item => _routine is null || item.IsRoutine == _routine)
         .ToArray();
 
-    private IReadOnlyList<AgendaItem> Matching => Store.ForDate(_date)
+    private IReadOnlyList<AgendaItem> Matching => _items
         .Where(item => string.IsNullOrWhiteSpace(_search) ||
             $"{item.Organizer} {item.Name} {item.Audience} {item.Location}".Contains(_search.Trim(), StringComparison.OrdinalIgnoreCase))
         .ToArray();
 
     // Perbarui status "Berlangsung" setiap menit.
-    protected override void OnInitialized() =>
+    protected override async Task OnInitializedAsync()
+    {
         _timer = new Timer(_ => InvokeAsync(StateHasChanged), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+        await LoadAsync();
+    }
 
     public void Dispose() => _timer?.Dispose();
 
-    private void ChangeDate(DateOnly date) => _date = date;
-
-    private void OnDateInput(ChangeEventArgs args)
+    private async Task LoadAsync()
     {
-        if (DateOnly.TryParseExact(args.Value?.ToString(), "yyyy-MM-dd", out var date)) _date = date;
+        var date = _date;
+        try
+        {
+            var items = await Store.ForDateAsync(date);
+            if (date == _date) _items = items;
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Agenda gagal dimuat dari database.", Severity.Error);
+        }
+    }
+
+    private async Task ChangeDate(DateOnly date)
+    {
+        _date = date;
+        await LoadAsync();
+    }
+
+    private async Task OnDateInput(ChangeEventArgs args)
+    {
+        if (DateOnly.TryParseExact(args.Value?.ToString(), "yyyy-MM-dd", out var date)) await ChangeDate(date);
     }
 
     private string FilterCss(bool? value) => _routine == value ? "active" : string.Empty;
@@ -187,8 +200,17 @@ else
         var result = await reference.Result;
         if (result is { Canceled: false, Data: AgendaItem saved })
         {
-            Store.Save(saved);
-            Snackbar.Add("Agenda disimpan.", Severity.Success);
+            try
+            {
+                await Store.SaveAsync(saved);
+                _date = saved.Date;
+                await LoadAsync();
+                Snackbar.Add("Agenda disimpan.", Severity.Success);
+            }
+            catch (Exception)
+            {
+                Snackbar.Add("Agenda gagal disimpan.", Severity.Error);
+            }
         }
     }
 
@@ -198,8 +220,16 @@ else
             "Hapus agenda", $"Hapus \"{item.Name}\"?", yesText: "Hapus", cancelText: "Batal");
         if (confirmed == true)
         {
-            Store.Delete(item.Id);
-            Snackbar.Add("Agenda dihapus.", Severity.Success);
+            try
+            {
+                await Store.DeleteAsync(item.Id);
+                await LoadAsync();
+                Snackbar.Add("Agenda dihapus.", Severity.Success);
+            }
+            catch (Exception)
+            {
+                Snackbar.Add("Agenda gagal dihapus.", Severity.Error);
+            }
         }
     }
 }

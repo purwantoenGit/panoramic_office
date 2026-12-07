@@ -36,9 +36,24 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<DivisionKpiIndicator> DivisionKpiIndicators => Set<DivisionKpiIndicator>();
     public DbSet<FeatureAvailabilityRecord> FeatureAvailabilityRecords => Set<FeatureAvailabilityRecord>();
     public DbSet<HardwareAvailabilityRecord> HardwareAvailabilityRecords => Set<HardwareAvailabilityRecord>();
+    public DbSet<AgendaItem> Agenda => Set<AgendaItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<AgendaItem>(entity =>
+        {
+            entity.ToTable("pano_agenda", "dbo");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Date).HasColumnType("date");
+            entity.Property(item => item.Start).HasColumnType("time(0)");
+            entity.Property(item => item.End).HasColumnType("time(0)");
+            entity.Property(item => item.Organizer).HasMaxLength(100).IsRequired();
+            entity.Property(item => item.Name).HasMaxLength(250).IsRequired();
+            entity.Property(item => item.Audience).HasMaxLength(500).IsRequired();
+            entity.Property(item => item.Location).HasMaxLength(250).IsRequired();
+            entity.HasIndex(item => new { item.Date, item.Start }).HasDatabaseName("IX_pano_agenda_Date_Start");
+        });
+
         modelBuilder.Entity<MasterCategoryProject>(entity =>
         {
             entity.ToTable("pano_master_category_project", "dbo");

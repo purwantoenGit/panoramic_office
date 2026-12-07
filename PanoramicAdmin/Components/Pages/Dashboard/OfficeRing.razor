@@ -1,0 +1,85 @@
+@using System.Globalization
+@using PanoramicAdmin.ViewModels
+
+<g class="office-ring">
+    @for (var k = 0; k < 3; k++)
+    {
+        var mid = -90 + 120 * k;
+        <path d="@RingSegment(Cx, Cy, 34, 74, mid - 60 + 1.4, mid + 60 - 1.4)"
+              class="office-ring-seg office-ring-seg-@Zone" />
+    }
+    <circle cx="@F(Cx)" cy="@F(Cy)" r="26" class="office-ring-core" />
+    <text x="@F(Cx)" y="@F(Cy + 4)" class="office-ring-core-label">@CenterLabel</text>
+    @for (var s = 0; s < SeatAngles.Length; s++)
+    {
+        var angle = SeatAngles[s];
+        var seat = Polar(Cx, Cy, 96, angle);
+        <g transform="translate(@F(seat.X) @F(seat.Y)) rotate(@F(angle - 90))">
+            <rect x="-11" y="9" width="22" height="6" rx="3" class="office-chair-back" />
+            <circle r="12" class="office-chair" />
+        </g>
+        @if (People is not null && s < People.Count)
+        {
+            var pic = People[s];
+            var label = Polar(Cx, Cy, 126, angle);
+            <g class="office-person-marker office-person-marker-@(s % 3)"
+               transform="translate(@F(seat.X) @F(seat.Y))"
+               role="img" aria-label="@pic.Nama">
+                <title>@pic.Nama</title>
+                <circle r="15" class="office-person-marker-circle" />
+                <text y="3.8" class="office-person-marker-initials">@GetInitials(pic.Nama)</text>
+            </g>
+            <g>
+                <text x="@F(label.X)" y="@F(label.Y + 4)" class="office-person-name-label">@GetFirstName(pic.Nama)</text>
+            </g>
+        }
+    }
+</g>
+
+@code {
+    [Parameter] public double Cx { get; set; }
+    [Parameter] public double Cy { get; set; }
+    [Parameter] public int Zone { get; set; }
+    [Parameter] public double[] SeatAngles { get; set; } = [];
+    [Parameter] public string CenterLabel { get; set; } = string.Empty;
+    [Parameter] public IReadOnlyList<ProjectImplementorPic>? People { get; set; }
+
+    private static (double X, double Y) Polar(double cx, double cy, double radius, double degrees)
+    {
+        var radians = degrees * Math.PI / 180;
+        return (cx + radius * Math.Cos(radians), cy + radius * Math.Sin(radians));
+    }
+
+    // Potongan cincin (annular sector) sebagai satu segmen meja.
+    private static string RingSegment(double cx, double cy, double inner, double outer, double startDeg, double endDeg)
+    {
+        var o1 = Polar(cx, cy, outer, startDeg);
+        var o2 = Polar(cx, cy, outer, endDeg);
+        var i2 = Polar(cx, cy, inner, endDeg);
+        var i1 = Polar(cx, cy, inner, startDeg);
+        return $"M {F(o1.X)} {F(o1.Y)} A {F(outer)} {F(outer)} 0 0 1 {F(o2.X)} {F(o2.Y)} " +
+               $"L {F(i2.X)} {F(i2.Y)} A {F(inner)} {F(inner)} 0 0 0 {F(i1.X)} {F(i1.Y)} Z";
+    }
+
+    private static string F(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private static string GetFirstName(string name)
+    {
+        var first = name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .FirstOrDefault() ?? name;
+        return first.Length > 10 ? first[..10] : first;
+    }
+
+    private static string GetInitials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (parts.Length == 0)
+        {
+            return "?";
+        }
+
+        return parts.Length == 1
+            ? parts[0][..Math.Min(2, parts[0].Length)].ToUpperInvariant()
+            : $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant();
+    }
+}

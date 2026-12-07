@@ -1,60 +1,41 @@
+using Microsoft.EntityFrameworkCore;
 using PanoramicAdmin.Models;
 
 namespace PanoramicAdmin.Services;
 
-/// <summary>
-/// Penyimpanan agenda sementara di memori: data hilang saat aplikasi dimulai ulang.
-/// Ganti dengan tabel database saat sudah tersedia. Data contoh hanya diisi pada Development.
-/// </summary>
-public sealed class AgendaStore
+/// <summary>Penyimpanan agenda di tabel dbo.pano_agenda (lihat Database/Scripts/Create_Agenda.sql).</summary>
+public sealed class AgendaStore(IDbContextFactory<AppDbContext> dbContextFactory)
 {
-    private readonly object _gate = new();
-    private readonly List<AgendaItem> _items = [];
-    private int _lastId;
-
-    public AgendaStore(IWebHostEnvironment environment)
+    public async Task<IReadOnlyList<AgendaItem>> ForDateAsync(DateOnly date)
     {
-        if (!environment.IsDevelopment()) return;
-
-        var today = DateOnly.FromDateTime(DateTime.Today);
-        Seed(today, "Operasional", 7, 0, 9, 0, true, "Daily Briefing Operasional (contoh)", "All Dept Head", "Ruang Meeting Utama");
-        Seed(today, "Tim Digital", 9, 30, 10, 30, false, "Review Smart Refueling (contoh)", "Tim Digital, Plant", "Online");
-        Seed(today, "Document Control", 13, 0, 14, 0, false, "Evaluasi SOP (contoh)", "Document Control", "Ruang Training");
-        Seed(today, "Scrum Master", 15, 30, 17, 0, true, "Sprint Planning (contoh)", "Scrum Team", "War Room");
-    }
-
-    public IReadOnlyList<AgendaItem> ForDate(DateOnly date)
-    {
-        lock (_gate)
-        {
-            return _items.Where(item => item.Date == date)
-                .OrderBy(item => item.Start).ThenBy(item => item.End).ToArray();
-        }
+        await using var db = await dbContextFactory.CreateDbContextAsync();
+        return await db.Agenda.AsNoTracking()
+            .Where(item => item.Date == date)
+            .OrderBy(item => item.Start).ThenBy(item => item.End).ThenBy(item => item.Id)
+            .ToListAsync();
     }
 
     /// <summary>Menambah agenda (Id = 0) atau memperbarui yang sudah ada.</summary>
-    public void Save(AgendaItem item)
+    public async Task SaveAsync(AgendaItem item)
     {
-        lock (_gate)
+        await using var db = await dbContextFactory.CreateDbContextAsync();
+        if (item.Id == 0)
         {
-            if (item.Id == 0)
-            {
-                _items.Add(item with { Id = ++_lastId });
-                return;
-            }
-
-            var index = _items.FindIndex(existing => existing.Id == item.Id);
-            if (index >= 0) _items[index] = item;
+            db.Agenda.Add(item);
         }
+        else
+        {
+            var existing = await db.Agenda.FindAsync(item.Id);
+            if (existing is null) return;
+            db.Entry(existing).CurrentValues.SetValues(item);
+        }
+
+        await db.SaveChangesAsync();
     }
 
-    public void Delete(int id)
+    public async Task DeleteAsync(int id)
     {
-        lock (_gate) _items.RemoveAll(item => item.Id == id);
+        await using var db = await dbContextFactory.CreateDbContextAsync();
+        await db.Agenda.Where(item => item.Id == id).ExecuteDeleteAsync();
     }
-
-    private void Seed(DateOnly date, string organizer, int startHour, int startMinute, int endHour, int endMinute,
-        bool isRoutine, string name, string audience, string location) =>
-        Save(new AgendaItem(0, date, organizer, new(startHour, startMinute), new(endHour, endMinute),
-            isRoutine, name, audience, location));
 }

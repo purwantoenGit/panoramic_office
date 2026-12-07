@@ -1,0 +1,15 @@
+<g transform="translate(@F(X) @F(Y)) rotate(@F(Rotation))">
+    <rect x="-10" y="8" width="20" height="6" rx="3" class="office-chair-back" />
+    <circle r="11" class="office-chair" />
+</g>
+
+@code {
+    [Parameter] public double X { get; set; }
+    [Parameter] public double Y { get; set; }
+
+    // Sandaran kursi ada di sisi +y lokal. Rotasi 0 = sandaran di bawah, 180 = di atas, 90 = di kiri.
+    [Parameter] public double Rotation { get; set; }
+
+    private static string F(double value) =>
+        value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+}

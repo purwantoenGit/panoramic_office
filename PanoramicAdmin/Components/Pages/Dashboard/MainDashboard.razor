@@ -3,6 +3,7 @@
 @using PanoramicAdmin.Models
 @using PanoramicAdmin.Services
 @inject IWebHostEnvironment Environment
+@inject ProductAvailabilityService AvailabilityService
 
 <PageTitle>Main Dashboard | Panoramic Review</PageTitle>
 
@@ -31,14 +32,22 @@
     <span class="bad"><MudIcon Icon="@IconFor(MetricStatus.Bad)" />Di bawah batas</span>
     @if (Environment.IsDevelopment())
     {
-        <em>Data contoh, bukan angka sebenarnya</em>
+        <em>Digital Compliance dan Follow Up Index masih data contoh</em>
     }
 </div>
 
 <p class="pr-hint"><MudIcon Icon="@Icons.Material.Outlined.TouchApp" />Pilih produk untuk membuka dashboard.</p>
 
-<div class="pr-grid">
-    @foreach (var app in FilteredApps)
+@foreach (var (sectionTitle, sectionApps) in new[] { ("Produk", ReleasedApps), ("Development", DevelopmentApps) })
+{
+    if (sectionApps.Count == 0)
+    {
+        continue;
+    }
+
+    <h2 class="pr-section">@sectionTitle <span>@sectionApps.Count</span></h2>
+    <div class="pr-grid">
+    @foreach (var app in sectionApps)
     {
         <article class="@(LinksFor(app.Name).Count > 0 ? "pr-card linked" : "pr-card")"
                  style="--c: @ColorFor(app.Category)" @key="app.Name">
@@ -61,7 +70,7 @@
                     <div class="@($"pr-metric {status.ToString().ToLowerInvariant()}")">
                         <dt>@metric.Name</dt>
                         <dd>
-                            <span>@Format(value)</span>
+                            <span>@(IsNotApplicable(app.Name, i) ? "NA" : Format(value))</span>
                             <MudIcon Icon="@IconFor(status)" Title="@LabelFor(status)" />
                         </dd>
                         <div class="pr-bar" aria-hidden="true">
@@ -84,7 +93,8 @@
             }
         </article>
     }
-</div>
+    </div>
+}
 
 @if (FilteredApps.Count == 0)
 {
@@ -137,14 +147,14 @@
     private static readonly DashboardApp[] Apps =
     [
         new("Safety", "OPA", "Operator Personal Assistance", Icons.Material.Outlined.Watch),
-        new("Safety", "MH-02", "Mata Hati", Icons.Material.Outlined.Videocam),
+        new("Safety", "MH02", "Mata Hati", Icons.Material.Outlined.Videocam),
         new("Safety", "OBSMS", "On Board Safety Monitoring System", Icons.Material.Outlined.Videocam),
         new("Safety", "MIR", "Mine Image Recognition", Icons.Material.Outlined.DocumentScanner),
         new("Safety", "CAS", "Collision Avoid System", Icons.Material.Outlined.Radar),
         new("Prodty", "TRANSMAN", "Transportation Management", Icons.Material.Outlined.DirectionsBus),
         new("Fuel", "IFLASH", "Int. Fuel and Oil Lub. Sys. for High Perf.", Icons.Material.Outlined.LocalGasStation),
         new("Fuel", "H2D", "Hauling DT Driving Guidance", Icons.Material.Outlined.Speed),
-        new("Health Unit", "RDZ", "Remote Dozer", Icons.Material.Outlined.Handyman),
+        new("Health Unit", "REMOTE DOZER", "Remote Dozer", Icons.Material.Outlined.Handyman),
         new("Health Unit", "OMP", "Optimize Maintenance Process", Icons.Material.Outlined.Build),
         new("Health Unit", "IMMOCS", "Integrated Machine Monitoring & Control System", Icons.Material.Outlined.Tune),
         new("Prodty", "D.TWIN", "Digital Twin", Icons.Material.Outlined.Hub),
@@ -186,13 +196,46 @@
 
     private static readonly CultureInfo Indonesian = CultureInfo.GetCultureInfo("id-ID");
 
-    // Data contoh tidak boleh tampil di luar Development.
-    private double?[] MetricsFor(string product) => Environment.IsDevelopment()
-        ? DummyProductMetrics.For(product)
-        : new double?[MetricDefinition.All.Length];
+    private IReadOnlyDictionary<string, ProductAvailability> _availability =
+        new Dictionary<string, ProductAvailability>();
+
+    protected override async Task OnInitializedAsync() =>
+        _availability = await AvailabilityService.GetYtdAsync(DateTime.Today.Year);
+
+    // Feature dan Hardware Availability dari database. Tanpa data database (mis. di tablet),
+    // Development memakai data contoh; metrik lain memakai data contoh hanya di Development.
+    private double?[] MetricsFor(string product)
+    {
+        var values = new double?[MetricDefinition.All.Length];
+        if (Environment.IsDevelopment())
+        {
+            DummyProductMetrics.For(product).CopyTo(values, 0);
+        }
+
+        if (_availability.Count > 0)
+        {
+            var found = _availability.TryGetValue(ProductAvailabilityService.Normalize(product), out var real);
+            values[0] = found ? real!.Feature : null;
+            values[1] = found ? real!.Hardware : null;
+        }
+
+        if (IsNotApplicable(product, 1))
+        {
+            values[1] = null;
+        }
+
+        return values;
+    }
+
+    // Produk tanpa perangkat keras tidak punya Hardware Availability (indeks metrik 1).
+    private static readonly HashSet<string> NoHardwareProducts =
+        new(["H2D", "OMP"], StringComparer.OrdinalIgnoreCase);
+
+    private static bool IsNotApplicable(string product, int metricIndex) =>
+        metricIndex == 1 && NoHardwareProducts.Contains(product);
 
     private static string Format(double? value) =>
-        value is null ? "\u2013" : value.Value.ToString("0.#", Indonesian) + "%";
+        value is null ? "\u2013" : value.Value.ToString("0.00", Indonesian) + "%";
 
     private static string IconFor(MetricStatus status) => status switch
     {
@@ -222,6 +265,16 @@
         "Tools" => "#7c5cd6",
         _ => "#3455c7"
     };
+
+    // Produk yang masih tahap pengembangan tampil terpisah dari produk berjalan.
+    private static readonly HashSet<string> DevelopmentProducts =
+        new(["IMMOCS", "D.TWIN", "CCTV", "COMPVISION"], StringComparer.OrdinalIgnoreCase);
+
+    private IReadOnlyList<DashboardApp> ReleasedApps =>
+        FilteredApps.Where(app => !DevelopmentProducts.Contains(app.Name)).ToArray();
+
+    private IReadOnlyList<DashboardApp> DevelopmentApps =>
+        FilteredApps.Where(app => DevelopmentProducts.Contains(app.Name)).ToArray();
 
     private sealed record DashboardApp(
         string Category, string Name, string Description, string Icon);
