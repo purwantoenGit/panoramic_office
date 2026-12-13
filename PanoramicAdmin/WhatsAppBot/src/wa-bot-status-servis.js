@@ -14,9 +14,31 @@ const DAY_OFFSETS = new Map([
     ['kemarin', -1],
     ['yesterday', -1]
 ]);
-const COMMAND_PATTERN = /^!status\s+servis\s+([a-z0-9_-]{2,10})(?:\s+(today|hari\s+ini|hariini|besok|tomorrow|kemarin|yesterday))?$/i;
+const COMMAND_PATTERN = /^!servis\s+([a-z0-9_-]{2,10})(?:\s+(today|hari\s+ini|hariini|besok|tomorrow|kemarin|yesterday))?(?:\s+(detail))?$/i;
 
 function createStatusServisHandler({ config, client, n8nWebhook, activeRequests }) {
+    /** Mengirim gambar + caption; false bila gagal sehingga pemanggil mengirim teks. */
+    async function sendImage(data, command, message) {
+        try {
+            const { MessageMedia } = require('whatsapp-web.js');
+            const { renderStatusServisImage } = require('./status-servis-image');
+            const view = buildStatusServisView(data);
+            console.log(`[status-servis] membuat gambar untuk ${view.units.length} unit...`);
+            const image = await withTimeout(renderStatusServisImage(client.pupBrowser, view), 30000, 'membuat gambar');
+            console.log(`[status-servis] gambar siap (${image.length} byte), mengirim ke WhatsApp...`);
+            const media = new MessageMedia('image/png', image.toString('base64'), `status-servis-${view.district}.png`);
+            await withTimeout(
+                client.sendMessage(message.from, media, { caption: createStatusServisCaption(view, command) }),
+                60000,
+                'mengirim gambar');
+            console.log('[status-servis] gambar terkirim.');
+            return true;
+        } catch (error) {
+            console.error('Unable to render status servis image, falling back to text:', error);
+            return false;
+        }
+    }
+
     return async function handleStatusServis(message) {
         const command = parseStatusServisCommand(message.body);
         if (!command) {
@@ -24,7 +46,7 @@ function createStatusServisHandler({ config, client, n8nWebhook, activeRequests 
         }
 
         if (!String(message.from || '').endsWith('@g.us')) {
-            await message.reply('Kirim perintah !status servis dari dalam grup WhatsApp.');
+            await message.reply('Kirim perintah !servis dari dalam grup WhatsApp.');
             return true;
         }
 
@@ -42,6 +64,7 @@ function createStatusServisHandler({ config, client, n8nWebhook, activeRequests 
 
         activeRequests.add(requestId);
         try {
+            console.log(`[status-servis] perintah diterima: ${command.district} ${command.day}${command.detail ? ' detail' : ''}; menghubungi n8n...`);
             const result = await n8nWebhook.runStatusServis({
                 district: command.district,
                 day: command.day,
@@ -51,11 +74,19 @@ function createStatusServisHandler({ config, client, n8nWebhook, activeRequests 
                 senderId: message.author || message.from,
                 receivedAt: new Date().toISOString()
             });
-            const replies = formatStatusServisMessages({
+            console.log(`[status-servis] n8n menjawab: ${Array.isArray(result?.units) ? result.units.length : 0} unit.`);
+            const data = {
                 district: command.district,
                 date: resolveTargetDate(command.day),
                 ...result
-            });
+            };
+
+            // Bawaan: gambar tabel + caption pendek. "detail", data kosong, atau gagal render -> teks lengkap.
+            if (!command.detail && Array.isArray(data.units) && data.units.length > 0 && await sendImage(data, command, message)) {
+                return true;
+            }
+
+            const replies = formatStatusServisMessages(data);
             for (const [index, reply] of replies.entries()) {
                 if (index === 0) {
                     await message.reply(reply);
@@ -72,6 +103,15 @@ function createStatusServisHandler({ config, client, n8nWebhook, activeRequests 
 
         return true;
     };
+}
+
+/** Membatalkan penantian bila `promise` tidak selesai dalam `ms`, supaya bot tidak diam selamanya. */
+function withTimeout(promise, ms, what) {
+    let timer;
+    const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`Timeout ${ms / 1000} detik saat ${what}.`)), ms);
+    });
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
 /** Petunjuk singkat penyebab kegagalan n8n (tanpa membocorkan URL atau token). */
@@ -110,7 +150,7 @@ function describeN8nFailure(error) {
     return 'Periksa workflow n8n dan log bot.';
 }
 
-/** Mengurai "!status servis smms today"; mengembalikan null bila bukan perintah ini. */
+/** Mengurai "!servis smms today"; mengembalikan null bila bukan perintah ini. */
 function parseStatusServisCommand(body) {
     const match = COMMAND_PATTERN.exec(String(body || '').trim());
     if (!match) {
@@ -118,7 +158,11 @@ function parseStatusServisCommand(body) {
     }
 
     const day = (match[2] || 'today').toLowerCase().replace(/\s+/g, ' ');
-    return { district: match[1].toUpperCase(), day: day === 'hariini' ? 'hari ini' : day };
+    return {
+        district: match[1].toUpperCase(),
+        day: day === 'hariini' ? 'hari ini' : day,
+        detail: Boolean(match[3])
+    };
 }
 
 /** Tanggal target (YYYY-MM-DD) menurut kalender Asia/Jakarta. */
@@ -155,6 +199,11 @@ function formatDbValue(value) {
 
     const text = String(value).trim();
     const dateTime = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(text);
+    if (dateTime && dateTime[1] === '1970' && dateTime[2] === '01' && dateTime[3] === '01') {
+        // Kolom jam (time) dari SQL Server tiba sebagai 1970-01-01Thh:mm; hanya jamnya yang bermakna.
+        return `${dateTime[4]}:${dateTime[5]}`;
+    }
+
     if (dateTime) {
         // Jam 00:00 pada kolom tanggal berarti tidak ada informasi jam.
         return dateTime[4] === '00' && dateTime[5] === '00'
@@ -171,55 +220,169 @@ function formatDbValue(value) {
     return timeOnly ? `${timeOnly[1]}:${timeOnly[2]}` : text;
 }
 
+const ENGLISH_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** Estimasi RFU, misalnya "2026-12-13T17:30:00" -> "13 Dec 17:30" (jam lokal apa adanya). */
+function formatRfu(value) {
+    const text = String(value ?? '').trim();
+    const match = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(text);
+    if (!match) {
+        return formatDbValue(value);
+    }
+
+    const date = `${Number(match[3])} ${ENGLISH_MONTHS[Number(match[2]) - 1]}`;
+    return match[4] && !(match[4] === '00' && match[5] === '00') ? `${date} ${match[4]}:${match[5]}` : date;
+}
+
+/** Hanya jam (HH:mm) dari nilai tanggal-jam; untuk tahapan yang selalu terjadi pada hari servis. */
+function formatClock(value) {
+    const match = /(?:^|[T ])(\d{2}):(\d{2})/.exec(String(value ?? '').trim());
+    return match ? `${match[1]}:${match[2]}` : null;
+}
+
+/** True bila `value` terbaca pada atau setelah `reference`; tanpa salah satunya dianggap tidak memenuhi. */
+function onOrAfter(value, reference) {
+    const toStamp = (input) => /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.exec(String(input ?? '').trim())?.[0].replace(' ', 'T');
+    const stamp = toStamp(value);
+    const referenceStamp = toStamp(reference);
+    return Boolean(stamp && referenceStamp && stamp >= referenceStamp);
+}
+
+/**
+ * Menyusun data tampilan per unit (dipakai bersama oleh balasan teks dan gambar):
+ * tahapan Washing > Tyre > WS IN > RFU IN > RFU OUT, estimasi RFU, posisi RFID terakhir, dan status.
+ */
+function buildStatusServisView(result) {
+    const units = (Array.isArray(result.units) ? result.units : []).map((unit) => {
+        const washing = formatClock(unit.washingAt);
+        const tyre = formatClock(unit.tyreAt);
+        const wsIn = formatClock(unit.wsInAt);
+        // RFU IN / RFU OUT yang terbaca sebelum WS IN (atau tanpa WS IN) dikosongkan.
+        const rfuIn = onOrAfter(unit.rfuInAt, unit.wsInAt) ? formatClock(unit.rfuInAt) : null;
+        const rfuOut = onOrAfter(unit.rfuOutAt, unit.wsInAt) ? formatClock(unit.rfuOutAt) : null;
+        const reachedLaterStage = Boolean(tyre || wsIn || rfuIn || rfuOut);
+        const rfu = pickLatestRfu(unit);
+        const lastLocation = String(unit.lastLocation ?? '').trim();
+
+        let status = 'belum';
+        if (rfuOut) {
+            status = 'selesai';
+        } else if (wsIn || rfuIn) {
+            status = 'bay';
+        } else if (washing || tyre) {
+            status = 'washing';
+        }
+
+        return {
+            equipNo: unit.equipNo || '-',
+            plan: formatClock(unit.planStartTime),
+            washing,
+            // Terbaca di tahap berikutnya tanpa pernah terbaca di Washing berarti belum dicuci.
+            notWashed: !washing && reachedLaterStage,
+            tyre,
+            wsIn,
+            wsBay: String(unit.wsBay ?? '').trim() || null,
+            rfuEstimate: rfu ? rfu.value : null,
+            rfuEstimateLabel: rfu ? rfu.label : null,
+            rfuEstimateWas: rfu && rfu.initial && rfu.initial !== rfu.value ? rfu.initial : null,
+            rfuIn,
+            rfuOut,
+            lastLocation: lastLocation || null,
+            lastSeen: lastLocation ? formatClock(unit.lastSeen) : null,
+            status
+        };
+    });
+
+    const count = (status) => units.filter((unit) => unit.status === status).length;
+    return {
+        district: result.district || '-',
+        dateLabel: formatLongDate(result.date),
+        units,
+        counts: {
+            selesai: count('selesai'),
+            bay: count('bay'),
+            washing: count('washing'),
+            belum: count('belum'),
+            notWashed: units.filter((unit) => unit.notWashed).length
+        }
+    };
+}
+
 function formatStatusServisMessages(result, maxLength = 3500) {
-    const units = Array.isArray(result.units) ? result.units : [];
+    const view = buildStatusServisView(result);
     const lines = [
-        `🔧 *STATUS SERVIS · ${result.district || '-'}*`,
-        `📅 ${formatLongDate(result.date)} · ${units.length} unit`,
+        '📡 *Status berdasarkan RFID*',
+        `🔧 *STATUS SERVIS · ${view.district}*`,
+        `📅 ${view.dateLabel} · ${view.units.length} unit`,
         ''
     ];
 
-    if (units.length === 0) {
+    if (view.units.length === 0) {
         lines.push('Tidak ada jadwal servis pada tanggal ini.');
         return splitMessage(lines, maxLength);
     }
 
-    units.forEach((unit, index) => {
-        lines.push(`*${index + 1}. ${unit.equipNo || '-'}*`);
+    view.units.forEach((unit, index) => {
+        lines.push(`*${index + 1}. ${unit.equipNo}* · Plan ${unit.plan ?? '-'}`);
+        lines.push(unit.notWashed ? '⚠️ Washing: Belum Dicuci!' : textStage('Washing', unit.washing));
+        // Tyre hanya ditampilkan bila unit memang terbaca masuk ke Tyre.
+        if (unit.tyre) {
+            lines.push(textStage('Tyre IN', unit.tyre));
+        }
 
-        const start = [formatDbValue(unit.planStartDate), formatDbValue(unit.planStartTime)]
-            .filter(Boolean).join(' ');
-        const leadTime = formatDbValue(unit.estimatedLeadTime);
-        lines.push(`🕒 Mulai: ${start || '-'}${leadTime ? ` · Lead time: ${leadTime}` : ''}`);
+        lines.push(textStage('WS IN', unit.wsIn, unit.wsBay));
 
-        const rfu = pickLatestRfu(unit);
-        if (rfu) {
-            lines.push(`🎯 Estimasi RFU: ${rfu.value} (${rfu.label})`);
-            if (rfu.initial && rfu.initial !== rfu.value) {
-                lines.push(`   Semula: ${rfu.initial}`);
+        // Estimasi RFU (dari data plan) ditampilkan tepat sebelum RFU IN.
+        if (unit.rfuEstimate) {
+            lines.push(`🎯 Estimasi RFU: ${unit.rfuEstimate} (${unit.rfuEstimateLabel})`);
+            if (unit.rfuEstimateWas) {
+                lines.push(`   Semula: ${unit.rfuEstimateWas}`);
             }
         } else {
             lines.push('🎯 Estimasi RFU: belum ada');
         }
 
-        const bay = String(unit.locationBays ?? '').trim();
-        const seen = formatDbValue(unit.lastRfidTimestamp);
-        lines.push(bay || seen
-            ? `📍 ${bay || '-'}${seen ? ` · RFID terakhir ${seen}` : ''}`
-            : '📍 Belum ada data RFID');
+        lines.push(textStage('RFU IN', unit.rfuIn));
+        lines.push(textStage('RFU OUT', unit.rfuOut));
+        lines.push(unit.lastLocation
+            ? `📍 RFID Last: ${unit.lastLocation}${unit.lastSeen ? ` (${unit.lastSeen})` : ''}`
+            : '📍 RFID Last: belum terbaca hari ini');
         lines.push('');
     });
 
     return splitMessage(lines, maxLength);
 }
 
+function textStage(label, clock, detail) {
+    return clock ? `✅ ${label}: ${clock}${detail ? ` (${detail})` : ''}` : `⏳ ${label}: –`;
+}
+
+/** Caption pendek di bawah gambar: ringkasan jumlah dan unit yang belum dicuci. */
+function createStatusServisCaption(view, command) {
+    const { counts } = view;
+    const lines = [
+        `🔧 *STATUS SERVIS · ${view.district}* · ${view.dateLabel}`,
+        `${view.units.length} unit: ✅ ${counts.selesai} selesai · 🔧 ${counts.bay} di bay · ` +
+            `🚿 ${counts.washing} washing · ⏳ ${counts.belum} belum mulai`
+    ];
+
+    const notWashed = view.units.filter((unit) => unit.notWashed).map((unit) => unit.equipNo);
+    if (notWashed.length > 0) {
+        const names = notWashed.length > 12 ? `${notWashed.slice(0, 12).join(', ')}, +${notWashed.length - 12} lagi` : notWashed.join(', ');
+        lines.push(`⚠️ Belum dicuci: *${names}*`);
+    }
+
+    const day = command.day && command.day !== 'today' ? ` ${command.day}` : '';
+    lines.push(`Detail teks lengkap: *!servis ${String(command.district).toLowerCase()}${day} detail*`);
+    return lines.join('\n');
+}
 /** Estimasi RFU terbaru: update 3 > update 2 > update 1 > estimasi awal. */
 function pickLatestRfu(unit) {
-    const initial = formatDbValue(unit.estimadeRfu ?? unit.estimatedRfu);
+    const initial = formatRfu(unit.estimadeRfu ?? unit.estimatedRfu);
     const candidates = [
-        [formatDbValue(unit.updateEstimatedRfu3), 'Update 3'],
-        [formatDbValue(unit.updateEstimatedRfu2), 'Update 2'],
-        [formatDbValue(unit.updateEstimatedRfu1), 'Update 1'],
+        [formatRfu(unit.updateEstimatedRfu3), 'Update 3'],
+        [formatRfu(unit.updateEstimatedRfu2), 'Update 2'],
+        [formatRfu(unit.updateEstimatedRfu1), 'Update 1'],
         [initial, 'Estimasi awal']
     ];
     const found = candidates.find(([value]) => value);
@@ -248,9 +411,13 @@ function splitMessage(lines, maxLength) {
 }
 
 module.exports = {
+    buildStatusServisView,
+    createStatusServisCaption,
     createStatusServisHandler,
     describeN8nFailure,
+    formatClock,
     formatDbValue,
+    formatRfu,
     formatStatusServisMessages,
     parseStatusServisCommand,
     resolveTargetDate

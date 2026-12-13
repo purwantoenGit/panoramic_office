@@ -13,10 +13,16 @@
       "name": "Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [0, 0],
+      "position": [
+        0,
+        0
+      ],
       "webhookId": "whatsapp-status-servis",
       "credentials": {
-        "httpHeaderAuth": { "id": "", "name": "N8N Webhook Token (X-N8N-Webhook-Token)" }
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "N8N Webhook Token (X-N8N-Webhook-Token)"
+        }
       }
     },
     {
@@ -27,32 +33,44 @@
       "name": "Validate",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [220, 0]
+      "position": [
+        220,
+        0
+      ]
     },
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "=SELECT TOP (100)\n    p.equip_no,\n    p.dstrct_code,\n    p.plan_start_date,\n    p.plan_start_time,\n    p.estimated_lead_time,\n    p.estimade_rfu,\n    p.update_estimated_rfu_1,\n    p.update_estimated_rfu_2,\n    p.update_estimated_rfu_3,\n    r.rfid_timestamp AS last_rfid_timestamp,\n    r.location_bays\nFROM dbo.tbl_t_plant_predictive_maintenance AS p\nOUTER APPLY (\n    SELECT TOP (1) i.rfid_timestamp, i.location_bays\n    FROM rfid.tbl_t_rfid_input AS i\n    WHERE i.district = p.dstrct_code\n      AND i.unit_number = p.equip_no\n    ORDER BY i.rfid_timestamp DESC\n) AS r\nWHERE p.dstrct_code = '{{ $json.district }}'\n  AND CAST(p.plan_start_date AS date) = '{{ $json.date }}'\n  AND p.equip_class = 'DT'\n  AND TRY_CAST(p.submit_code AS int) >= 2\nORDER BY p.plan_start_time, p.equip_no;"
+        "query": "=DECLARE @district nvarchar(10) = '{{ $json.district }}';\nDECLARE @day date = '{{ $json.date }}';\n\n-- Pembacaan RFID unit pada hari servis (00:00 - 23:59).\nWITH ev AS (\n    SELECT i.unit_number,\n           i.rfid_timestamp,\n           i.location_bays,\n           UPPER(LTRIM(RTRIM(i.location_bays))) AS loc\n    FROM rfid.tbl_t_rfid_input AS i\n    WHERE i.district = @district\n      AND i.rfid_timestamp >= @day\n      AND i.rfid_timestamp < DATEADD(day, 1, @day)\n),\n-- WS IN = salah satu bay berikut.\nws AS (\n    SELECT unit_number, rfid_timestamp, location_bays,\n           CASE WHEN loc LIKE N'% DALAM' THEN 1 ELSE 0 END AS is_dalam\n    FROM ev\n    WHERE loc IN (N'BAYS 1 DALAM', N'BAYS 1 LUAR', N'BAYS 2 DALAM', N'BAYS 2 LUAR',\n                  N'BAYS 7 DALAM', N'BAYS 7 LUAR', N'BAYS 8 DALAM', N'BAYS 8 LUAR')\n),\nagg AS (\n    SELECT unit_number,\n           MIN(CASE WHEN loc = N'WASHING' THEN rfid_timestamp END) AS washing_at,\n           MIN(CASE WHEN loc LIKE N'TYRE%' THEN rfid_timestamp END) AS tyre_at\n    FROM ev\n    GROUP BY unit_number\n),\nws_agg AS (\n    -- Jam WS IN = pembacaan pertama di bay mana pun (Luar lebih dulu dari Dalam).\n    SELECT unit_number, MIN(rfid_timestamp) AS ws_in_at FROM ws GROUP BY unit_number\n),\nrfu AS (\n    -- RFU IN / RFU OUT hanya dihitung bila terbaca pada atau setelah WS IN; sebelum itu diabaikan.\n    SELECT e.unit_number,\n           MIN(CASE WHEN e.loc = N'RFU IN' THEN e.rfid_timestamp END) AS rfu_in_at,\n           MIN(CASE WHEN e.loc = N'RFU OUT' THEN e.rfid_timestamp END) AS rfu_out_at\n    FROM ev AS e\n    JOIN ws_agg AS w ON w.unit_number = e.unit_number AND e.rfid_timestamp >= w.ws_in_at\n    GROUP BY e.unit_number\n),\nws_dalam AS (\n    SELECT unit_number, location_bays,\n           ROW_NUMBER() OVER (PARTITION BY unit_number ORDER BY rfid_timestamp DESC) AS rn\n    FROM ws WHERE is_dalam = 1\n),\nws_luar AS (\n    SELECT unit_number, location_bays,\n           ROW_NUMBER() OVER (PARTITION BY unit_number ORDER BY rfid_timestamp ASC) AS rn\n    FROM ws WHERE is_dalam = 0\n),\nlast_ev AS (\n    SELECT unit_number, location_bays, rfid_timestamp,\n           ROW_NUMBER() OVER (PARTITION BY unit_number ORDER BY rfid_timestamp DESC) AS rn\n    FROM ev\n)\nSELECT TOP (100)\n    p.equip_no,\n    p.dstrct_code,\n    p.plan_start_date,\n    p.plan_start_time,\n    p.estimated_lead_time,\n    p.estimade_rfu,\n    p.update_estimated_rfu_1,\n    p.update_estimated_rfu_2,\n    p.update_estimated_rfu_3,\n    a.washing_at,\n    a.tyre_at,\n    w.ws_in_at,\n    COALESCE(wd.location_bays, wl.location_bays) AS ws_bay,\n    r.rfu_in_at,\n    r.rfu_out_at,\n    le.location_bays AS last_location,\n    le.rfid_timestamp AS last_seen\nFROM dbo.tbl_t_plant_predictive_maintenance AS p\nLEFT JOIN agg AS a ON a.unit_number = p.equip_no\nLEFT JOIN ws_agg AS w ON w.unit_number = p.equip_no\nLEFT JOIN rfu AS r ON r.unit_number = p.equip_no\nLEFT JOIN ws_dalam AS wd ON wd.unit_number = p.equip_no AND wd.rn = 1\nLEFT JOIN ws_luar AS wl ON wl.unit_number = p.equip_no AND wl.rn = 1\nLEFT JOIN last_ev AS le ON le.unit_number = p.equip_no AND le.rn = 1\nWHERE p.dstrct_code = @district\n  AND CAST(p.plan_start_date AS date) = @day\n  AND p.equip_class = 'DT'\n  AND TRY_CAST(p.submit_code AS int) >= 2\nORDER BY p.plan_start_time, p.equip_no;"
       },
       "id": "a1000000-0000-4000-8000-000000000003",
       "name": "Query Status Servis",
       "type": "n8n-nodes-base.microsoftSql",
       "typeVersion": 1.1,
-      "position": [440, 0],
+      "position": [
+        440,
+        0
+      ],
       "alwaysOutputData": true,
       "credentials": {
-        "microsoftSql": { "id": "", "name": "db_bigdata_plan (read-only)" }
+        "microsoftSql": {
+          "id": "",
+          "name": "db_bigdata_plan (read-only)"
+        }
       }
     },
     {
       "parameters": {
-        "jsCode": "// Ubah baris SQL menjadi JSON yang dibaca bot WA. Jika tidak ada baris, units = [].\nconst meta = $('Validate').first().json;\nconst units = $input.all()\n  .map((item) => item.json)\n  .filter((row) => row.equip_no)\n  .map((row) => ({\n    equipNo: row.equip_no,\n    districtCode: row.dstrct_code,\n    planStartDate: row.plan_start_date,\n    planStartTime: row.plan_start_time,\n    estimatedLeadTime: row.estimated_lead_time,\n    estimadeRfu: row.estimade_rfu,\n    updateEstimatedRfu1: row.update_estimated_rfu_1,\n    updateEstimatedRfu2: row.update_estimated_rfu_2,\n    updateEstimatedRfu3: row.update_estimated_rfu_3,\n    lastRfidTimestamp: row.last_rfid_timestamp,\n    locationBays: row.location_bays,\n  }));\n\nreturn [{ json: { district: meta.district, date: meta.date, units } }];"
+        "jsCode": "// Ubah baris SQL menjadi JSON yang dibaca bot WA. Jika tidak ada baris, units = [].\nconst meta = $('Validate').first().json;\nconst units = $input.all()\n  .map((item) => item.json)\n  .filter((row) => row.equip_no)\n  .map((row) => ({\n    equipNo: row.equip_no,\n    districtCode: row.dstrct_code,\n    planStartDate: row.plan_start_date,\n    planStartTime: row.plan_start_time,\n    estimatedLeadTime: row.estimated_lead_time,\n    estimadeRfu: row.estimade_rfu,\n    updateEstimatedRfu1: row.update_estimated_rfu_1,\n    updateEstimatedRfu2: row.update_estimated_rfu_2,\n    updateEstimatedRfu3: row.update_estimated_rfu_3,\n    washingAt: row.washing_at,\n    tyreAt: row.tyre_at,\n    wsInAt: row.ws_in_at,\n    wsBay: row.ws_bay,\n    rfuInAt: row.rfu_in_at,\n    rfuOutAt: row.rfu_out_at,\n    lastLocation: row.last_location,\n    lastSeen: row.last_seen,\n  }));\n\nreturn [{ json: { district: meta.district, date: meta.date, units } }];"
       },
       "id": "a1000000-0000-4000-8000-000000000004",
       "name": "Build Response",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [660, 0]
+      "position": [
+        660,
+        0
+      ]
     },
     {
       "parameters": {
@@ -64,14 +82,59 @@
       "name": "Respond to Webhook",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [880, 0]
+      "position": [
+        880,
+        0
+      ]
     }
   ],
   "connections": {
-    "Webhook": { "main": [[{ "node": "Validate", "type": "main", "index": 0 }]] },
-    "Validate": { "main": [[{ "node": "Query Status Servis", "type": "main", "index": 0 }]] },
-    "Query Status Servis": { "main": [[{ "node": "Build Response", "type": "main", "index": 0 }]] },
-    "Build Response": { "main": [[{ "node": "Respond to Webhook", "type": "main", "index": 0 }]] }
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate": {
+      "main": [
+        [
+          {
+            "node": "Query Status Servis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query Status Servis": {
+      "main": [
+        [
+          {
+            "node": "Build Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Response": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
   },
-  "settings": { "executionOrder": "v1" }
+  "settings": {
+    "executionOrder": "v1"
+  }
 }

@@ -21,7 +21,9 @@ function startWhatsAppBot(config) {
                 ? { executablePath: config.puppeteerExecutablePath }
                 : {}),
             headless: true,
-            args: ['--disable-dev-shm-usage']
+            // --disable-quic: jaringan/proxy kantor sering memblokir UDP, sehingga web.whatsapp.com
+            // gagal dibuka dengan net::ERR_QUIC_PROTOCOL_ERROR; paksa HTTP/2 lewat TCP.
+            args: ['--disable-dev-shm-usage', '--disable-quic']
         }
     });
     const panoramicApi = createPanoramicApi(config);

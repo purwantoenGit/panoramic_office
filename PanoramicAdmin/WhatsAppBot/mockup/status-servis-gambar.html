@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Mockup !servis smms today (opsi C)</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px; background: #e5ddd5; font-family: "Segoe UI", system-ui, sans-serif; color: #1f2a44; }
+  h2 { margin: 0 0 4px; font-size: 14px; color: #55606e; font-weight: 600; }
+  .note { font-size: 12px; color: #6b7280; margin-bottom: 16px; }
+  .chat { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+  .me { align-self: flex-end; background: #d9fdd3; border-radius: 10px; padding: 7px 12px; font-size: 14px; box-shadow: 0 1px 1px rgba(0,0,0,.12); }
+  .bot { align-self: flex-start; width: 100%; background: #fff; border-radius: 10px; padding: 6px; box-shadow: 0 1px 1px rgba(0,0,0,.12); }
+
+  /* ====== Gambar yang dikirim bot ====== */
+  .card { border-radius: 8px; overflow: hidden; background: #fff; }
+  .head { background: linear-gradient(135deg, #263c7f, #1a2d63); color: #fff; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 4px solid #f7c400; }
+  .head .t { font-size: 11px; letter-spacing: .08em; color: #f7c400; font-weight: 700; text-transform: uppercase; }
+  .head .h { font-size: 20px; font-weight: 700; margin-top: 2px; }
+  .head .d { text-align: right; font-size: 12px; color: #cdd6f2; line-height: 1.5; }
+  .chips { display: flex; gap: 8px; padding: 10px 20px; background: #f4f6fb; border-bottom: 1px solid #e3e8f2; flex-wrap: wrap; }
+  .chip { font-size: 11.5px; padding: 3px 10px; border-radius: 999px; font-weight: 600; background: #fff; border: 1px solid #d6dcec; }
+  .chip b { font-size: 13px; margin-right: 3px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: #6b7280; padding: 8px 10px; background: #fafbfe; border-bottom: 1px solid #e3e8f2; }
+  td { padding: 9px 10px; border-bottom: 1px solid #eef1f7; vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  .unit { font-weight: 700; font-size: 13.5px; }
+  .plan { color: #6b7280; font-size: 11px; }
+  .t { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .sub { display: block; font-size: 10.5px; color: #6b7280; font-weight: 500; }
+  .ok   { color: #15803d; }
+  .none { color: #b6bdcc; font-weight: 500; }
+  .bad  { color: #b91c1c; font-weight: 700; }
+  .est  { color: #263c7f; }
+  .was  { text-decoration: line-through; color: #9aa3b5; }
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .p-done { background: #dcfce7; color: #166534; }
+  .p-bay  { background: #fef3c7; color: #92400e; }
+  .p-wash { background: #dbeafe; color: #1e40af; }
+  .p-wait { background: #eceff5; color: #6b7280; }
+  .foot { padding: 8px 20px; font-size: 10.5px; color: #8a93a6; background: #fafbfe; border-top: 1px solid #e3e8f2; display: flex; justify-content: space-between; }
+
+  /* ====== Caption ====== */
+  .caption { padding: 8px 8px 4px; font-size: 14px; line-height: 1.45; }
+  .time { text-align: right; font-size: 11px; color: #8696a0; padding: 0 6px 2px; }
+</style>
+</head>
+<body>
+<div class="chat">
+  <div>
+    <h2>Mockup opsi C: gambar tabel + caption pendek</h2>
+    <div class="note">Data contoh = hasil !servis smms today tadi. Yang tampil di WhatsApp adalah balon putih di bawah.</div>
+  </div>
+
+  <div class="me">!servis smms today</div>
+
+  <div class="bot">
+    <div class="card">
+      <div class="head">
+        <div>
+          <div class="t">Status berdasarkan RFID</div>
+          <div class="h">STATUS SERVIS · SMMS</div>
+        </div>
+        <div class="d">Minggu, 13 Des 2026<br>6 unit · diperbarui 17:05</div>
+      </div>
+
+      <div class="chips">
+        <span class="chip" style="color:#166534"><b>1</b>Selesai (RFU OUT)</span>
+        <span class="chip" style="color:#92400e"><b>3</b>Di bay</span>
+        <span class="chip" style="color:#1e40af"><b>1</b>Washing</span>
+        <span class="chip" style="color:#6b7280"><b>1</b>Belum mulai</span>
+        <span class="chip" style="color:#b91c1c"><b>1</b>Belum dicuci</span>
+      </div>
+
+      <table>
+        <thead>
+          <tr><th>Unit</th><th>Washing</th><th>WS IN</th><th>Est. RFU</th><th>RFU IN</th><th>RFU OUT</th><th>RFID Last</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="unit">DT4668</span><span class="plan">Plan 04:30</span></td>
+            <td class="bad">Belum dicuci!</td>
+            <td class="t ok">07:30<span class="sub">Bays 1 Dalam</span></td>
+            <td class="t est">13 Dec 17:30</td>
+            <td class="none">–</td><td class="none">–</td>
+            <td class="t">16:44<span class="sub">Bays 1 Dalam</span></td>
+            <td><span class="pill p-bay">Di bay</span></td>
+          </tr>
+          <tr>
+            <td><span class="unit">DT4946</span><span class="plan">Plan 04:30</span></td>
+            <td class="t ok">04:07</td>
+            <td class="t ok">04:39<span class="sub">Bays 1 Dalam</span></td>
+            <td class="t est">13 Dec 18:30</td>
+            <td class="none">–</td><td class="none">–</td>
+            <td class="t">16:59<span class="sub">Bays 1 Dalam</span></td>
+            <td><span class="pill p-bay">Di bay</span></td>
+          </tr>
+          <tr>
+            <td><span class="unit">DT5331</span><span class="plan">Plan 04:30</span></td>
+            <td class="t ok">02:37</td>
+            <td class="t ok">07:33<span class="sub">Bays 8 Dalam</span></td>
+            <td class="t est">13 Dec 16:40<span class="sub was">semula 13 Dec 15:30</span></td>
+            <td class="none">–</td>
+            <td class="t ok">16:25</td>
+            <td class="t">16:25<span class="sub">RFU OUT</span></td>
+            <td><span class="pill p-done">Selesai</span></td>
+          </tr>
+          <tr>
+            <td><span class="unit">DT5515</span><span class="plan">Plan 07:30</span></td>
+            <td class="t ok">08:18</td>
+            <td class="t ok">12:00<span class="sub">Bays 7 Luar</span></td>
+            <td class="t est">13 Dec 17:30</td>
+            <td class="none">–</td><td class="none">–</td>
+            <td class="t">15:33<span class="sub">Bays 7 Luar</span></td>
+            <td><span class="pill p-bay">Di bay</span></td>
+          </tr>
+          <tr>
+            <td><span class="unit">DT4733</span><span class="plan">Plan 16:00</span></td>
+            <td class="t ok">09:10</td>
+            <td class="none">–</td>
+            <td class="t est">14 Dec 05:00</td>
+            <td class="none">–</td><td class="none">–</td>
+            <td class="t">16:03<span class="sub">Washing</span></td>
+            <td><span class="pill p-wash">Washing</span></td>
+          </tr>
+          <tr>
+            <td><span class="unit">DT6045</span><span class="plan">Plan 19:00</span></td>
+            <td class="none">–</td><td class="none">–</td>
+            <td class="t est">14 Dec 04:00</td>
+            <td class="none">–</td><td class="none">–</td>
+            <td class="none">belum terbaca</td>
+            <td><span class="pill p-wait">Belum mulai</span></td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="foot"><span>Jam = pembacaan RFID pertama hari ini · RFID Last = pembacaan terbaru</span><span>Panoramic Review</span></div>
+    </div>
+
+    <div class="caption">
+      🔧 <b>STATUS SERVIS · SMMS</b> · 13 Des 2026<br>
+      6 unit: ✅ 1 selesai · 🔧 3 di bay · 🚿 1 washing · ⏳ 1 belum mulai<br>
+      ⚠️ Belum dicuci: <b>DT4668</b><br>
+      <span style="color:#6b7280">Detail teks lengkap: <b>!servis smms detail</b></span>
+    </div>
+    <div class="time">17:05</div>
+  </div>
+</div>
+</body>
+</html>

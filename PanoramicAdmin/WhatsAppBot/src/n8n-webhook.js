@@ -59,7 +59,7 @@ function createN8nWebhook(config) {
             const response = await fetch(config.n8nStatusServisWebhookUrl, {
                 method: 'POST',
                 headers,
-                body: JSON.stringify({ command: '!status servis', ...payload }),
+                body: JSON.stringify({ command: '!servis', ...payload }),
                 signal: AbortSignal.timeout(60000)
             });
             const body = await response.text();

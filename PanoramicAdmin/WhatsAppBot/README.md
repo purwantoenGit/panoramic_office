@@ -138,14 +138,21 @@ The result is sent back to the same group. Responses longer than 3,500
 characters are truncated, so use a Code or Set node to return a concise
 summary rather than all query rows.
 
-## Status servis (`!status servis`)
+## Status servis (`!servis`)
 
 ```text
-!status servis smms            (sama dengan today)
-!status servis smms today
-!status servis smms besok
-!status servis smms kemarin
+!servis smms            (sama dengan today)
+!servis smms today
+!servis smms besok
+!servis smms kemarin
+!servis smms detail     (teks lengkap; bisa digabung: !servis smms besok detail)
 ```
+
+Balasan bawaan berupa **gambar tabel** (`src/status-servis-image.js`, dirender
+lewat browser WhatsApp Web seperti Resume FT) dengan caption ringkas: jumlah unit
+per status dan daftar unit "Belum dicuci". Status unit: **Selesai** (ada RFU OUT),
+**Di bay** (sudah WS IN), **Washing** (baru Washing/Tyre), **Belum mulai**.
+Kata `detail`, data kosong, atau gagal membuat gambar menghasilkan teks lengkap.
 
 Bot mengurai perintah, menghitung tanggal menurut kalender `Asia/Jakarta`, lalu
 mengirim `{ command, district, day, date, chatId, senderId, receivedAt }` ke
@@ -155,12 +162,27 @@ membaginya bila lebih dari 3.500 karakter.
 
 Data yang ditampilkan per unit:
 
-- `tbl_t_plant_predictive_maintenance`: `equip_no`, `dstrct_code`,
-  `plan_start_date`, `plan_start_time`, `estimated_lead_time`, `estimade_rfu`,
-  `update_estimated_rfu_1..3` (yang ditampilkan adalah update terbaru, estimasi
-  awal ikut ditampilkan bila berbeda).
-- `rfid.tbl_t_rfid_input`: RFID terakhir unit yang sama (`district` = `dstrct_code`,
-  `unit_number` = `equip_no`), yaitu `rfid_timestamp` dan `location_bays`.
+- `tbl_t_plant_predictive_maintenance`: `equip_no`, `plan_start_time` (jam plan),
+  `estimated_lead_time`, `estimade_rfu`, `update_estimated_rfu_1..3` (yang
+  ditampilkan adalah update terbaru, estimasi awal ikut ditampilkan bila berbeda).
+- `rfid.tbl_t_rfid_input` (`district` = `dstrct_code`, `unit_number` = `equip_no`):
+  tahapan servis dari pembacaan RFID pada hari servis (00:00-23:59 pada
+  `plan_start_date`), selalu memakai **pembacaan pertama**:
+  1. **Washing**: `location_bays` = `Washing`. Bila belum terbaca tetapi unit
+     sudah terbaca di tahap berikutnya, ditampilkan `Belum Dicuci!`.
+  1a. **Tyre IN** (opsional): `location_bays` diawali `Tyre`. Barisnya hanya
+     muncul bila unit pernah terbaca di Tyre.
+  2. **WS IN**: salah satu dari `BAYS 1/2/7/8 DALAM/LUAR`. Jamnya adalah
+     pembacaan pertama di bay mana pun (unit harus melewati bay Luar sebelum
+     Dalam). Tulisan bay adalah bay Dalam bila unit pernah terbaca di Dalam;
+     bila hanya di Luar, yang ditulis bay Luar.
+  3. **RFU IN**: `location_bays` = `RFU IN`.
+  4. **RFU OUT**: `location_bays` = `RFU OUT`.
+  RFU IN dan RFU OUT hanya dihitung bila terbaca pada atau setelah jam WS IN;
+  pembacaan sebelum WS IN (misalnya dari servis sebelumnya) diabaikan, dan
+  bila unit belum punya WS IN, keduanya dikosongkan.
+  Tahapan yang belum terbaca ditampilkan `–`. Baris terakhir menampilkan posisi
+  RFID terbaru unit hari itu.
 
 Hanya baris dengan `equip_class = 'DT'` dan `submit_code` bernilai 2 atau lebih
 (`>= 2`) yang ditampilkan.
