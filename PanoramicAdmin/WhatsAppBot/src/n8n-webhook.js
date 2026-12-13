@@ -40,6 +40,42 @@ function createN8nWebhook(config) {
             return reply.length > MAX_REPLY_LENGTH
                 ? `${reply.slice(0, MAX_REPLY_LENGTH)}\n\n(Hasil dipotong; batasi atau ringkas output di workflow n8n.)`
                 : reply;
+        },
+
+        /**
+         * Meminta data status servis ke n8n. n8n mengembalikan JSON terstruktur
+         * ({ district, date, units: [...] }); bot yang memformat balasannya.
+         */
+        async runStatusServis(payload) {
+            if (!config.n8nStatusServisWebhookUrl) {
+                throw new Error('N8N_STATUS_SERVIS_WEBHOOK_URL is not configured.');
+            }
+
+            const headers = { 'Content-Type': 'application/json' };
+            if (config.n8nWebhookToken) {
+                headers['X-N8N-Webhook-Token'] = config.n8nWebhookToken;
+            }
+
+            const response = await fetch(config.n8nStatusServisWebhookUrl, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ command: '!status servis', ...payload }),
+                signal: AbortSignal.timeout(60000)
+            });
+            const body = await response.text();
+
+            if (!response.ok) {
+                const error = new Error(`n8n returned HTTP ${response.status}.`);
+                error.status = response.status;
+                throw error;
+            }
+
+            const result = JSON.parse(body);
+            if (!result || typeof result !== 'object' || Array.isArray(result)) {
+                throw new Error('n8n returned an unexpected status servis response.');
+            }
+
+            return result;
         }
     };
 }

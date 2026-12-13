@@ -138,6 +138,58 @@ The result is sent back to the same group. Responses longer than 3,500
 characters are truncated, so use a Code or Set node to return a concise
 summary rather than all query rows.
 
+## Status servis (`!status servis`)
+
+```text
+!status servis smms            (sama dengan today)
+!status servis smms today
+!status servis smms besok
+!status servis smms kemarin
+```
+
+Bot mengurai perintah, menghitung tanggal menurut kalender `Asia/Jakarta`, lalu
+mengirim `{ command, district, day, date, chatId, senderId, receivedAt }` ke
+n8n. n8n menjalankan query ke `db_bigdata_plan` dan mengembalikan JSON
+`{ district, date, units: [...] }`; bot yang memformat balasan WhatsApp dan
+membaginya bila lebih dari 3.500 karakter.
+
+Data yang ditampilkan per unit:
+
+- `tbl_t_plant_predictive_maintenance`: `equip_no`, `dstrct_code`,
+  `plan_start_date`, `plan_start_time`, `estimated_lead_time`, `estimade_rfu`,
+  `update_estimated_rfu_1..3` (yang ditampilkan adalah update terbaru, estimasi
+  awal ikut ditampilkan bila berbeda).
+- `rfid.tbl_t_rfid_input`: RFID terakhir unit yang sama (`district` = `dstrct_code`,
+  `unit_number` = `equip_no`), yaitu `rfid_timestamp` dan `location_bays`.
+
+Hanya baris dengan `equip_class = 'DT'` dan `submit_code` bernilai 2 atau lebih
+(`>= 2`) yang ditampilkan.
+
+Pengaturan:
+
+1. Di n8n pilih **Import from File** dan impor `n8n/status-servis.workflow.json`.
+2. Buat kredensial **Microsoft SQL** ke `db_bigdata_plan` memakai pengguna
+   **baca-saja** (hak `SELECT` hanya pada dua tabel di atas), lalu pilih
+   kredensial itu di node *Query Status Servis*.
+3. Pilih kredensial **Header Auth** (`X-N8N-Webhook-Token`, nilai sama dengan
+   `N8N_WEBHOOK_TOKEN`) di node *Webhook*, lalu **aktifkan** workflow.
+4. Di `.env` bot isi `N8N_STATUS_SERVIS_WEBHOOK_URL` (URL *Production*) dan
+   `N8N_STATUS_SERVIS_GROUP_IDS` (ID grup dari perintah `!id`, pisahkan dengan
+   koma), lalu restart bot.
+
+Catatan:
+
+- Nama kolom `estimade_rfu` ditulis persis seperti yang diberikan. Jika SQL
+  Server menjawab `Invalid column name`, ganti menjadi `estimated_rfu` pada
+  query di n8n.
+- Skema tabel: `dbo.tbl_t_plant_predictive_maintenance` dan
+  `rfid.tbl_t_rfid_input`. Sesuaikan bila skemanya berubah.
+- Node Microsoft SQL menyisipkan nilai ke teks query, sehingga node *Validate*
+  hanya meloloskan `district` (huruf/angka/`_`/`-`, 2-10 karakter) dan `date`
+  (`YYYY-MM-DD`). Jangan menyisipkan teks bebas dari pesan WhatsApp ke query.
+- Untuk tabel RFID yang besar, indeks pada `(district, unit_number,
+  rfid_timestamp DESC)` mempercepat pencarian posisi terakhir.
+
 ## Project Issue MoM
 
 Run `Database/Scripts/Create_MasterBot.sql` against `db_panoramic` to create

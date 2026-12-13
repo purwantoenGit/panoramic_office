@@ -10,6 +10,7 @@ const { createBrcbAutoCnHandler } = require('./wa-bot-autocn-brcb');
 const { createSmaReScrumTasksHandler } = require('./wa-bot-scrum-smare');
 const { createMomHandler } = require('./wa-bot-mom');
 const { createMomWdiHandler } = require('./wa-bot-mom-wdi');
+const { createStatusServisHandler } = require('./wa-bot-status-servis');
 const { createWhatsAppSendBridge } = require('./whatsapp-send-bridge');
 
 function startWhatsAppBot(config) {
@@ -42,6 +43,12 @@ function startWhatsAppBot(config) {
         config,
         client,
         panoramicApi,
+        activeRequests
+    });
+    const handleStatusServis = createStatusServisHandler({
+        config,
+        client,
+        n8nWebhook,
         activeRequests
     });
     const handleMom = createMomHandler({ config, client, panoramicApi, activeRequests });
@@ -117,6 +124,10 @@ function startWhatsAppBot(config) {
             } finally {
                 activeRequests.delete(requestId);
             }
+            return;
+        }
+
+        if (await handleStatusServis(message)) {
             return;
         }
 

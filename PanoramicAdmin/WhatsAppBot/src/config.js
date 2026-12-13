@@ -27,6 +27,12 @@ function loadConfig(environment = process.env) {
             .map(normalizeWhatsAppId)
             .filter(Boolean)
     );
+    const statusServisGroupIds = new Set(
+        (environment.N8N_STATUS_SERVIS_GROUP_IDS || '')
+            .split(',')
+            .map(normalizeWhatsAppId)
+            .filter(Boolean)
+    );
     const bridgePort = Number(environment.WHATSAPP_BOT_BRIDGE_PORT || '3100');
 
     if (!apiBaseUrl || !apiToken) {
@@ -50,6 +56,8 @@ function loadConfig(environment = process.env) {
         n8nWebhookToken: (environment.N8N_WEBHOOK_TOKEN || '').trim(),
         n8nAllowedGroupIds,
         smareTaskGroupIds,
+        n8nStatusServisWebhookUrl: (environment.N8N_STATUS_SERVIS_WEBHOOK_URL || '').trim(),
+        statusServisGroupIds,
         bridgePort,
         sessionId: (environment.WHATSAPP_SESSION_ID || 'panoramic-ft').trim(),
         puppeteerExecutablePath: environment.PUPPETEER_EXECUTABLE_PATH

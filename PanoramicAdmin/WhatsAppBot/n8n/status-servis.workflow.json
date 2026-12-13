@@ -1,0 +1,77 @@
+{
+  "name": "WA - Status Servis",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-status-servis",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "a1000000-0000-4000-8000-000000000001",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "whatsapp-status-servis",
+      "credentials": {
+        "httpHeaderAuth": { "id": "", "name": "N8N Webhook Token (X-N8N-Webhook-Token)" }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Validasi ketat: nilai ini disisipkan ke query SQL di node berikutnya.\nconst body = $input.first().json.body ?? $input.first().json;\nconst district = String(body.district ?? '').trim().toUpperCase();\nconst date = String(body.date ?? '').trim();\n\nif (!/^[A-Z0-9_-]{2,10}$/.test(district)) {\n  throw new Error('district tidak valid');\n}\nif (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) {\n  throw new Error('date tidak valid');\n}\n\nreturn [{ json: { district, date } }];"
+      },
+      "id": "a1000000-0000-4000-8000-000000000002",
+      "name": "Validate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "=SELECT TOP (100)\n    p.equip_no,\n    p.dstrct_code,\n    p.plan_start_date,\n    p.plan_start_time,\n    p.estimated_lead_time,\n    p.estimade_rfu,\n    p.update_estimated_rfu_1,\n    p.update_estimated_rfu_2,\n    p.update_estimated_rfu_3,\n    r.rfid_timestamp AS last_rfid_timestamp,\n    r.location_bays\nFROM dbo.tbl_t_plant_predictive_maintenance AS p\nOUTER APPLY (\n    SELECT TOP (1) i.rfid_timestamp, i.location_bays\n    FROM rfid.tbl_t_rfid_input AS i\n    WHERE i.district = p.dstrct_code\n      AND i.unit_number = p.equip_no\n    ORDER BY i.rfid_timestamp DESC\n) AS r\nWHERE p.dstrct_code = '{{ $json.district }}'\n  AND CAST(p.plan_start_date AS date) = '{{ $json.date }}'\n  AND p.equip_class = 'DT'\n  AND TRY_CAST(p.submit_code AS int) >= 2\nORDER BY p.plan_start_time, p.equip_no;"
+      },
+      "id": "a1000000-0000-4000-8000-000000000003",
+      "name": "Query Status Servis",
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.1,
+      "position": [440, 0],
+      "alwaysOutputData": true,
+      "credentials": {
+        "microsoftSql": { "id": "", "name": "db_bigdata_plan (read-only)" }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ubah baris SQL menjadi JSON yang dibaca bot WA. Jika tidak ada baris, units = [].\nconst meta = $('Validate').first().json;\nconst units = $input.all()\n  .map((item) => item.json)\n  .filter((row) => row.equip_no)\n  .map((row) => ({\n    equipNo: row.equip_no,\n    districtCode: row.dstrct_code,\n    planStartDate: row.plan_start_date,\n    planStartTime: row.plan_start_time,\n    estimatedLeadTime: row.estimated_lead_time,\n    estimadeRfu: row.estimade_rfu,\n    updateEstimatedRfu1: row.update_estimated_rfu_1,\n    updateEstimatedRfu2: row.update_estimated_rfu_2,\n    updateEstimatedRfu3: row.update_estimated_rfu_3,\n    lastRfidTimestamp: row.last_rfid_timestamp,\n    locationBays: row.location_bays,\n  }));\n\nreturn [{ json: { district: meta.district, date: meta.date, units } }];"
+      },
+      "id": "a1000000-0000-4000-8000-000000000004",
+      "name": "Build Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [660, 0]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "a1000000-0000-4000-8000-000000000005",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [880, 0]
+    }
+  ],
+  "connections": {
+    "Webhook": { "main": [[{ "node": "Validate", "type": "main", "index": 0 }]] },
+    "Validate": { "main": [[{ "node": "Query Status Servis", "type": "main", "index": 0 }]] },
+    "Query Status Servis": { "main": [[{ "node": "Build Response", "type": "main", "index": 0 }]] },
+    "Build Response": { "main": [[{ "node": "Respond to Webhook", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" }
+}
