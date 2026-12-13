@@ -46,9 +46,15 @@ Di tablet, perubahan `.razor.css` perlu restart `dotnet watch` agar ikut terbang
 ## Daily Agenda (`Components/Pages/Agenda/`)
 Timeline; kolom Organizer, jam, jenis (Routine / Non Routine), nama, audience, lokasi; menu titik tiga untuk Edit dan Hapus. Non Routine paling penting (oranye), Routine biru tua.
 
+### Calendar dan agenda berulang
+- Halaman `/agenda/calendar` (`AgendaCalendar.razor`): tampilan Bulan dan Tahun; klik tanggal membuka Daily Agenda (`/agenda?date=yyyy-MM-dd`). Tab Daily Agenda | Calendar ada di `AgendaTabs.razor`.
+- Agenda tunggal di `pano_agenda`. Agenda berulang gaya Outlook: template + aturan di `pano_agenda_series`, kejadian yang diubah/dihapus ("hanya agenda ini") di `pano_agenda_exception`. Kejadian dihitung saat dibaca (`AgendaRecurrence` di `Models/AgendaSeries.cs`), jadi "tanpa tanggal akhir" tidak membuat baris tak terbatas.
+- Edit/Hapus agenda berulang menanyakan cakupan: hanya ini, ini dan seterusnya, atau semua. Alur dialog ada di `Services/AgendaEditor.cs`.
+- Skrip tabel: `Database/Scripts/Create_AgendaSeries.sql` (harus dijalankan di database kantor).
+
 ## Data sementara
 - `Services/DummyProductMetrics.cs` dan `Services/DummyProductLinks.cs`: contoh, hanya tampil di Development.
-- `Services/AgendaStore.cs`: agenda hanya di memori, hilang saat restart.
+- Agenda sudah tersimpan di database (`Services/AgendaStore.cs`); tidak lagi di memori.
 
 ## Belum dikerjakan
 1. Tabel database Daily Agenda.

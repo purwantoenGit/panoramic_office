@@ -41,6 +41,8 @@ article:hover { transform: translateY(-2px); box-shadow: 0 16px 34px -22px var(-
 .tags { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .type { padding: 3px 8px; border-radius: 6px; background: var(--badge); color: #fff; font-size: .64rem; font-weight: 800; letter-spacing: .06em; }
 .state { display: inline-flex; align-items: center; gap: 6px; color: var(--pr-muted); font-size: .7rem; }
+.repeat { display: inline-flex; align-items: center; gap: 3px; color: var(--pr-muted); font-size: .7rem; }
+.repeat ::deep .mud-icon-root { width: 15px; height: 15px; font-size: 15px; }
 .live .state { color: var(--pr-text); font-weight: 700; }
 .live .state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #12915f; }
 h2 { margin: 6px 0 5px; color: var(--pr-text); font-size: 1.02rem; font-weight: 700; line-height: 1.3; letter-spacing: -.015em; overflow-wrap: anywhere; }

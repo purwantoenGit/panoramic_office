@@ -1,87 +1,570 @@
 @using System.Globalization
 @using PanoramicAdmin.Models
 
-<MudDialog>
-    <TitleContent>
-        <MudText Typo="Typo.h6">@(Item.Id == 0 ? "Tambah Agenda" : "Edit Agenda")</MudText>
-    </TitleContent>
+<MudDialog ContentClass="pa-0">
     <DialogContent>
-        <MudGrid Spacing="2">
-            <MudItem xs="12">
-                <MudTextField T="string" @bind-Value="_name" Label="Nama Agenda" Variant="Variant.Outlined"
-                              MaxLength="150" Required="true" />
-            </MudItem>
-            <MudItem xs="12">
-                <MudTextField T="string" @bind-Value="_organizer" Label="Organizer" Variant="Variant.Outlined"
-                              MaxLength="100" Required="true" />
-            </MudItem>
-            <MudItem xs="6">
-                <MudTextField T="string" @bind-Value="_start" Label="Jam Mulai" InputType="InputType.Time"
-                              Variant="Variant.Outlined" />
-            </MudItem>
-            <MudItem xs="6">
-                <MudTextField T="string" @bind-Value="_end" Label="Jam Selesai" InputType="InputType.Time"
-                              Variant="Variant.Outlined" />
-            </MudItem>
-            <MudItem xs="12">
-                <MudRadioGroup T="bool" @bind-Value="_isRoutine">
-                    <MudRadio T="bool" Value="true" Color="Color.Primary">Routine (R)</MudRadio>
-                    <MudRadio T="bool" Value="false" Color="Color.Primary">Non Routine (NR)</MudRadio>
-                </MudRadioGroup>
-            </MudItem>
-            <MudItem xs="12">
-                <MudTextField T="string" @bind-Value="_audience" Label="Audience" Variant="Variant.Outlined"
-                              MaxLength="150" Required="true" HelperText="Pisahkan dengan koma" />
-            </MudItem>
-            <MudItem xs="12">
-                <MudTextField T="string" @bind-Value="_location" Label="Lokasi" Variant="Variant.Outlined"
-                              MaxLength="150" Required="true" />
-            </MudItem>
-        </MudGrid>
-        @if (_error is not null)
-        {
-            <MudAlert Severity="Severity.Error" Dense="true" Class="mt-3">@_error</MudAlert>
-        }
+        <div class="dlg agenda-dlg">
+            <header class="hd">
+                <span class="ic" aria-hidden="true"><MudIcon Icon="@Icons.Material.Outlined.EventNote" /></span>
+                <div>
+                    <h2>@(Item.Id == 0 && !Item.IsRecurring ? "Tambah Agenda" : "Edit Agenda")</h2>
+                    <p>@HeaderSubtitle</p>
+                </div>
+                <button type="button" class="x" aria-label="Tutup" @onclick="@(() => MudDialog.Cancel())">
+                    <MudIcon Icon="@Icons.Material.Filled.Close" />
+                </button>
+            </header>
+
+            <div class="bd">
+                <section class="sec">
+                    <input class="title-in" aria-label="Nama agenda" placeholder="Nama agenda" maxlength="150"
+                           @bind="_name" @bind:event="oninput" />
+                </section>
+
+                <section class="sec">
+                    <div class="lbl">Jenis agenda</div>
+                    <div class="types">
+                        <button type="button" class="@($"type r{(_isRoutine ? " on" : string.Empty)}")"
+                                aria-pressed="@_isRoutine" @onclick="() => _isRoutine = true">
+                            <span class="dot"></span>
+                            <span><b>Routine</b><small>Rutin, terjadwal berkala</small></span>
+                        </button>
+                        <button type="button" class="@($"type nr{(_isRoutine ? string.Empty : " on")}")"
+                                aria-pressed="@(!_isRoutine)" @onclick="() => _isRoutine = false">
+                            <span class="dot"></span>
+                            <span><b>Non Routine</b><small>Penting, sekali waktu</small></span>
+                        </button>
+                    </div>
+                </section>
+
+                <section class="sec">
+                    <div class="lbl">Waktu</div>
+                    <div class="time">
+                        <div class="fld">
+                            <span>Tanggal</span>
+                            <span class="@($"in picker{(DateLocked ? " disabled" : string.Empty)}")">
+                                <MudIcon Icon="@Icons.Material.Outlined.CalendarToday" />
+                                <MudDatePicker @bind-Date="DateValue" Culture="Indonesian" DateFormat="ddd, d MMM yyyy"
+                                               Underline="false" Variant="Variant.Text" Margin="Margin.None"
+                                               Adornment="Adornment.None" Rounded="true" Elevation="8"
+                                               Disabled="@DateLocked" AriaLabel="Tanggal agenda" />
+                            </span>
+                        </div>
+                        <div class="fld">
+                            <span>Mulai</span>
+                            <span class="in picker">
+                                <MudIcon Icon="@Icons.Material.Outlined.Schedule" />
+                                <MudTimePicker @bind-Time="StartTime" AmPm="false" Underline="false" Variant="Variant.Text"
+                                               Margin="Margin.None" Adornment="Adornment.None" Rounded="true" Elevation="8"
+                                               AriaLabel="Jam mulai" />
+                            </span>
+                        </div>
+                        <span class="arrow" aria-hidden="true">→</span>
+                        <div class="fld">
+                            <span>Selesai</span>
+                            <span class="in picker">
+                                <MudIcon Icon="@Icons.Material.Outlined.Schedule" />
+                                <MudTimePicker @bind-Time="EndTime" AmPm="false" Underline="false" Variant="Variant.Text"
+                                               Margin="Margin.None" Adornment="Adornment.None" Rounded="true" Elevation="8"
+                                               AriaLabel="Jam selesai" />
+                            </span>
+                        </div>
+                    </div>
+                    @if (DurationText is { } duration)
+                    {
+                        <span class="dur"><MudIcon Icon="@Icons.Material.Outlined.Timer" />@duration</span>
+                    }
+                    else if (TimeOrderInvalid)
+                    {
+                        <span class="dur bad"><MudIcon Icon="@Icons.Material.Outlined.ErrorOutline" />Jam selesai harus setelah jam mulai</span>
+                    }
+                </section>
+
+                <section class="sec">
+                    <div class="lbl">Detail</div>
+                    <div class="grid2">
+                        <label class="fld">
+                            <span>Organizer</span>
+                            <span class="in">
+                                <span class="av" aria-hidden="true">@Initials(_organizer)</span>
+                                <input @bind="_organizer" @bind:event="oninput" maxlength="100" placeholder="Nama organizer" />
+                            </span>
+                        </label>
+                        <label class="fld">
+                            <span>Lokasi</span>
+                            <span class="in">
+                                <MudIcon Icon="@Icons.Material.Outlined.Place" />
+                                <input @bind="_location" @bind:event="oninput" maxlength="150" placeholder="Ruang atau tautan rapat" />
+                            </span>
+                        </label>
+                    </div>
+                    <div class="fld">
+                        <span>Audience</span>
+                        <div class="chips">
+                            @foreach (var audience in _audience)
+                            {
+                                <span class="chip">@audience
+                                    <button type="button" aria-label="@($"Hapus {audience}")" @onclick="() => RemoveAudience(audience)">
+                                        <MudIcon Icon="@Icons.Material.Filled.Close" />
+                                    </button>
+                                </span>
+                            }
+                            <input aria-label="Tambah audience" placeholder="@(_audience.Count == 0 ? "Ketik audience lalu tekan Enter" : "Tambah…")"
+                                   maxlength="100" value="@_audienceInput" @oninput="OnAudienceInput"
+                                   @onkeydown="OnAudienceKey" @onblur="CommitAudience" />
+                        </div>
+                    </div>
+                </section>
+
+                @if (Scope != AgendaScope.This)
+                {
+                    <section class="sec">
+                        <div class="lbl">Pengulangan</div>
+                        <div class="rep">
+                            <div class="rep-h">
+                                <MudIcon Icon="@Icons.Material.Outlined.Repeat" />
+                                <div class="t">
+                                    <b>Berulang</b>
+                                    <small>@(Summary ?? "Agenda hanya terjadi satu kali")</small>
+                                </div>
+                                <button type="button" role="switch" aria-label="Berulang" aria-checked="@Repeats"
+                                        class="@($"sw{(Repeats ? " on" : string.Empty)}")" @onclick="ToggleRepeat"></button>
+                            </div>
+
+                            @if (Repeats)
+                            {
+                                <div class="rep-b">
+                                    <div class="inl">
+                                        Ulangi setiap
+                                        <input class="num" type="number" min="1" max="99" aria-label="Interval" @bind="_interval" />
+                                        <div class="seg" role="group" aria-label="Satuan pengulangan">
+                                            @foreach (var unit in Units)
+                                            {
+                                                <button type="button" class="@(_frequency == unit.Key ? "on" : string.Empty)"
+                                                        aria-pressed="@(_frequency == unit.Key)"
+                                                        @onclick="() => OnFrequencyChanged(unit.Key)">@unit.Label</button>
+                                            }
+                                        </div>
+                                    </div>
+
+                                    @if (Frequency == RecurrenceFrequency.Weekly)
+                                    {
+                                        <div class="days" role="group" aria-label="Hari pengulangan">
+                                            @foreach (var day in WeekDays)
+                                            {
+                                                var selected = _days.Contains(day.Day);
+                                                <button type="button" class="@(selected ? "on" : string.Empty)" aria-pressed="@selected"
+                                                        aria-label="@DayName(day.Day)" @onclick="() => ToggleDay(day.Day)">@day.Label</button>
+                                            }
+                                        </div>
+                                    }
+
+                                    @if (Frequency == RecurrenceFrequency.Monthly)
+                                    {
+                                        <div class="radios">
+                                            <div class="rd">
+                                                <button type="button" class="@($"dotbtn{(_monthMode == ModeDay ? " on" : string.Empty)}")"
+                                                        aria-label="Pada tanggal" @onclick="() => _monthMode = ModeDay"></button>
+                                                Pada tanggal
+                                                <input class="num sm" type="number" min="1" max="31" aria-label="Tanggal"
+                                                       @bind="_dayOfMonth" disabled="@(_monthMode != ModeDay)" />
+                                            </div>
+                                            <div class="rd">
+                                                <button type="button" class="@($"dotbtn{(_monthMode == ModeNth ? " on" : string.Empty)}")"
+                                                        aria-label="Pada hari ke-n dalam bulan" @onclick="() => _monthMode = ModeNth"></button>
+                                                Pada
+                                                <select class="sel" aria-label="Urutan minggu" @bind="_nth" disabled="@(_monthMode != ModeNth)">
+                                                    <option value="1">pertama</option>
+                                                    <option value="2">kedua</option>
+                                                    <option value="3">ketiga</option>
+                                                    <option value="4">keempat</option>
+                                                    <option value="5">terakhir</option>
+                                                </select>
+                                                <select class="sel" aria-label="Hari" @bind="WeekdayNumber" disabled="@(_monthMode != ModeNth)">
+                                                    @foreach (var day in WeekDays)
+                                                    {
+                                                        <option value="@((int)day.Day)">@DayName(day.Day)</option>
+                                                    }
+                                                </select>
+                                            </div>
+                                        </div>
+                                    }
+
+                                    <div class="radios">
+                                        <div class="lbl">Berakhir</div>
+                                        <div class="rd">
+                                            <button type="button" class="@($"dotbtn{(_endType == nameof(RecurrenceEnd.Never) ? " on" : string.Empty)}")"
+                                                    aria-label="Tanpa tanggal akhir" @onclick="() => _endType = nameof(RecurrenceEnd.Never)"></button>
+                                            Tanpa tanggal akhir
+                                        </div>
+                                        <div class="rd">
+                                            <button type="button" class="@($"dotbtn{(_endType == nameof(RecurrenceEnd.Count) ? " on" : string.Empty)}")"
+                                                    aria-label="Setelah sejumlah kejadian" @onclick="() => _endType = nameof(RecurrenceEnd.Count)"></button>
+                                            Setelah
+                                            <input class="num sm" type="number" min="1" max="999" aria-label="Jumlah kejadian"
+                                                   @bind="_count" disabled="@(_endType != nameof(RecurrenceEnd.Count))" />
+                                            kejadian
+                                        </div>
+                                        <div class="rd">
+                                            <button type="button" class="@($"dotbtn{(_endType == nameof(RecurrenceEnd.Date) ? " on" : string.Empty)}")"
+                                                    aria-label="Pada tanggal tertentu" @onclick="() => _endType = nameof(RecurrenceEnd.Date)"></button>
+                                            Pada tanggal
+                                            <span class="@($"in picker compact{(_endType != nameof(RecurrenceEnd.Date) ? " disabled" : string.Empty)}")">
+                                                <MudDatePicker @bind-Date="EndDateValue" Culture="Indonesian" DateFormat="d MMM yyyy"
+                                                               Underline="false" Variant="Variant.Text" Margin="Margin.None"
+                                                               Adornment="Adornment.None" Rounded="true" Elevation="8"
+                                                               Disabled="@(_endType != nameof(RecurrenceEnd.Date))"
+                                                               AriaLabel="Tanggal akhir" />
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </section>
+                }
+
+                @if (_error is not null)
+                {
+                    <div class="err" role="alert"><MudIcon Icon="@Icons.Material.Outlined.ErrorOutline" />@_error</div>
+                }
+            </div>
+
+            <footer class="ft">
+                <button type="button" class="b" @onclick="@(() => MudDialog.Cancel())">Batal</button>
+                <button type="button" class="b p" @onclick="Save">Simpan Agenda</button>
+            </footer>
+        </div>
     </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="@(() => MudDialog.Cancel())">Batal</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Save">Simpan</MudButton>
-    </DialogActions>
 </MudDialog>
 
 @code {
+    private const string None = "None";
+    private const string ModeDay = "Day";
+    private const string ModeNth = "Nth";
+
+    private static readonly CultureInfo Indonesian = CultureInfo.GetCultureInfo("id-ID");
+
+    private static readonly (DayOfWeek Day, string Label)[] WeekDays =
+    [
+        (DayOfWeek.Monday, "Sen"), (DayOfWeek.Tuesday, "Sel"), (DayOfWeek.Wednesday, "Rab"),
+        (DayOfWeek.Thursday, "Kam"), (DayOfWeek.Friday, "Jum"), (DayOfWeek.Saturday, "Sab"), (DayOfWeek.Sunday, "Min")
+    ];
+
+    private static readonly (string Key, string Label)[] Units =
+    [
+        (nameof(RecurrenceFrequency.Daily), "Hari"), (nameof(RecurrenceFrequency.Weekly), "Minggu"),
+        (nameof(RecurrenceFrequency.Monthly), "Bulan"), (nameof(RecurrenceFrequency.Yearly), "Tahun")
+    ];
+
     [CascadingParameter]
     private IMudDialogInstance MudDialog { get; set; } = default!;
 
     [Parameter, EditorRequired]
     public AgendaItem Item { get; set; } = default!;
 
+    /// <summary>Bagian seri yang sedang diubah; <see cref="AgendaScope.All"/> untuk agenda tunggal.</summary>
+    [Parameter]
+    public AgendaScope Scope { get; set; } = AgendaScope.All;
+
     private string _organizer = string.Empty;
     private bool _isRoutine;
     private string _name = string.Empty;
+    private string _date = string.Empty;
     private string _start = string.Empty;
     private string _end = string.Empty;
-    private string _audience = string.Empty;
+    private readonly List<string> _audience = [];
+    private string _audienceInput = string.Empty;
     private string _location = string.Empty;
     private string? _error;
+
+    private string _frequency = None;
+    private int _interval = 1;
+    private readonly HashSet<DayOfWeek> _days = [];
+    private string _monthMode = ModeDay;
+    private int _dayOfMonth = 1;
+    private int _nth = 1;
+    private DayOfWeek _weekday = DayOfWeek.Monday;
+    private string _endType = nameof(RecurrenceEnd.Never);
+    private int _count = 10;
+    private string _endDate = string.Empty;
+
+    // Tanggal seluruh seri tidak bisa digeser dari satu kejadian.
+    private bool DateLocked => Item.IsRecurring && Scope == AgendaScope.All;
+
+    // Jembatan antara isian string internal dan nilai picker MudBlazor.
+    private DateTime? DateValue
+    {
+        get => ToDate(_date);
+        set => _date = FromDate(value);
+    }
+
+    private DateTime? EndDateValue
+    {
+        get => ToDate(_endDate);
+        set => _endDate = FromDate(value);
+    }
+
+    private TimeSpan? StartTime
+    {
+        get => ToTime(_start);
+        set => _start = FromTime(value);
+    }
+
+    private TimeSpan? EndTime
+    {
+        get => ToTime(_end);
+        set => _end = FromTime(value);
+    }
+
+    private static DateTime? ToDate(string value) =>
+        TryParseDate(value, out var date) ? date.ToDateTime(TimeOnly.MinValue) : null;
+
+    private static string FromDate(DateTime? value) =>
+        value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty;
+
+    private static TimeSpan? ToTime(string value) =>
+        TimeOnly.TryParse(value, CultureInfo.InvariantCulture, out var time) ? time.ToTimeSpan() : null;
+
+    private static string FromTime(TimeSpan? value) =>
+        value is { } span
+            ? TimeOnly.FromTimeSpan(span).ToString("HH:mm", CultureInfo.InvariantCulture)
+            : string.Empty;
+
+    private bool Repeats => Scope != AgendaScope.This && _frequency != None;
+
+    private RecurrenceFrequency Frequency => Enum.Parse<RecurrenceFrequency>(_frequency);
+
+    private int WeekdayNumber
+    {
+        get => (int)_weekday;
+        set => _weekday = (DayOfWeek)value;
+    }
+
+    private string ScopeLabel => Scope switch
+    {
+        AgendaScope.This => "Hanya agenda ini",
+        AgendaScope.Following => "Agenda ini dan seterusnya",
+        _ => "Semua agenda dalam seri"
+    };
+
+    private string HeaderSubtitle => Item.IsRecurring
+        ? ScopeLabel
+        : TryParseDate(_date, out var date) ? date.ToString("dddd, d MMMM yyyy", Indonesian) : "Isi detail agenda";
+
+    private bool TimeOrderInvalid =>
+        TimeOnly.TryParse(_start, CultureInfo.InvariantCulture, out var start) &&
+        TimeOnly.TryParse(_end, CultureInfo.InvariantCulture, out var end) && end <= start;
+
+    private string? DurationText
+    {
+        get
+        {
+            if (!TimeOnly.TryParse(_start, CultureInfo.InvariantCulture, out var start) ||
+                !TimeOnly.TryParse(_end, CultureInfo.InvariantCulture, out var end) || end <= start)
+            {
+                return null;
+            }
+
+            var span = end - start;
+            return span.Minutes == 0 ? $"Durasi {(int)span.TotalHours} jam"
+                : span.TotalHours < 1 ? $"Durasi {span.Minutes} menit"
+                : $"Durasi {(int)span.TotalHours} jam {span.Minutes} menit";
+        }
+    }
+
+    private string? Summary =>
+        Repeats && TryParseDate(_date, out var start) && BuildRule(start, out _) is { } rule
+            ? AgendaRecurrence.Describe(start, rule)
+            : null;
 
     protected override void OnInitialized()
     {
         _organizer = Item.Organizer;
         _isRoutine = Item.IsRoutine;
         _name = Item.Name;
+        _date = Item.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         _start = Item.Start.ToString("HH:mm", CultureInfo.InvariantCulture);
         _end = Item.End.ToString("HH:mm", CultureInfo.InvariantCulture);
-        _audience = Item.Audience;
         _location = Item.Location;
+        _audience.AddRange(Item.Audience.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+
+        _dayOfMonth = Item.Date.Day;
+        _weekday = Item.Date.DayOfWeek;
+        _days.Add(Item.Date.DayOfWeek);
+
+        if (Item.Rule is { } rule)
+        {
+            _frequency = rule.Frequency.ToString();
+            _interval = rule.Interval;
+            _days.Clear();
+            foreach (var day in WeekDays)
+            {
+                if ((rule.DaysOfWeek & AgendaRecurrence.Bit(day.Day)) != 0) _days.Add(day.Day);
+            }
+
+            if (_days.Count == 0) _days.Add(Item.Date.DayOfWeek);
+            if (rule.WeekOfMonth is { } nth && rule.Weekday is { } weekday)
+            {
+                _monthMode = ModeNth;
+                _nth = nth;
+                _weekday = weekday;
+            }
+            else if (rule.DayOfMonth is { } dayOfMonth)
+            {
+                _dayOfMonth = dayOfMonth;
+            }
+
+            _endType = rule.End.ToString();
+            _count = rule.Count ?? 10;
+            _endDate = rule.EndDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty;
+        }
+    }
+
+    private void ToggleRepeat()
+    {
+        _frequency = Repeats ? None : nameof(RecurrenceFrequency.Weekly);
+        _error = null;
+    }
+
+    private void OnFrequencyChanged(string value)
+    {
+        _frequency = value;
+        _error = null;
+    }
+
+    private void ToggleDay(DayOfWeek day)
+    {
+        if (!_days.Remove(day)) _days.Add(day);
+    }
+
+    private void OnAudienceInput(ChangeEventArgs args)
+    {
+        var text = args.Value?.ToString() ?? string.Empty;
+        var comma = text.LastIndexOf(',');
+        if (comma < 0)
+        {
+            _audienceInput = text;
+            return;
+        }
+
+        foreach (var part in text[..comma].Split(','))
+        {
+            AddAudience(part);
+        }
+
+        _audienceInput = text[(comma + 1)..];
+    }
+
+    private void OnAudienceKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter")
+        {
+            CommitAudience();
+        }
+        else if (args.Key == "Backspace" && _audienceInput.Length == 0 && _audience.Count > 0)
+        {
+            _audience.RemoveAt(_audience.Count - 1);
+        }
+    }
+
+    private void CommitAudience()
+    {
+        AddAudience(_audienceInput);
+        _audienceInput = string.Empty;
+    }
+
+    private void AddAudience(string value)
+    {
+        var text = value.Trim();
+        if (text.Length > 0 && !_audience.Contains(text, StringComparer.OrdinalIgnoreCase)) _audience.Add(text);
+    }
+
+    private void RemoveAudience(string value) => _audience.Remove(value);
+
+    private static string Initials(string name)
+    {
+        var letters = string.Concat(name
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(word => char.ToUpperInvariant(word[0])));
+        return letters.Length == 0 ? "?" : letters;
+    }
+
+    private static string DayName(DayOfWeek day) => Indonesian.DateTimeFormat.GetDayName(day);
+
+    private static bool TryParseDate(string value, out DateOnly date) =>
+        DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
+
+    /// <summary>Menyusun aturan ulang dari isian; mengembalikan null dan mengisi pesan bila tidak valid.</summary>
+    private RecurrenceRule? BuildRule(DateOnly start, out string? problem)
+    {
+        problem = null;
+        if (!Repeats) return null;
+
+        if (_interval is < 1 or > 99)
+        {
+            problem = "Interval pengulangan harus antara 1 dan 99.";
+            return null;
+        }
+
+        var frequency = Frequency;
+        var mask = _days.Aggregate(0, (current, day) => current | AgendaRecurrence.Bit(day));
+        if (frequency == RecurrenceFrequency.Weekly && mask == 0)
+        {
+            problem = "Pilih minimal satu hari untuk pengulangan mingguan.";
+            return null;
+        }
+
+        var end = Enum.Parse<RecurrenceEnd>(_endType);
+        DateOnly? endDate = null;
+        if (end == RecurrenceEnd.Date)
+        {
+            if (!TryParseDate(_endDate, out var parsed) || parsed < start)
+            {
+                problem = "Tanggal akhir pengulangan harus sama dengan atau setelah tanggal mulai.";
+                return null;
+            }
+
+            endDate = parsed;
+        }
+
+        if (end == RecurrenceEnd.Count && _count is < 1 or > 999)
+        {
+            problem = "Jumlah kejadian harus antara 1 dan 999.";
+            return null;
+        }
+
+        var monthly = frequency == RecurrenceFrequency.Monthly;
+        var nth = monthly && _monthMode == ModeNth;
+        return new RecurrenceRule(
+            frequency, _interval,
+            frequency == RecurrenceFrequency.Weekly ? mask : 0,
+            monthly && !nth ? Math.Clamp(_dayOfMonth, 1, 31) : null,
+            nth ? _nth : null,
+            nth ? _weekday : null,
+            end, endDate, end == RecurrenceEnd.Count ? _count : null);
     }
 
     private void Save()
     {
-        if (string.IsNullOrWhiteSpace(_organizer) || string.IsNullOrWhiteSpace(_name) || string.IsNullOrWhiteSpace(_audience) ||
+        CommitAudience();
+
+        if (string.IsNullOrWhiteSpace(_organizer) || string.IsNullOrWhiteSpace(_name) || _audience.Count == 0 ||
             string.IsNullOrWhiteSpace(_location))
         {
             _error = "Organizer, nama agenda, audience, dan lokasi wajib diisi.";
+            return;
+        }
+
+        var audience = string.Join(", ", _audience);
+        if (audience.Length > 500)
+        {
+            _error = "Daftar audience terlalu panjang.";
+            return;
+        }
+
+        if (!TryParseDate(_date, out var date))
+        {
+            _error = "Tanggal wajib diisi.";
             return;
         }
 
@@ -98,15 +581,25 @@
             return;
         }
 
-        MudDialog.Close(DialogResult.Ok(Item with
+        var rule = BuildRule(date, out var problem);
+        if (problem is not null)
         {
-            Organizer = _organizer.Trim(),
-            IsRoutine = _isRoutine,
-            Name = _name.Trim(),
-            Start = start,
-            End = end,
-            Audience = _audience.Trim(),
-            Location = _location.Trim()
-        }));
+            _error = problem;
+            return;
+        }
+
+        MudDialog.Close(DialogResult.Ok(new AgendaDialogResult(
+            Item with
+            {
+                Date = date,
+                Organizer = _organizer.Trim(),
+                IsRoutine = _isRoutine,
+                Name = _name.Trim(),
+                Start = start,
+                End = end,
+                Audience = audience,
+                Location = _location.Trim()
+            },
+            rule)));
     }
 }

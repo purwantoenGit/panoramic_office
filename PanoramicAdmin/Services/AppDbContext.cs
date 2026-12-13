@@ -37,6 +37,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<FeatureAvailabilityRecord> FeatureAvailabilityRecords => Set<FeatureAvailabilityRecord>();
     public DbSet<HardwareAvailabilityRecord> HardwareAvailabilityRecords => Set<HardwareAvailabilityRecord>();
     public DbSet<AgendaItem> Agenda => Set<AgendaItem>();
+    public DbSet<AgendaSeries> AgendaSeries => Set<AgendaSeries>();
+    public DbSet<AgendaException> AgendaExceptions => Set<AgendaException>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -52,6 +54,43 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(item => item.Audience).HasMaxLength(500).IsRequired();
             entity.Property(item => item.Location).HasMaxLength(250).IsRequired();
             entity.HasIndex(item => new { item.Date, item.Start }).HasDatabaseName("IX_pano_agenda_Date_Start");
+            entity.Ignore(item => item.SeriesId);
+            entity.Ignore(item => item.OriginalDate);
+            entity.Ignore(item => item.Rule);
+        });
+
+        modelBuilder.Entity<AgendaSeries>(entity =>
+        {
+            entity.ToTable("pano_agenda_series", "dbo");
+            entity.HasKey(series => series.Id);
+            entity.Ignore(series => series.Rule);
+            entity.Property(series => series.StartDate).HasColumnType("date");
+            entity.Property(series => series.Start).HasColumnType("time(0)");
+            entity.Property(series => series.End).HasColumnType("time(0)");
+            entity.Property(series => series.EndDate).HasColumnType("date");
+            entity.Property(series => series.Organizer).HasMaxLength(100).IsRequired();
+            entity.Property(series => series.Name).HasMaxLength(250).IsRequired();
+            entity.Property(series => series.Audience).HasMaxLength(500).IsRequired();
+            entity.Property(series => series.Location).HasMaxLength(250).IsRequired();
+            entity.Property(series => series.Frequency).HasConversion<string>().HasMaxLength(20);
+            entity.Property(series => series.EndType).HasConversion<string>().HasMaxLength(20);
+            entity.Property(series => series.Weekday).HasConversion<int?>();
+        });
+
+        modelBuilder.Entity<AgendaException>(entity =>
+        {
+            entity.ToTable("pano_agenda_exception", "dbo");
+            entity.HasKey(exception => exception.Id);
+            entity.Property(exception => exception.OriginalDate).HasColumnType("date");
+            entity.Property(exception => exception.NewDate).HasColumnType("date");
+            entity.Property(exception => exception.Start).HasColumnType("time(0)");
+            entity.Property(exception => exception.End).HasColumnType("time(0)");
+            entity.Property(exception => exception.Organizer).HasMaxLength(100);
+            entity.Property(exception => exception.Name).HasMaxLength(250);
+            entity.Property(exception => exception.Audience).HasMaxLength(500);
+            entity.Property(exception => exception.Location).HasMaxLength(250);
+            entity.HasIndex(exception => new { exception.SeriesId, exception.OriginalDate })
+                .IsUnique().HasDatabaseName("UX_pano_agenda_exception_Series_Date");
         });
 
         modelBuilder.Entity<MasterCategoryProject>(entity =>
@@ -465,7 +504,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.ToTable("pano_scrum_sprint", "dbo", table =>
                 table.HasCheckConstraint(
                     "CK_pano_scrum_sprint_Initiative",
-                    "[Initiative] IN (N'SMARE', N'OMP')"));
+                    "[Initiative] IN (N'SMARE', N'OMP', N'OPA', N'MH02', N'OBSMS', N'MIR', N'CAS', N'TRANSMAN', N'IFLASH', N'H2D', N'RDOZER', N'DTWIN', N'CCTV', N'COMPVIS')"));
             entity.Property(sprint => sprint.Name).HasMaxLength(100).IsRequired();
             entity.Property(sprint => sprint.Initiative)
                 .HasMaxLength(20)
@@ -535,7 +574,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                     "[TargetSprint] IS NULL OR [TargetSprint] >= 1");
                 table.HasCheckConstraint(
                     "CK_pano_scrum_product_backlog_item_Initiative",
-                    "[Initiative] IN (N'SMARE', N'OMP')");
+                    "[Initiative] IN (N'SMARE', N'OMP', N'OPA', N'MH02', N'OBSMS', N'MIR', N'CAS', N'TRANSMAN', N'IFLASH', N'H2D', N'RDOZER', N'DTWIN', N'CCTV', N'COMPVIS')");
             });
             entity.Property(item => item.Module).HasMaxLength(100).IsRequired();
             entity.Property(item => item.Initiative)

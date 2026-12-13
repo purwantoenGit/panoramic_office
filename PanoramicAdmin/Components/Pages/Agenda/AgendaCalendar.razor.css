@@ -1,0 +1,50 @@
+button { font: inherit; cursor: pointer; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; color: var(--pr-text); }
+h1 { flex: 1; min-width: 140px; margin: 0; font-size: 1.25rem; font-weight: 800; letter-spacing: -.03em; }
+.nav { display: flex; align-items: center; gap: 6px; }
+.nav button { display: flex; align-items: center; justify-content: center; min-width: 36px; height: 36px; padding: 0 10px; border: 1px solid var(--pr-line); border-radius: 12px; background: var(--pr-card); color: var(--pr-text); font-size: .82rem; }
+.nav .today { padding: 0 16px; font-weight: 600; }
+.seg { display: flex; overflow: hidden; border: 1px solid var(--pr-line); border-radius: 12px; }
+.seg button { height: 34px; padding: 0 16px; border: 0; background: var(--pr-card); color: var(--pr-muted); font-size: .8rem; font-weight: 600; }
+.seg button.on { background: #263c7f; color: #fff; }
+.add { display: flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 18px; border: 0; border-radius: 10px; font-size: .82rem; color: #fff; background: linear-gradient(135deg, #3455c7, #263c7f); box-shadow: 0 10px 22px -10px #263c7f; font-weight: 700; }
+
+/* Bulan */
+.month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--pr-line); border-radius: 14px; background: var(--pr-card); color: var(--pr-text); }
+.dow { padding: 8px 6px; border-bottom: 1px solid var(--pr-line); color: var(--pr-muted); font-size: .72rem; font-weight: 700; text-align: center; }
+.day { display: flex; flex-direction: column; gap: 2px; min-height: 104px; min-width: 0; padding: 5px; border-right: 1px solid var(--pr-line); border-bottom: 1px solid var(--pr-line); cursor: pointer; outline-offset: -2px; }
+.day:nth-child(7n + 7) { border-right: 0; }
+.day:hover, .day:focus-visible { background: color-mix(in srgb, var(--agenda-r) 8%, var(--pr-card)); }
+.day.out { color: var(--pr-muted); opacity: .55; }
+.n { display: inline-grid; place-items: center; align-self: flex-start; min-width: 24px; height: 24px; margin-bottom: 2px; border-radius: 50%; font-size: .76rem; font-weight: 700; }
+.today .n { background: #263c7f; color: #fff; }
+.ev { display: block; padding: 1px 6px; border-radius: 5px; color: #fff; font-size: .68rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev.r { background: var(--agenda-r-badge, #263c7f); }
+.ev.nr { background: var(--agenda-nr-badge, #c2410c); }
+.more { padding-left: 4px; color: var(--pr-muted); font-size: .68rem; }
+
+/* Tahun */
+.year { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; }
+.mini { padding: 10px; border: 1px solid var(--pr-line); border-radius: 14px; background: var(--pr-card); color: var(--pr-text); }
+.mini-title { display: block; width: 100%; margin-bottom: 6px; padding: 2px; border: 0; background: transparent; color: var(--agenda-r); font-size: .82rem; font-weight: 800; text-align: center; }
+.mini-title:hover { text-decoration: underline; }
+.mg { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; font-size: .66rem; }
+.mg b { color: var(--pr-muted); font-weight: 700; }
+.blank { visibility: hidden; }
+.d { position: relative; padding: 4px 0; border: 0; border-radius: 5px; background: transparent; color: var(--pr-text); font-size: .66rem; }
+.d:hover { outline: 1px solid var(--agenda-r); }
+.d.h1 { background: color-mix(in srgb, #263c7f 16%, var(--pr-card)); }
+.d.h2 { background: color-mix(in srgb, #263c7f 38%, var(--pr-card)); }
+.d.h3 { background: #263c7f; color: #fff; }
+.d.nrd::after { content: ""; position: absolute; top: 1px; right: 2px; width: 5px; height: 5px; border-radius: 50%; background: #ea580c; }
+.d.today { outline: 2px solid #f7c400; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; color: var(--pr-muted); font-size: .74rem; }
+.legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; }
+.legend .r { background: var(--agenda-r-badge, #263c7f); }
+.legend .nr { background: var(--agenda-nr-badge, #c2410c); }
+
+@media (max-width: 720px) {
+    .day { min-height: 72px; }
+    .ev { font-size: .6rem; }
+}

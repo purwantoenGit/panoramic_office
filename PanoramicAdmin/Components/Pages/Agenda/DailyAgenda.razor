@@ -5,10 +5,12 @@
 @using PanoramicAdmin.Models
 @using PanoramicAdmin.Services
 @inject AgendaStore Store
-@inject IDialogService DialogService
+@inject AgendaEditor Editor
 @inject ISnackbar Snackbar
 
 <PageTitle>Daily Agenda | Panoramic Review</PageTitle>
+
+<AgendaTabs />
 
 <div class="head">
     <div>
@@ -66,7 +68,7 @@ else
         @foreach (var item in Visible)
         {
             var state = StateOf(item);
-            <li class="@($"{(item.IsRoutine ? "routine" : "nonroutine")} {state.Css}")" @key="item.Id">
+            <li class="@($"{(item.IsRoutine ? "routine" : "nonroutine")} {state.Css}")" @key="item.Key">
                 <div class="when">
                     <strong>@Time(item.Start)</strong>
                     <span>@Time(item.End)</span>
@@ -78,6 +80,12 @@ else
                         <div class="tags">
                             <span class="type">@(item.IsRoutine ? "ROUTINE" : "NON ROUTINE")</span>
                             <span class="state">@state.Label</span>
+                            @if (item.IsRecurring)
+                            {
+                                <span class="repeat" title="@AgendaRecurrence.Describe(item.OriginalDate ?? item.Date, item.Rule!, includeStart: false)">
+                                    <MudIcon Icon="@Icons.Material.Outlined.Repeat" />Berulang
+                                </span>
+                            }
                         </div>
                         <h2>@item.Name</h2>
                         <div class="meta">
@@ -110,7 +118,9 @@ else
 
 @code {
     private static readonly CultureInfo Indonesian = CultureInfo.GetCultureInfo("id-ID");
-    private static readonly DialogOptions DialogSettings = new() { MaxWidth = MaxWidth.Small, FullWidth = true };
+
+    [SupplyParameterFromQuery(Name = "date")]
+    public string? DateQuery { get; set; }
 
     private DateOnly _date = Today;
     private string _search = string.Empty;
@@ -132,6 +142,7 @@ else
     // Perbarui status "Berlangsung" setiap menit.
     protected override async Task OnInitializedAsync()
     {
+        if (DateOnly.TryParseExact(DateQuery, "yyyy-MM-dd", out var queryDate)) _date = queryDate;
         _timer = new Timer(_ => InvokeAsync(StateHasChanged), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
         await LoadAsync();
     }
@@ -187,49 +198,21 @@ else
         return item.Date.ToDateTime(item.Start) <= now ? ("live", "Berlangsung") : ("next", "Akan datang");
     }
 
-    private Task AddAsync() =>
-        OpenAsync(new AgendaItem(
-        0, _date, string.Empty, new(7, 0), new(9, 0), false, string.Empty, string.Empty, string.Empty));
+    private Task AddAsync() => SaveAsync(Editor.AddAsync(_date));
 
-    private Task EditAsync(AgendaItem item) => OpenAsync(item);
+    private Task EditAsync(AgendaItem item) => SaveAsync(Editor.EditAsync(item));
 
-    private async Task OpenAsync(AgendaItem item)
+    private async Task SaveAsync(Task<DateOnly?> action)
     {
-        var parameters = new DialogParameters<AgendaDialog> { { dialog => dialog.Item, item } };
-        var reference = await DialogService.ShowAsync<AgendaDialog>(string.Empty, parameters, DialogSettings);
-        var result = await reference.Result;
-        if (result is { Canceled: false, Data: AgendaItem saved })
+        if (await action is { } saved)
         {
-            try
-            {
-                await Store.SaveAsync(saved);
-                _date = saved.Date;
-                await LoadAsync();
-                Snackbar.Add("Agenda disimpan.", Severity.Success);
-            }
-            catch (Exception)
-            {
-                Snackbar.Add("Agenda gagal disimpan.", Severity.Error);
-            }
+            _date = saved;
+            await LoadAsync();
         }
     }
 
     private async Task DeleteAsync(AgendaItem item)
     {
-        var confirmed = await DialogService.ShowMessageBoxAsync(
-            "Hapus agenda", $"Hapus \"{item.Name}\"?", yesText: "Hapus", cancelText: "Batal");
-        if (confirmed == true)
-        {
-            try
-            {
-                await Store.DeleteAsync(item.Id);
-                await LoadAsync();
-                Snackbar.Add("Agenda dihapus.", Severity.Success);
-            }
-            catch (Exception)
-            {
-                Snackbar.Add("Agenda gagal dihapus.", Severity.Error);
-            }
-        }
+        if (await Editor.DeleteAsync(item)) await LoadAsync();
     }
 }

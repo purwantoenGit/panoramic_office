@@ -1,0 +1,228 @@
+@page "/agenda/calendar"
+@using System.Globalization
+@using PanoramicAdmin.Models
+@using PanoramicAdmin.Services
+@inject AgendaStore Store
+@inject AgendaEditor Editor
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+<PageTitle>Calendar Agenda | Panoramic Review</PageTitle>
+
+<AgendaTabs />
+
+<div class="bar">
+    <div class="nav">
+        <button type="button" aria-label="@(_yearView ? "Tahun sebelumnya" : "Bulan sebelumnya")" @onclick="() => MoveAsync(-1)">
+            <MudIcon Icon="@Icons.Material.Filled.ChevronLeft" />
+        </button>
+        <button type="button" aria-label="@(_yearView ? "Tahun berikutnya" : "Bulan berikutnya")" @onclick="() => MoveAsync(1)">
+            <MudIcon Icon="@Icons.Material.Filled.ChevronRight" />
+        </button>
+        <button type="button" class="today" @onclick="TodayAsync">Hari ini</button>
+    </div>
+    <h1>@Title</h1>
+    <div class="seg" role="group" aria-label="Tampilan calendar">
+        <button type="button" class="@(_yearView ? "" : "on")" aria-pressed="@(!_yearView)" @onclick="() => SetViewAsync(false)">Bulan</button>
+        <button type="button" class="@(_yearView ? "on" : "")" aria-pressed="@_yearView" @onclick="() => SetViewAsync(true)">Tahun</button>
+    </div>
+    <button type="button" class="add" @onclick="AddAsync">
+        <MudIcon Icon="@Icons.Material.Filled.Add" />Tambah Agenda
+    </button>
+</div>
+
+@if (_yearView)
+{
+    <div class="year">
+        @for (var month = 1; month <= 12; month++)
+        {
+            var first = new DateOnly(_anchor.Year, month, 1);
+            var offset = ((int)first.DayOfWeek + 6) % 7;
+            var days = DateTime.DaysInMonth(first.Year, first.Month);
+            <section class="mini">
+                <button type="button" class="mini-title" @onclick="() => OpenMonthAsync(first)">@MonthName(first)</button>
+                <div class="mg">
+                    @foreach (var label in DayLabels)
+                    {
+                        <b>@label</b>
+                    }
+                    @for (var blank = 0; blank < offset; blank++)
+                    {
+                        <i class="blank"></i>
+                    }
+                    @for (var day = 1; day <= days; day++)
+                    {
+                        var date = new DateOnly(first.Year, first.Month, day);
+                        var list = On(date);
+                        <button type="button" class="@MiniCss(date, list)" aria-label="@DayLabel(date, list.Count)"
+                                @onclick="() => OpenDay(date)">@day</button>
+                    }
+                </div>
+            </section>
+        }
+    </div>
+}
+else
+{
+    <div class="month">
+        @foreach (var label in DayNames)
+        {
+            <div class="dow">@label</div>
+        }
+        @foreach (var date in MonthDays)
+        {
+            var list = On(date);
+            var outside = date.Month != _anchor.Month;
+            <div class="@($"day{(outside ? " out" : string.Empty)}{(date == Today ? " today" : string.Empty)}")"
+                 role="button" tabindex="0" aria-label="@DayLabel(date, list.Count)"
+                 @onclick="() => OpenDay(date)" @onkeydown="args => OnDayKey(args, date)">
+                <span class="n">@date.Day</span>
+                @foreach (var item in list.Take(MaxChips))
+                {
+                    <span class="@(item.IsRoutine ? "ev r" : "ev nr")" title="@item.Name">
+                        @if (item.IsRecurring)
+                        {
+                            <span aria-hidden="true">↻ </span>
+                        }
+                        @Time(item.Start) @item.Name
+                    </span>
+                }
+                @if (list.Count > MaxChips)
+                {
+                    <span class="more">+@(list.Count - MaxChips) lagi</span>
+                }
+            </div>
+        }
+    </div>
+}
+
+<div class="legend">
+    <span><i class="r"></i>Routine</span>
+    <span><i class="nr"></i>Non Routine</span>
+    <span>↻ agenda berulang</span>
+    @if (_yearView)
+    {
+        <span>Warna makin gelap = agenda makin banyak; titik oranye = ada Non Routine</span>
+    }
+    <span>Klik tanggal untuk membuka Daily Agenda</span>
+</div>
+
+@code {
+    private const int MaxChips = 3;
+    private static readonly CultureInfo Indonesian = CultureInfo.GetCultureInfo("id-ID");
+    private static readonly string[] DayNames = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+    private static readonly string[] DayLabels = ["S", "S", "R", "K", "J", "S", "M"];
+
+    private bool _yearView;
+    private DateOnly _anchor = new(Today.Year, Today.Month, 1);
+    private ILookup<DateOnly, AgendaItem> _byDate = Array.Empty<AgendaItem>().ToLookup(item => item.Date);
+    private int _loadVersion;
+
+    private static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
+
+    private string Title => _yearView
+        ? _anchor.Year.ToString(CultureInfo.InvariantCulture)
+        : _anchor.ToString("MMMM yyyy", Indonesian);
+
+    private IReadOnlyList<DateOnly> MonthDays
+    {
+        get
+        {
+            var offset = ((int)_anchor.DayOfWeek + 6) % 7;
+            var weeks = (int)Math.Ceiling((offset + DateTime.DaysInMonth(_anchor.Year, _anchor.Month)) / 7.0);
+            var start = _anchor.AddDays(-offset);
+            return Enumerable.Range(0, weeks * 7).Select(start.AddDays).ToArray();
+        }
+    }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private IReadOnlyList<AgendaItem> On(DateOnly date) => _byDate[date].ToArray();
+
+    private async Task LoadAsync()
+    {
+        var version = ++_loadVersion;
+        DateOnly from, to;
+        if (_yearView)
+        {
+            from = new DateOnly(_anchor.Year, 1, 1);
+            to = new DateOnly(_anchor.Year, 12, 31);
+        }
+        else
+        {
+            var days = MonthDays;
+            from = days[0];
+            to = days[^1];
+        }
+
+        try
+        {
+            var items = await Store.ForRangeAsync(from, to);
+            if (version == _loadVersion) _byDate = items.ToLookup(item => item.Date);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Agenda gagal dimuat dari database.", Severity.Error);
+        }
+    }
+
+    private Task MoveAsync(int step)
+    {
+        _anchor = _yearView ? new DateOnly(_anchor.Year + step, 1, 1) : _anchor.AddMonths(step);
+        return LoadAsync();
+    }
+
+    private Task TodayAsync()
+    {
+        _anchor = _yearView ? new DateOnly(Today.Year, 1, 1) : new DateOnly(Today.Year, Today.Month, 1);
+        return LoadAsync();
+    }
+
+    private Task SetViewAsync(bool year)
+    {
+        if (_yearView == year) return Task.CompletedTask;
+        _yearView = year;
+        _anchor = year ? new DateOnly(_anchor.Year, 1, 1) : new DateOnly(_anchor.Year, Today.Year == _anchor.Year ? Today.Month : 1, 1);
+        return LoadAsync();
+    }
+
+    private Task OpenMonthAsync(DateOnly month)
+    {
+        _yearView = false;
+        _anchor = month;
+        return LoadAsync();
+    }
+
+    private void OpenDay(DateOnly date) =>
+        Navigation.NavigateTo($"agenda?date={date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+
+    private void OnDayKey(KeyboardEventArgs args, DateOnly date)
+    {
+        if (args.Key is "Enter" or " ") OpenDay(date);
+    }
+
+    private async Task AddAsync()
+    {
+        var date = !_yearView && (_anchor.Year != Today.Year || _anchor.Month != Today.Month) ? _anchor : Today;
+        if (await Editor.AddAsync(date) is { } saved)
+        {
+            _anchor = _yearView ? new DateOnly(saved.Year, 1, 1) : new DateOnly(saved.Year, saved.Month, 1);
+            await LoadAsync();
+        }
+    }
+
+    private static string MonthName(DateOnly date) => Indonesian.DateTimeFormat.GetMonthName(date.Month);
+
+    private static string Time(TimeOnly time) => time.ToString("HH:mm", CultureInfo.InvariantCulture);
+
+    private static string DayLabel(DateOnly date, int count) =>
+        $"{date.ToString("dddd, d MMMM yyyy", Indonesian)}, {(count == 0 ? "tidak ada agenda" : $"{count} agenda")}";
+
+    private static string MiniCss(DateOnly date, IReadOnlyList<AgendaItem> items)
+    {
+        var level = items.Count switch { 0 => 0, <= 2 => 1, <= 5 => 2, _ => 3 };
+        return $"d{(level > 0 ? $" h{level}" : string.Empty)}" +
+            $"{(items.Any(item => !item.IsRoutine) ? " nrd" : string.Empty)}" +
+            $"{(date == Today ? " today" : string.Empty)}";
+    }
+}

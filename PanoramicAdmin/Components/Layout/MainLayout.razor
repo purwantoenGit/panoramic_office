@@ -76,7 +76,7 @@
 
     // Mode gelap baru didukung Main Dashboard dan Daily Agenda; halaman lain masih memakai warna terang.
     private bool SupportsDarkMode =>
-        Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/') is "" or "agenda";
+        Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/') is "" or "agenda" or "agenda/calendar";
 
     private bool IsDark => _darkMode && SupportsDarkMode;
 
