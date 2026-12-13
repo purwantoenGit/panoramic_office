@@ -181,4 +181,4 @@ button.pr-card-open::after { content: ""; position: absolute; inset: 0; z-index:
 .pr-layout.pr-dark { --agenda-nr: #ff9a56; --agenda-r: #a9bbff; --agenda-r-badge: #4a67c4; }
 
 /* Dialog Tambah/Edit Agenda: sudut membulat dan isi tidak keluar dari kartu dialog */
-.mud-dialog:has(.agenda-dlg) { overflow: hidden; border-radius: 20px; }
+.mud-dialog:has(.agenda-dlg), .mud-dialog:has(.meeting-dlg) { overflow: hidden; border-radius: 20px; }

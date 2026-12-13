@@ -37,6 +37,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<FeatureAvailabilityRecord> FeatureAvailabilityRecords => Set<FeatureAvailabilityRecord>();
     public DbSet<HardwareAvailabilityRecord> HardwareAvailabilityRecords => Set<HardwareAvailabilityRecord>();
     public DbSet<AgendaItem> Agenda => Set<AgendaItem>();
+    public DbSet<MeetingRoom> MeetingRooms => Set<MeetingRoom>();
     public DbSet<AgendaSeries> AgendaSeries => Set<AgendaSeries>();
     public DbSet<AgendaException> AgendaExceptions => Set<AgendaException>();
 
@@ -57,6 +58,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Ignore(item => item.SeriesId);
             entity.Ignore(item => item.OriginalDate);
             entity.Ignore(item => item.Rule);
+        });
+
+        modelBuilder.Entity<MeetingRoom>(entity =>
+        {
+            entity.ToTable("pano_master_meeting_room", "dbo");
+            entity.HasKey(room => room.Id);
+            entity.Property(room => room.Name).HasMaxLength(150).IsRequired();
+            entity.Property(room => room.Location).HasMaxLength(150).IsRequired();
+            entity.HasIndex(room => new { room.Name, room.Location })
+                .IsUnique().HasDatabaseName("UX_pano_master_meeting_room_Name_Location");
         });
 
         modelBuilder.Entity<AgendaSeries>(entity =>

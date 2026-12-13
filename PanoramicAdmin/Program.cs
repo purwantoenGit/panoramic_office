@@ -57,6 +57,7 @@ builder.Services.AddTransient<WhatsAppBotCommandRuleService>();
 builder.Services.AddSingleton<IUserService, InMemoryUserService>();
 builder.Services.AddTransient<AgendaStore>();
 builder.Services.AddScoped<AgendaEditor>();
+builder.Services.AddTransient<MeetingRoomStore>();
 builder.Services.AddTransient<UserListViewModel>();
 builder.Services.AddTransient<MasterProjectViewModel>();
 builder.Services.AddTransient<MasterCategoryProjectViewModel>();

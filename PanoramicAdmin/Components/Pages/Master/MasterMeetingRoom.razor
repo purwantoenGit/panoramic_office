@@ -1,0 +1,328 @@
+@page "/master-meeting-room"
+@using System.Net
+@using System.Text.RegularExpressions
+@using PanoramicAdmin.Components.Dialogs
+@using PanoramicAdmin.Models
+@using PanoramicAdmin.Services
+@inject MeetingRoomStore Store
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Lokasi Meeting | Panoramic Review</PageTitle>
+
+<div class="crumb">Master / Master Agenda</div>
+<div class="head">
+    <div>
+        <h1>Lokasi Meeting</h1>
+        <p>Kelola daftar ruang meeting dan lokasinya untuk Daily Agenda.</p>
+    </div>
+    <button type="button" class="add" @onclick="AddAsync" disabled="@(_loading || _error is not null)">
+        <MudIcon Icon="@Icons.Material.Filled.Add" />Tambah R. Meeting
+    </button>
+</div>
+
+<div class="stats">
+    <div class="stat" style="--c:#263c7f">
+        <span class="i"><MudIcon Icon="@Icons.Material.Outlined.MeetingRoom" /></span>
+        <div><b>@_rooms.Count</b><span>Total R. Meeting</span></div>
+    </div>
+    <div class="stat" style="--c:#0e7490">
+        <span class="i"><MudIcon Icon="@Icons.Material.Outlined.Place" /></span>
+        <div><b>@Locations.Count</b><span>Jumlah Lokasi</span></div>
+    </div>
+    <div class="stat" style="--c:#c2410c">
+        <span class="i"><MudIcon Icon="@Icons.Material.Outlined.EmojiEvents" /></span>
+        <div>
+            <b>@(TopLocation is { } top ? $"{top.Count} ruang" : "–")</b>
+            <span>Terbanyak: @(TopLocation?.Location ?? "–")</span>
+        </div>
+    </div>
+</div>
+
+<section class="panel">
+    <div class="tools">
+        <label class="search">
+            <MudIcon Icon="@Icons.Material.Outlined.Search" />
+            <input type="search" value="@_search" @oninput="OnSearch" placeholder="Cari ruang atau lokasi…"
+                   aria-label="Cari ruang atau lokasi" />
+        </label>
+        <div class="chips" role="group" aria-label="Filter lokasi">
+            <button type="button" class="@ChipCss(AllLocations)" aria-pressed="@(_filter == AllLocations)"
+                    @onclick="() => SetFilter(AllLocations)">Semua<b>@_rooms.Count</b></button>
+            @foreach (var location in Locations)
+            {
+                var name = location.Location;
+                <button type="button" class="@ChipCss(name)" aria-pressed="@(_filter == name)"
+                        @onclick="() => SetFilter(name)">@name<b>@location.Count</b></button>
+            }
+        </div>
+        <span class="count">@Filtered.Count dari @_rooms.Count ruang</span>
+    </div>
+
+    @if (_loading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        <div class="empty">Memuat daftar ruang meeting…</div>
+    }
+    else if (_error is not null)
+    {
+        <div class="empty">
+            <MudIcon Icon="@Icons.Material.Outlined.CloudOff" />
+            <b>Data tidak dapat dimuat</b>
+            @_error
+            <button type="button" class="retry" @onclick="LoadAsync">Coba lagi</button>
+        </div>
+    }
+    else
+    {
+        <div class="scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th class="@SortCss("no") no"><button type="button" @onclick='() => SortBy("no")'>No @Arrow("no")</button></th>
+                        <th class="@SortCss("name")"><button type="button" @onclick='() => SortBy("name")'>Nama R. Meeting @Arrow("name")</button></th>
+                        <th class="@SortCss("loc")"><button type="button" @onclick='() => SortBy("loc")'>Lokasi @Arrow("loc")</button></th>
+                        <th class="end">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Paged.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="4">
+                                <div class="empty">
+                                    <MudIcon Icon="@Icons.Material.Outlined.SearchOff" />
+                                    <b>@(_rooms.Count == 0 ? "Belum ada R. Meeting" : "Ruang tidak ditemukan")</b>
+                                    @(_rooms.Count == 0
+                                        ? "Tekan Tambah R. Meeting untuk membuat yang pertama."
+                                        : "Ubah kata kunci atau filter lokasi.")
+                                </div>
+                            </td>
+                        </tr>
+                    }
+
+                    @foreach (var room in Paged)
+                    {
+                        var color = ColorOf(room.Location);
+                        var confirming = _pendingDelete == room.Id;
+                        <tr class="@($"row{(confirming ? " confirming" : string.Empty)}")" @key="room.Id">
+                            <td class="no">@NumberOf(room).ToString("D2")</td>
+                            <td>
+                                <div class="name">
+                                    <span class="av" style="--c:@color" aria-hidden="true">@Initials(room.Name)</span>
+                                    @Highlight(room.Name)
+                                </div>
+                            </td>
+                            <td><span class="loc" style="--c:@color"><MudIcon Icon="@Icons.Material.Filled.Place" />@Highlight(room.Location)</span></td>
+                            <td>
+                                @if (confirming)
+                                {
+                                    <div class="acts keep confirm">
+                                        <span>Hapus "@room.Name"?</span>
+                                        <button type="button" class="y" @onclick="() => DeleteAsync(room.Id)">Ya, hapus</button>
+                                        <button type="button" @onclick="() => _pendingDelete = null">Batal</button>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="acts">
+                                        <button type="button" class="ib" title="Edit" aria-label="@($"Edit {room.Name}")"
+                                                @onclick="() => EditAsync(room)"><MudIcon Icon="@Icons.Material.Outlined.Edit" /></button>
+                                        <button type="button" class="ib del" title="Hapus" aria-label="@($"Hapus {room.Name}")"
+                                                @onclick="() => _pendingDelete = room.Id"><MudIcon Icon="@Icons.Material.Outlined.Delete" /></button>
+                                    </div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="foot">
+            <span>@(Filtered.Count == 0 ? string.Empty : $"Menampilkan {(_page - 1) * PageSize + 1}–{(_page - 1) * PageSize + Paged.Count} dari {Filtered.Count}")</span>
+            @if (PageCount > 1)
+            {
+                <div class="pg">
+                    @for (var number = 1; number <= PageCount; number++)
+                    {
+                        var target = number;
+                        <button type="button" class="@(target == _page ? "on" : string.Empty)" aria-label="@($"Halaman {target}")"
+                                aria-current="@(target == _page ? "page" : null)" @onclick="() => _page = target">@target</button>
+                    }
+                </div>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private const string AllLocations = "Semua";
+    private const int PageSize = 8;
+    private static readonly string[] Palette = ["#263c7f", "#0e7490", "#7c3aed", "#c2410c", "#15803d", "#be185d"];
+
+    private IReadOnlyList<MeetingRoom> _rooms = [];
+    private bool _loading = true;
+    private string? _error;
+    private string _search = string.Empty;
+    private string _filter = AllLocations;
+    private string _sortKey = "no";
+    private bool _sortDesc;
+    private int _page = 1;
+    private int? _pendingDelete;
+
+    private IReadOnlyList<(string Location, int Count)> Locations => _rooms
+        .GroupBy(room => room.Location, StringComparer.OrdinalIgnoreCase)
+        .Select(group => (group.First().Location, group.Count()))
+        .OrderBy(item => item.Item1, StringComparer.CurrentCultureIgnoreCase)
+        .ToList();
+
+    private (string Location, int Count)? TopLocation =>
+        Locations.Count == 0 ? null : Locations.OrderByDescending(item => item.Count).First();
+
+    private IReadOnlyList<MeetingRoom> Filtered
+    {
+        get
+        {
+            var query = _search.Trim();
+            var rows = _rooms.Where(room =>
+                (_filter == AllLocations || string.Equals(room.Location, _filter, StringComparison.OrdinalIgnoreCase)) &&
+                (query.Length == 0 ||
+                 room.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                 room.Location.Contains(query, StringComparison.OrdinalIgnoreCase)));
+
+            Func<MeetingRoom, object> key = _sortKey switch
+            {
+                "name" => room => room.Name.ToLowerInvariant(),
+                "loc" => room => room.Location.ToLowerInvariant(),
+                _ => room => NumberOf(room)
+            };
+            return (_sortDesc ? rows.OrderByDescending(key) : rows.OrderBy(key)).ToList();
+        }
+    }
+
+    private int PageCount => Math.Max(1, (int)Math.Ceiling(Filtered.Count / (double)PageSize));
+
+    private IReadOnlyList<MeetingRoom> Paged
+    {
+        get
+        {
+            if (_page > PageCount) _page = PageCount;
+            return Filtered.Skip((_page - 1) * PageSize).Take(PageSize).ToList();
+        }
+    }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _rooms = await Store.ListAsync();
+        }
+        catch (Exception)
+        {
+            _error = "Database tidak dapat dihubungi. Periksa koneksi SQL Server, lalu coba lagi.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private int NumberOf(MeetingRoom room) => _rooms.ToList().FindIndex(item => item.Id == room.Id) + 1;
+
+    private string ColorOf(string location)
+    {
+        var index = Locations.ToList().FindIndex(item => string.Equals(item.Location, location, StringComparison.OrdinalIgnoreCase));
+        return Palette[Math.Max(index, 0) % Palette.Length];
+    }
+
+    private void OnSearch(ChangeEventArgs args)
+    {
+        _search = args.Value?.ToString() ?? string.Empty;
+        _page = 1;
+    }
+
+    private void SetFilter(string location)
+    {
+        _filter = location;
+        _page = 1;
+    }
+
+    private void SortBy(string key)
+    {
+        _sortDesc = _sortKey == key && !_sortDesc;
+        _sortKey = key;
+    }
+
+    private string ChipCss(string location) => _filter == location ? "chip on" : "chip";
+
+    private string SortCss(string key) => _sortKey == key ? "s act" : "s";
+
+    private MarkupString Arrow(string key) =>
+        new(_sortKey == key ? (_sortDesc ? "<span class=\"ar\">↓</span>" : "<span class=\"ar\">↑</span>") : "<span class=\"ar\">↕</span>");
+
+    private static string Initials(string name) => string.Concat(name
+        .Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(word => char.ToUpperInvariant(word[0])));
+
+    private MarkupString Highlight(string text)
+    {
+        var query = _search.Trim();
+        var encoded = WebUtility.HtmlEncode(text);
+        if (query.Length == 0) return new(encoded);
+        var pattern = Regex.Escape(WebUtility.HtmlEncode(query));
+        return new(Regex.Replace(encoded, pattern, "<mark>$0</mark>", RegexOptions.IgnoreCase));
+    }
+
+    private Task AddAsync() => OpenAsync(null);
+
+    private Task EditAsync(MeetingRoom room) => OpenAsync(room);
+
+    private async Task OpenAsync(MeetingRoom? room)
+    {
+        var parameters = new DialogParameters<MeetingRoomDialog>
+        {
+            { dialog => dialog.Room, room },
+            { dialog => dialog.Locations, Locations.Select(item => item.Location).ToList() }
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, CloseOnEscapeKey = true };
+        var reference = await DialogService.ShowAsync<MeetingRoomDialog>(string.Empty, parameters, options);
+        var result = await reference.Result;
+        if (result is not { Canceled: false, Data: MeetingRoomInput input }) return;
+
+        try
+        {
+            if (await Store.SaveAsync(room?.Id ?? 0, input))
+            {
+                Snackbar.Add(room is null ? "R. Meeting ditambahkan." : "Perubahan disimpan.", Severity.Success);
+                await LoadAsync();
+            }
+            else
+            {
+                Snackbar.Add($"\"{input.Name}\" di lokasi \"{input.Location}\" sudah terdaftar.", Severity.Warning);
+            }
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("R. Meeting gagal disimpan. Coba lagi.", Severity.Error);
+        }
+    }
+
+    private async Task DeleteAsync(int id)
+    {
+        try
+        {
+            await Store.DeleteAsync(id);
+            _pendingDelete = null;
+            Snackbar.Add("R. Meeting dihapus.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("R. Meeting gagal dihapus. Coba lagi.", Severity.Error);
+        }
+    }
+}

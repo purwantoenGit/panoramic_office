@@ -1,0 +1,109 @@
+@using PanoramicAdmin.Models
+
+<MudDialog ContentClass="pa-0">
+    <DialogContent>
+        <div class="dlg meeting-dlg">
+            <header class="hd">
+                <span class="ic" aria-hidden="true"><MudIcon Icon="@Icons.Material.Outlined.MeetingRoom" /></span>
+                <div>
+                    <h2>@(Room is null ? "Tambah R. Meeting" : "Edit R. Meeting")</h2>
+                    <p>@(Room is null ? "Daftarkan ruang meeting baru" : Room.Name)</p>
+                </div>
+                <button type="button" class="x" aria-label="Tutup" @onclick="@(() => MudDialog.Cancel())">
+                    <MudIcon Icon="@Icons.Material.Filled.Close" />
+                </button>
+            </header>
+
+            <div class="bd">
+                <div class="fld">
+                    <span>Nama R. Meeting</span>
+                    <span class="in">
+                        <span class="av" aria-hidden="true">@Initials(_name)</span>
+                        <input @bind="_name" @bind:event="oninput" maxlength="150" placeholder="Contoh: Ruang Rapat Utama"
+                               aria-label="Nama R. Meeting" @onkeydown="OnKey" autofocus />
+                    </span>
+                </div>
+                <div class="fld">
+                    <span>Lokasi</span>
+                    <span class="in">
+                        <MudIcon Icon="@Icons.Material.Outlined.Place" />
+                        <input @bind="_location" @bind:event="oninput" maxlength="150" list="meeting-locations"
+                               placeholder="Contoh: Kantor Pusat Lt. 2" aria-label="Lokasi" @onkeydown="OnKey" />
+                        <datalist id="meeting-locations">
+                            @foreach (var location in Locations)
+                            {
+                                <option value="@location"></option>
+                            }
+                        </datalist>
+                    </span>
+                    @if (Locations.Count > 0)
+                    {
+                        <div class="sug" aria-label="Lokasi yang sudah ada">
+                            @foreach (var location in Locations.Take(6))
+                            {
+                                <button type="button" class="@(string.Equals(location, _location.Trim(), StringComparison.OrdinalIgnoreCase) ? "on" : string.Empty)"
+                                        @onclick="() => _location = location">@location</button>
+                            }
+                        </div>
+                    }
+                </div>
+
+                @if (_error is not null)
+                {
+                    <div class="err" role="alert"><MudIcon Icon="@Icons.Material.Outlined.ErrorOutline" />@_error</div>
+                }
+            </div>
+
+            <footer class="ft">
+                <button type="button" class="b" @onclick="@(() => MudDialog.Cancel())">Batal</button>
+                <button type="button" class="b p" @onclick="Save">@(Room is null ? "Simpan R. Meeting" : "Simpan Perubahan")</button>
+            </footer>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    /// <summary>Ruang yang diedit; null untuk ruang baru.</summary>
+    [Parameter] public MeetingRoom? Room { get; set; }
+
+    /// <summary>Lokasi yang sudah ada, untuk saran pengisian.</summary>
+    [Parameter] public IReadOnlyList<string> Locations { get; set; } = [];
+
+    private string _name = string.Empty;
+    private string _location = string.Empty;
+    private string? _error;
+
+    protected override void OnInitialized()
+    {
+        _name = Room?.Name ?? string.Empty;
+        _location = Room?.Location ?? string.Empty;
+    }
+
+    private void OnKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter") Save();
+    }
+
+    private static string Initials(string name)
+    {
+        var letters = string.Concat(name
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(word => char.ToUpperInvariant(word[0])));
+        return letters.Length == 0 ? "?" : letters;
+    }
+
+    private void Save()
+    {
+        var name = _name.Trim();
+        var location = _location.Trim();
+        if (name.Length == 0 || location.Length == 0)
+        {
+            _error = "Nama R. Meeting dan lokasi wajib diisi.";
+            return;
+        }
+
+        MudDialog.Close(DialogResult.Ok(new MeetingRoomInput(name, location)));
+    }
+}

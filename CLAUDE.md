@@ -52,6 +52,10 @@ Timeline; kolom Organizer, jam, jenis (Routine / Non Routine), nama, audience, l
 - Edit/Hapus agenda berulang menanyakan cakupan: hanya ini, ini dan seterusnya, atau semua. Alur dialog ada di `Services/AgendaEditor.cs`.
 - Skrip tabel: `Database/Scripts/Create_AgendaSeries.sql` (harus dijalankan di database kantor).
 
+### Master Agenda > Lokasi Meeting
+- Halaman `/master-meeting-room` (`Components/Pages/Master/MasterMeetingRoom.razor`), tabel `pano_master_meeting_room` (No, Nama R. Meeting, Lokasi), tambah/edit lewat `MeetingRoomDialog`, hapus konfirmasi di baris. Skrip: `Database/Scripts/Create_MasterMeetingRoom.sql`.
+- Belum tersambung ke form Daily Agenda (kolom Lokasi agenda masih teks bebas).
+
 ## Data sementara
 - `Services/DummyProductMetrics.cs` dan `Services/DummyProductLinks.cs`: contoh, hanya tampil di Development.
 - Agenda sudah tersimpan di database (`Services/AgendaStore.cs`); tidak lagi di memori.
