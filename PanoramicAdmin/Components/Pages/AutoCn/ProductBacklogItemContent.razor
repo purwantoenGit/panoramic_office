@@ -9,7 +9,7 @@
 <div class="page-heading">
     <div>
         <MudText Typo="Typo.overline" Class="scrum-eyebrow">
-            DIGITAL INITIATIVE / @(Initiative == ScrumInitiative.Omp ? "OMP" : "SMART REFUELING")
+            DIGITAL INITIATIVE / @ScrumInitiative.GetLabel(Initiative)
         </MudText>
         <MudText Typo="Typo.h4" Class="page-title">Product Backlog Item</MudText>
         <MudText Typo="Typo.body2" Class="page-subtitle">
@@ -340,7 +340,7 @@
     [Parameter] public EventCallback<int> NavigateToSprint { get; set; }
     [Parameter] public string Initiative { get; set; } = ScrumInitiative.SmartRefueling;
 
-    private string ScrumPath => Initiative == ScrumInitiative.Omp ? "/omp-scrum-project" : "/scrum-project";
+    private string ScrumPath => ScrumInitiative.GetScrumPath(Initiative);
 
     private string GetScrumPath(int productBacklogItemId) =>
         $"{ScrumPath}?productBacklogItemId={productBacklogItemId}";

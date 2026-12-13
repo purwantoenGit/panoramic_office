@@ -168,13 +168,53 @@ public static class ScrumProductBacklogCatalog
         ["Rendah", "Sedang", "Tinggi"];
 }
 
+public sealed record ScrumInitiativeInfo(string Code, string Label, string Slug);
+
 public static class ScrumInitiative
 {
     public const string SmartRefueling = "SMARE";
     public const string Omp = "OMP";
 
+    /// <summary>Produk Digital Initiative selain Smart Refueling dan OMP: (kode, label, slug rute).</summary>
+    public static IReadOnlyList<ScrumInitiativeInfo> OtherProducts { get; } =
+    [
+        new("OPA", "OPA", "opa"),
+        new("MH02", "MH02", "mh02"),
+        new("OBSMS", "OBSMS", "obsms"),
+        new("MIR", "MIR", "mir"),
+        new("CAS", "CAS", "cas"),
+        new("TRANSMAN", "TRANSMAN", "transman"),
+        new("IFLASH", "IFLASH", "iflash"),
+        new("H2D", "H2D", "h2d"),
+        new("RDOZER", "REMOTE DOZER", "remote-dozer"),
+        new("DTWIN", "D.TWIN", "d-twin"),
+        new("CCTV", "CCTV", "cctv"),
+        new("COMPVIS", "COMPVISION", "compvision")
+    ];
+
+    public static IReadOnlyList<string> AllCodes { get; } =
+        [SmartRefueling, Omp, .. OtherProducts.Select(product => product.Code)];
+
     public static bool IsSupported(string? initiative) =>
-        initiative is SmartRefueling or Omp;
+        initiative is not null && AllCodes.Contains(initiative);
+
+    public static ScrumInitiativeInfo? FindBySlug(string? slug) =>
+        OtherProducts.FirstOrDefault(product =>
+            string.Equals(product.Slug, slug, StringComparison.OrdinalIgnoreCase));
+
+    public static string GetLabel(string initiative) => initiative switch
+    {
+        SmartRefueling => "SMART REFUELING",
+        Omp => "OMP",
+        _ => OtherProducts.FirstOrDefault(product => product.Code == initiative)?.Label ?? initiative
+    };
+
+    public static string GetScrumPath(string initiative) => initiative switch
+    {
+        SmartRefueling => "/scrum-project",
+        Omp => "/omp-scrum-project",
+        _ => $"/scrum-monitoring/{OtherProducts.FirstOrDefault(product => product.Code == initiative)?.Slug}"
+    };
 
     public static string GetProductBacklogItemCode(string initiative, int id) =>
         $"PBI-{initiative}-{id:000}";

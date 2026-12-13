@@ -1,5 +1,6 @@
 @page "/scrum-project"
 @page "/omp-scrum-project"
+@page "/scrum-monitoring/{ProductSlug}"
 @implements IDisposable
 @using PanoramicAdmin.Components.Dialogs
 @using PanoramicAdmin.Models
@@ -419,13 +420,15 @@ else
     [SupplyParameterFromQuery(Name = "productBacklogItemId")]
     public int? ProductBacklogItemId { get; set; }
 
+    [Parameter] public string? ProductSlug { get; set; }
+
     private string Initiative =>
-        Navigation.ToBaseRelativePath(Navigation.Uri)
+        ScrumInitiative.FindBySlug(ProductSlug)?.Code ??
+        (Navigation.ToBaseRelativePath(Navigation.Uri)
             .StartsWith("omp-scrum-project", StringComparison.OrdinalIgnoreCase)
             ? ScrumInitiative.Omp
-            : ScrumInitiative.SmartRefueling;
-    private string InitiativeLabel =>
-        Initiative == ScrumInitiative.Omp ? "OMP" : "SMART REFUELING";
+            : ScrumInitiative.SmartRefueling);
+    private string InitiativeLabel => ScrumInitiative.GetLabel(Initiative);
 
     protected override void OnInitialized()
     {
