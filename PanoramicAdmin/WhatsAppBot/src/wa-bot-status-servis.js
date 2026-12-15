@@ -240,6 +240,12 @@ function formatClock(value) {
     return match ? `${match[1]}:${match[2]}` : null;
 }
 
+/** Tanggal dan jam ("14/12 21:00") dari nilai tanggal-jam; null bila tidak ada jam. */
+function formatDateClock(value) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(String(value ?? '').trim());
+    return match ? `${match[3]}/${match[2]} ${match[4]}:${match[5]}` : null;
+}
+
 /** True bila `value` terbaca pada atau setelah `reference`; tanpa salah satunya dianggap tidak memenuhi. */
 function onOrAfter(value, reference) {
     const toStamp = (input) => /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.exec(String(input ?? '').trim())?.[0].replace(' ', 'T');
@@ -254,12 +260,15 @@ function onOrAfter(value, reference) {
  */
 function buildStatusServisView(result) {
     const units = (Array.isArray(result.units) ? result.units : []).map((unit) => {
-        const washing = formatClock(unit.washingAt);
-        const tyre = formatClock(unit.tyreAt);
-        const wsIn = formatClock(unit.wsInAt);
+        // Unit plan servis kemarin: setiap jam tahapan disertai tanggal ("14/12 21:00").
+        const carryover = unit.isCarryover === true;
+        const stageTime = carryover ? formatDateClock : formatClock;
+        const washing = stageTime(unit.washingAt);
+        const tyre = stageTime(unit.tyreAt);
+        const wsIn = stageTime(unit.wsInAt);
         // RFU IN / RFU OUT yang terbaca sebelum WS IN (atau tanpa WS IN) dikosongkan.
-        const rfuIn = onOrAfter(unit.rfuInAt, unit.wsInAt) ? formatClock(unit.rfuInAt) : null;
-        const rfuOut = onOrAfter(unit.rfuOutAt, unit.wsInAt) ? formatClock(unit.rfuOutAt) : null;
+        const rfuIn = onOrAfter(unit.rfuInAt, unit.wsInAt) ? stageTime(unit.rfuInAt) : null;
+        const rfuOut = onOrAfter(unit.rfuOutAt, unit.wsInAt) ? stageTime(unit.rfuOutAt) : null;
         const reachedLaterStage = Boolean(tyre || wsIn || rfuIn || rfuOut);
         const rfu = pickLatestRfu(unit);
         const lastLocation = String(unit.lastLocation ?? '').trim();
@@ -273,9 +282,14 @@ function buildStatusServisView(result) {
             status = 'washing';
         }
 
+        const planClock = formatClock(unit.planStartTime);
+        const planDate = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(unit.planStartDate ?? ''));
+        const plan = carryover && planDate && planClock ? `${planDate[3]}/${planDate[2]} ${planClock}` : planClock;
+
         return {
             equipNo: unit.equipNo || '-',
-            plan: formatClock(unit.planStartTime),
+            carryover,
+            plan,
             washing,
             // Terbaca di tahap berikutnya tanpa pernah terbaca di Washing berarti belum dicuci.
             notWashed: !washing && reachedLaterStage,
@@ -288,22 +302,27 @@ function buildStatusServisView(result) {
             rfuIn,
             rfuOut,
             lastLocation: lastLocation || null,
-            lastSeen: lastLocation ? formatClock(unit.lastSeen) : null,
+            lastSeen: lastLocation ? stageTime(unit.lastSeen) : null,
             status
         };
     });
 
-    const count = (status) => units.filter((unit) => unit.status === status).length;
+    // Unit hari ini lebih dulu, lalu sisa kemarin; ringkasan (counts) hanya untuk unit hari ini.
+    const todayUnits = units.filter((unit) => !unit.carryover);
+    const carryoverUnits = units.filter((unit) => unit.carryover);
+    const count = (status) => todayUnits.filter((unit) => unit.status === status).length;
     return {
         district: result.district || '-',
         dateLabel: formatLongDate(result.date),
-        units,
+        units: [...todayUnits, ...carryoverUnits],
+        todayCount: todayUnits.length,
+        carryoverCount: carryoverUnits.length,
         counts: {
             selesai: count('selesai'),
             bay: count('bay'),
             washing: count('washing'),
             belum: count('belum'),
-            notWashed: units.filter((unit) => unit.notWashed).length
+            notWashed: todayUnits.filter((unit) => unit.notWashed).length
         }
     };
 }
@@ -313,7 +332,7 @@ function formatStatusServisMessages(result, maxLength = 3500) {
     const lines = [
         '📡 *Status berdasarkan RFID*',
         `🔧 *STATUS SERVIS · ${view.district}*`,
-        `📅 ${view.dateLabel} · ${view.units.length} unit`,
+        `📅 ${view.dateLabel} · ${view.todayCount} unit${view.carryoverCount ? ` + ${view.carryoverCount} sisa kemarin` : ''}`,
         ''
     ];
 
@@ -323,6 +342,10 @@ function formatStatusServisMessages(result, maxLength = 3500) {
     }
 
     view.units.forEach((unit, index) => {
+        if (unit.carryover && !view.units[index - 1]?.carryover) {
+            lines.push('🕘 *UNIT PLAN SERVIS KEMARIN (belum selesai)*', '');
+        }
+
         lines.push(`*${index + 1}. ${unit.equipNo}* · Plan ${unit.plan ?? '-'}`);
         lines.push(unit.notWashed ? '⚠️ Washing: Belum Dicuci!' : textStage('Washing', unit.washing));
         // Tyre hanya ditampilkan bila unit memang terbaca masuk ke Tyre.
@@ -362,11 +385,17 @@ function createStatusServisCaption(view, command) {
     const { counts } = view;
     const lines = [
         `🔧 *STATUS SERVIS · ${view.district}* · ${view.dateLabel}`,
-        `${view.units.length} unit: ✅ ${counts.selesai} selesai · 🔧 ${counts.bay} di bay · ` +
+        `${view.todayCount} unit: ✅ ${counts.selesai} selesai · 🔧 ${counts.bay} di bay · ` +
             `🚿 ${counts.washing} washing · ⏳ ${counts.belum} belum mulai`
     ];
 
-    const notWashed = view.units.filter((unit) => unit.notWashed).map((unit) => unit.equipNo);
+    if (view.carryoverCount > 0) {
+        const names = view.units.filter((unit) => unit.carryover).map((unit) => unit.equipNo);
+        const shown = names.length > 12 ? `${names.slice(0, 12).join(', ')}, +${names.length - 12} lagi` : names.join(', ');
+        lines.push(`🕘 Sisa plan servis kemarin (belum selesai): *${shown}*`);
+    }
+
+    const notWashed = view.units.filter((unit) => !unit.carryover && unit.notWashed).map((unit) => unit.equipNo);
     if (notWashed.length > 0) {
         const names = notWashed.length > 12 ? `${notWashed.slice(0, 12).join(', ')}, +${notWashed.length - 12} lagi` : notWashed.join(', ');
         lines.push(`⚠️ Belum dicuci: *${names}*`);

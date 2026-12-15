@@ -272,6 +272,34 @@ test('builds a status per unit and a summary count shared by text and image', ()
     assert.equal(view.units[1].rfuEstimateWas, '13 Dec 15:30');
 });
 
+test('lists unfinished units planned yesterday separately after today\'s units', () => {
+    const result = {
+        ...sampleResult,
+        units: [
+            { equipNo: 'DT1111', isCarryover: true, planStartDate: '2026-12-12T00:00:00.000Z', planStartTime: '20:00:00',
+              washingAt: '2026-12-12T21:00:00.000Z', wsInAt: '2026-12-12T22:00:00.000Z',
+              lastLocation: 'BAYS 2 LUAR', lastSeen: '2026-12-13T01:20:00.000Z' },
+            ...sampleResult.units
+        ]
+    };
+    const view = buildStatusServisView(result);
+
+    assert.equal(view.todayCount, 4);
+    assert.equal(view.carryoverCount, 1);
+    assert.deepEqual(view.counts, { selesai: 1, bay: 1, washing: 1, belum: 1, notWashed: 1 });
+    assert.equal(view.units.at(-1).equipNo, 'DT1111');
+    assert.equal(view.units.at(-1).plan, '12/12 20:00');
+    assert.equal(view.units.at(-1).lastSeen, '13/12 01:20');
+    assert.equal(view.units.at(-1).washing, '12/12 21:00');
+    assert.equal(view.units.at(-1).wsIn, '12/12 22:00');
+    assert.equal(view.units[0].wsIn, '07:30');
+
+    const text = formatStatusServisMessages(result).join('\n');
+    assert.ok(text.includes('UNIT PLAN SERVIS KEMARIN'));
+    assert.ok(text.indexOf('DT6045') < text.indexOf('UNIT PLAN SERVIS KEMARIN'));
+    assert.ok(createStatusServisCaption(view, { district: 'SMMS', day: 'today' }).includes('Sisa plan servis kemarin (belum selesai): *DT1111*'));
+});
+
 test('writes a short caption with the summary, unsorted names and the detail command', () => {
     const view = buildStatusServisView(sampleResult);
     const caption = createStatusServisCaption(view, { district: 'SMMS', day: 'today' });

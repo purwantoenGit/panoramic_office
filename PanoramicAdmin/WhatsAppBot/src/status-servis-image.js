@@ -78,6 +78,7 @@ function createStatusServisHtml(view, updatedClock) {
   .bad { color: #b91c1c; font-weight: 700; }
   .est { color: #263c7f; }
   .was { text-decoration: line-through; color: #9aa3b5; }
+  tr.carry td { background: #fff4d6; color: #92400e; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 7px 10px; border-top: 2px solid #f7c400; }
   .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
   .p-done { background: #dcfce7; color: #166534; }
   .p-bay { background: #fef3c7; color: #92400e; }
@@ -93,15 +94,15 @@ function createStatusServisHtml(view, updatedClock) {
       <div class="t">Status berdasarkan RFID</div>
       <div class="h">STATUS SERVIS · ${escapeHtml(view.district)}</div>
     </div>
-    <div class="d">${escapeHtml(view.dateLabel)}<br>${view.units.length} unit · diperbarui ${escapeHtml(updatedClock)}</div>
+    <div class="d">${escapeHtml(view.dateLabel)}<br>${view.todayCount} unit${view.carryoverCount ? ` + ${view.carryoverCount} sisa kemarin` : ''} · diperbarui ${escapeHtml(updatedClock)}</div>
   </div>
   <div class="chips">${chips}</div>
   <table>
     <thead>
-      <tr><th>Unit</th><th>Washing</th><th>WS IN</th><th>Est. RFU</th><th>RFU IN</th><th>RFU OUT</th><th>RFID Last</th><th>Status</th></tr>
+      <tr><th>Unit</th><th>Washing</th><th>Tyre</th><th>WS IN</th><th>Est. RFU</th><th>RFU IN</th><th>RFU OUT</th><th>RFID Last</th><th>Status</th></tr>
     </thead>
     <tbody>
-${view.units.map(renderRow).join('\n')}
+${view.units.map((unit, index) => (unit.carryover && !view.units[index - 1]?.carryover ? renderCarryoverHeader() : '') + renderRow(unit)).join('\n')}
     </tbody>
   </table>
   <div class="foot"><span>Jam = pembacaan RFID pertama hari ini · RFID Last = pembacaan terbaru</span><span>Panoramic Review</span></div>
@@ -110,12 +111,19 @@ ${view.units.map(renderRow).join('\n')}
 </html>`;
 }
 
+function renderCarryoverHeader() {
+    return '      <tr class="carry"><td colspan="9">Unit plan servis kemarin · belum selesai (RFID terakhir masih di Bays)</td></tr>\n';
+}
+
 function renderRow(unit) {
     const washing = unit.notWashed
         ? '<td class="bad">Belum dicuci!</td>'
         : unit.washing
-            ? `<td class="t ok">${escapeHtml(unit.washing)}${unit.tyre ? `<span class="sub">Tyre IN ${escapeHtml(unit.tyre)}</span>` : ''}</td>`
+            ? `<td class="t ok">${escapeHtml(unit.washing)}</td>`
             : '<td class="none">–</td>';
+    const tyre = unit.tyre
+        ? `<td class="t ok">${escapeHtml(unit.tyre)}<span class="sub">Tyre</span></td>`
+        : '<td class="none">–</td>';
     const wsIn = unit.wsIn
         ? `<td class="t ok">${escapeHtml(unit.wsIn)}${unit.wsBay ? `<span class="sub">${escapeHtml(formatBay(unit.wsBay))}</span>` : ''}</td>`
         : '<td class="none">–</td>';
@@ -130,6 +138,7 @@ function renderRow(unit) {
     return `      <tr>
         <td><span class="unit">${escapeHtml(unit.equipNo)}</span><span class="plan">Plan ${escapeHtml(unit.plan ?? '-')}</span></td>
         ${washing}
+        ${tyre}
         ${wsIn}
         ${estimate}
         ${clockCell(unit.rfuIn)}
