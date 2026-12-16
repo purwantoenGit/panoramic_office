@@ -1,0 +1,136 @@
+@using PanoramicAdmin.Models
+
+<MudDialog ContentClass="pa-0">
+    <DialogContent>
+        <div class="dlg room-dlg">
+            <header class="hd">
+                <span class="ic" aria-hidden="true"><MudIcon Icon="@Icons.Material.Outlined.MeetingRoom" /></span>
+                <div>
+                    <h2>Pilih Lokasi</h2>
+                    <p>Ruang dari Master Agenda &gt; Lokasi Meeting</p>
+                </div>
+                <button type="button" class="x" aria-label="Tutup" @onclick="@(() => MudDialog.Cancel())">
+                    <MudIcon Icon="@Icons.Material.Filled.Close" />
+                </button>
+            </header>
+
+            <div class="bd">
+                <div class="top">
+                    <span class="in">
+                        <MudIcon Icon="@Icons.Material.Outlined.Search" />
+                        <input aria-label="Cari ruang" placeholder="Cari ruang…" autocomplete="off" autofocus
+                               @bind="_search" @bind:event="oninput" />
+                    </span>
+                    <button type="button" class="@($"online{(_online ? " on" : string.Empty)}")" aria-pressed="@_online"
+                            @onclick="() => _online = !_online">
+                        <MudIcon Icon="@Icons.Material.Outlined.Link" /> Online / tautan
+                    </button>
+                </div>
+
+                @if (_online)
+                {
+                    <div class="manual">
+                        <span class="in">
+                            <MudIcon Icon="@Icons.Material.Outlined.Place" />
+                            <input aria-label="Tautan atau lokasi lain" maxlength="150" autocomplete="off"
+                                   placeholder="Tempel tautan rapat atau tulis lokasi lain"
+                                   @bind="_manual" @bind:event="oninput" @onkeydown="OnManualKey" />
+                        </span>
+                        <button type="button" class="b p" disabled="@string.IsNullOrWhiteSpace(_manual)" @onclick="UseManual">Gunakan</button>
+                    </div>
+                }
+
+                <div class="list">
+                    @foreach (var group in Groups)
+                    {
+                        <div class="grp">
+                            <h4>@group.Key</h4>
+                            <div class="tiles">
+                                @foreach (var room in group)
+                                {
+                                    var on = RoomLabel(room) == _current;
+                                    <button type="button" class="@($"tile{(on ? " on" : string.Empty)}")" aria-pressed="@on"
+                                            @onclick="() => Pick(room)">
+                                        <b>@room.Name</b>
+                                        @if (!string.IsNullOrWhiteSpace(room.Location))
+                                        {
+                                            <small>@room.Location</small>
+                                        }
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    }
+
+                    @if (Rooms.Count == 0)
+                    {
+                        <p class="empty">Belum ada ruang di Master Agenda &gt; Lokasi Meeting. Gunakan "Online / tautan" untuk mengisi lokasi manual.</p>
+                    }
+                    else if (!Groups.Any())
+                    {
+                        <p class="empty">Tidak ada ruang yang cocok.</p>
+                    }
+                </div>
+            </div>
+
+            <footer class="ft">
+                @if (_current.Length > 0)
+                {
+                    <button type="button" class="b clear" @onclick="Clear">Kosongkan lokasi</button>
+                }
+                <button type="button" class="b" @onclick="@(() => MudDialog.Cancel())">Batal</button>
+            </footer>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter] public IReadOnlyList<MeetingRoom> Rooms { get; set; } = [];
+
+    /// <summary>Lokasi agenda saat ini (teks tersimpan), untuk menandai kotak terpilih.</summary>
+    [Parameter] public string Current { get; set; } = string.Empty;
+
+    private string _current = string.Empty;
+    private string _search = string.Empty;
+    private string _manual = string.Empty;
+    private bool _online;
+
+    private IEnumerable<IGrouping<string, MeetingRoom>> Groups => Rooms
+        .Where(room => string.IsNullOrWhiteSpace(_search)
+            || room.Name.Contains(_search, StringComparison.OrdinalIgnoreCase)
+            || room.Location.Contains(_search, StringComparison.OrdinalIgnoreCase))
+        .GroupBy(room => string.IsNullOrWhiteSpace(room.Location) ? "Lainnya" : room.Location)
+        .OrderBy(group => group.Key.Contains("Panoramic", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+        .ThenBy(group => group.Key, StringComparer.OrdinalIgnoreCase);
+
+    public static string RoomLabel(MeetingRoom room) =>
+        string.IsNullOrWhiteSpace(room.Location) ? room.Name : $"{room.Name} - {room.Location}";
+
+    protected override void OnInitialized()
+    {
+        _current = Current.Trim();
+        // Lokasi lama yang bukan ruang master (mis. tautan) dibuka langsung di isian manual.
+        if (_current.Length > 0 && !Rooms.Any(room => RoomLabel(room) == _current))
+        {
+            _online = true;
+            _manual = _current;
+        }
+    }
+
+    private void Pick(MeetingRoom room) => MudDialog.Close(DialogResult.Ok(RoomLabel(room)));
+
+    private void Clear() => MudDialog.Close(DialogResult.Ok(string.Empty));
+
+    private void UseManual()
+    {
+        if (!string.IsNullOrWhiteSpace(_manual)) MudDialog.Close(DialogResult.Ok(_manual.Trim()));
+    }
+
+    private void OnManualKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter") UseManual();
+    }
+}

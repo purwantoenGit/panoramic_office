@@ -1,0 +1,42 @@
+.dlg { --card: var(--mud-palette-surface, #fff); --text: var(--mud-palette-text-primary, #1c2742); --muted: var(--mud-palette-text-secondary, #6a7590); --line: var(--mud-palette-lines-default, #e3e7f0); --soft: var(--mud-palette-background-gray, #f5f7fb); --navy: #263c7f; --blue: #3455c7; --yellow: #f7c400; color: var(--text); background: var(--card); }
+button { font: inherit; cursor: pointer; }
+.dlg ::deep .mud-icon-root { width: 18px; height: 18px; font-size: 18px; flex: none; }
+
+.hd { position: relative; display: flex; align-items: center; gap: 14px; padding: 20px 24px; color: #fff; background: linear-gradient(135deg, #1a477e, #263c7f 60%, #3455c7); }
+.hd::after { content: ""; position: absolute; left: 24px; bottom: 0; width: 46px; height: 4px; border-radius: 4px 4px 0 0; background: var(--yellow); }
+.hd .ic { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: #ffffff26; }
+.hd .ic ::deep .mud-icon-root { width: 22px; height: 22px; font-size: 22px; }
+.hd h2 { margin: 0; font-size: 1.1rem; font-weight: 700; letter-spacing: -.02em; }
+.hd p { margin: 2px 0 0; font-size: .78rem; opacity: .8; }
+.hd .x { display: grid; place-items: center; width: 32px; height: 32px; margin-left: auto; border: 0; border-radius: 50%; background: #ffffff20; color: #fff; }
+.hd .x:hover { background: #ffffff38; }
+
+.bd { display: grid; gap: 14px; padding: 20px 24px; }
+.top, .manual { display: flex; gap: 8px; }
+.in { display: flex; flex: 1; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); color: var(--muted); }
+.in:focus-within { border-color: var(--blue); background: var(--card); box-shadow: 0 0 0 4px #3455c722; }
+.in input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: .88rem; font-weight: 600; }
+.online { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border: 1px dashed var(--muted); border-radius: 12px; background: transparent; color: var(--navy); font-size: .8rem; font-weight: 700; white-space: nowrap; }
+.online:hover { background: var(--soft); }
+.online.on { border-style: solid; border-color: var(--blue); background: color-mix(in srgb, var(--blue) 9%, var(--card)); }
+
+.list { display: grid; gap: 16px; max-height: 340px; padding-right: 4px; overflow-y: auto; }
+.grp h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; color: var(--navy); font-size: .74rem; font-weight: 800; }
+.grp h4::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tile { position: relative; display: grid; align-content: center; gap: 2px; min-height: 58px; padding: 10px 12px; border: 2px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text); text-align: left; }
+.tile b { padding-right: 18px; font-size: .84rem; }
+.tile small { color: var(--muted); font-size: .7rem; }
+.tile:hover { border-color: #aab6dc; background: var(--soft); }
+.tile.on { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 9%, var(--card)); }
+.tile.on::after { content: "✓"; position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--blue); color: #fff; font-size: .7rem; }
+.empty { margin: 0; color: var(--muted); font-size: .82rem; }
+
+.ft { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 24px; border-top: 1px solid var(--line); background: var(--soft); }
+.b { height: 40px; padding: 0 22px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text); font-size: .84rem; font-weight: 700; }
+.b:hover { border-color: var(--muted); }
+.b.clear { margin-right: auto; color: #dc2626; }
+.b.p { border: 0; color: #fff; background: linear-gradient(135deg, #3455c7, #263c7f); box-shadow: 0 10px 22px -10px #263c7f; }
+.b.p:disabled { opacity: .5; cursor: default; }
+
+@media (max-width: 600px) { .tiles { grid-template-columns: repeat(2, 1fr); } }

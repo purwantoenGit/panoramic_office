@@ -1,0 +1,109 @@
+@using PanoramicAdmin.Models
+
+<MudDialog ContentClass="pa-0">
+    <DialogContent>
+        <div class="dlg meeting-dlg">
+            <header class="hd">
+                <span class="ic" aria-hidden="true"><MudIcon Icon="@Icons.Material.Outlined.Groups" /></span>
+                <div>
+                    <h2>@(Item is null ? "Tambah Audience" : "Edit Audience")</h2>
+                    <p>@(Item is null ? "Daftarkan audience agenda baru" : Item.Name)</p>
+                </div>
+                <button type="button" class="x" aria-label="Tutup" @onclick="@(() => MudDialog.Cancel())">
+                    <MudIcon Icon="@Icons.Material.Filled.Close" />
+                </button>
+            </header>
+
+            <div class="bd">
+                <div class="fld">
+                    <span>Nama Audience</span>
+                    <span class="in">
+                        <span class="av" aria-hidden="true">@Initials(_name)</span>
+                        <input @bind="_name" @bind:event="oninput" maxlength="100" placeholder="Contoh: Tim Produksi"
+                               aria-label="Nama Audience" @onkeydown="OnKey" autofocus />
+                    </span>
+                </div>
+                <div class="fld">
+                    <span>Asal</span>
+                    <span class="in">
+                        <MudIcon Icon="@Icons.Material.Outlined.Business" />
+                        <input @bind="_origin" @bind:event="oninput" maxlength="150" list="audience-origins"
+                               placeholder="Contoh: Departemen Produksi" aria-label="Asal audience" @onkeydown="OnKey" />
+                        <datalist id="audience-origins">
+                            @foreach (var origin in Origins)
+                            {
+                                <option value="@origin"></option>
+                            }
+                        </datalist>
+                    </span>
+                    @if (Origins.Count > 0)
+                    {
+                        <div class="sug" aria-label="Asal yang sudah ada">
+                            @foreach (var origin in Origins.Take(6))
+                            {
+                                <button type="button" class="@(string.Equals(origin, _origin.Trim(), StringComparison.OrdinalIgnoreCase) ? "on" : string.Empty)"
+                                        @onclick="() => _origin = origin">@origin</button>
+                            }
+                        </div>
+                    }
+                </div>
+
+                @if (_error is not null)
+                {
+                    <div class="err" role="alert"><MudIcon Icon="@Icons.Material.Outlined.ErrorOutline" />@_error</div>
+                }
+            </div>
+
+            <footer class="ft">
+                <button type="button" class="b" @onclick="@(() => MudDialog.Cancel())">Batal</button>
+                <button type="button" class="b p" @onclick="Save">@(Item is null ? "Simpan Audience" : "Simpan Perubahan")</button>
+            </footer>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    /// <summary>Audience yang diedit; null untuk audience baru.</summary>
+    [Parameter] public Audience? Item { get; set; }
+
+    /// <summary>Asal yang sudah ada, untuk saran pengisian.</summary>
+    [Parameter] public IReadOnlyList<string> Origins { get; set; } = [];
+
+    private string _name = string.Empty;
+    private string _origin = string.Empty;
+    private string? _error;
+
+    protected override void OnInitialized()
+    {
+        _name = Item?.Name ?? string.Empty;
+        _origin = Item?.Origin ?? string.Empty;
+    }
+
+    private void OnKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter") Save();
+    }
+
+    private static string Initials(string name)
+    {
+        var letters = string.Concat(name
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(word => char.ToUpperInvariant(word[0])));
+        return letters.Length == 0 ? "?" : letters;
+    }
+
+    private void Save()
+    {
+        var name = _name.Trim();
+        var origin = _origin.Trim();
+        if (name.Length == 0 || origin.Length == 0)
+        {
+            _error = "Nama audience dan asal wajib diisi.";
+            return;
+        }
+
+        MudDialog.Close(DialogResult.Ok(new AudienceInput(name, origin)));
+    }
+}

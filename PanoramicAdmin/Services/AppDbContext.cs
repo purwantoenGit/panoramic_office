@@ -38,6 +38,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<HardwareAvailabilityRecord> HardwareAvailabilityRecords => Set<HardwareAvailabilityRecord>();
     public DbSet<AgendaItem> Agenda => Set<AgendaItem>();
     public DbSet<MeetingRoom> MeetingRooms => Set<MeetingRoom>();
+    public DbSet<Organizer> Organizers => Set<Organizer>();
+    public DbSet<Audience> Audiences => Set<Audience>();
     public DbSet<AgendaSeries> AgendaSeries => Set<AgendaSeries>();
     public DbSet<AgendaException> AgendaExceptions => Set<AgendaException>();
 
@@ -68,6 +70,26 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(room => room.Location).HasMaxLength(150).IsRequired();
             entity.HasIndex(room => new { room.Name, room.Location })
                 .IsUnique().HasDatabaseName("UX_pano_master_meeting_room_Name_Location");
+        });
+
+        modelBuilder.Entity<Organizer>(entity =>
+        {
+            entity.ToTable("pano_master_organizer", "dbo");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Name).HasMaxLength(100).IsRequired();
+            entity.Property(item => item.Origin).HasMaxLength(150).IsRequired();
+            entity.HasIndex(item => new { item.Name, item.Origin })
+                .IsUnique().HasDatabaseName("UX_pano_master_organizer_Name_Origin");
+        });
+
+        modelBuilder.Entity<Audience>(entity =>
+        {
+            entity.ToTable("pano_master_audience", "dbo");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Name).HasMaxLength(100).IsRequired();
+            entity.Property(item => item.Origin).HasMaxLength(150).IsRequired();
+            entity.HasIndex(item => new { item.Name, item.Origin })
+                .IsUnique().HasDatabaseName("UX_pano_master_audience_Name_Origin");
         });
 
         modelBuilder.Entity<AgendaSeries>(entity =>

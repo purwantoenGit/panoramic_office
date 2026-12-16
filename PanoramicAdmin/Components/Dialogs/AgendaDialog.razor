@@ -1,5 +1,10 @@
 @using System.Globalization
 @using PanoramicAdmin.Models
+@using PanoramicAdmin.Services
+@inject MeetingRoomStore RoomStore
+@inject OrganizerStore OrganizerStore
+@inject AudienceStore AudienceStore
+@inject IDialogService DialogService
 
 <MudDialog ContentClass="pa-0">
     <DialogContent>
@@ -17,7 +22,8 @@
 
             <div class="bd">
                 <section class="sec">
-                    <input class="title-in" aria-label="Nama agenda" placeholder="Nama agenda" maxlength="150"
+                    <label class="lbl" for="agenda-name">Nama agenda <span class="req" aria-hidden="true">*</span></label>
+                    <input id="agenda-name" class="title-in" placeholder="Tulis nama agenda di sini…" maxlength="150"
                            @bind="_name" @bind:event="oninput" />
                 </section>
 
@@ -83,22 +89,52 @@
                 <section class="sec">
                     <div class="lbl">Detail</div>
                     <div class="grid2">
-                        <label class="fld">
+                        <div class="fld org">
                             <span>Organizer</span>
                             <span class="in">
                                 <span class="av" aria-hidden="true">@Initials(_organizer)</span>
-                                <input @bind="_organizer" @bind:event="oninput" maxlength="100" placeholder="Nama organizer" />
+                                <input @bind="_organizer" @bind:event="oninput" maxlength="100" autocomplete="off"
+                                       role="combobox" aria-expanded="@(_orgOpen && OrganizerMatches.Count > 0)" aria-autocomplete="list"
+                                       placeholder="Pilih atau ketik nama organizer" aria-label="Organizer"
+                                       @onfocus="() => _orgOpen = true" @onfocusout="() => _orgOpen = false"
+                                       @onkeydown="OnOrganizerKey" />
                             </span>
-                        </label>
-                        <label class="fld">
+                            @if (_orgOpen && OrganizerMatches.Count > 0)
+                            {
+                                <ul class="org-list" role="listbox" aria-label="Organizer dari Master Organizer">
+                                    @foreach (var option in OrganizerMatches)
+                                    {
+                                        <li role="option" aria-selected="@(option.Name == _organizer.Trim())"
+                                            @onmousedown="() => PickOrganizer(option)" @onmousedown:preventDefault="true">
+                                            <span class="av" aria-hidden="true">@Initials(option.Name)</span>
+                                            <b>@option.Name</b>
+                                            <small>@option.Origin</small>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        </div>
+                        <div class="fld">
                             <span>Lokasi</span>
-                            <span class="in">
+                            <button type="button" class="in loc-trigger" aria-haspopup="dialog" @onclick="OpenRoomPicker">
                                 <MudIcon Icon="@Icons.Material.Outlined.Place" />
-                                <input @bind="_location" @bind:event="oninput" maxlength="150" placeholder="Ruang atau tautan rapat" />
-                            </span>
-                        </label>
+                                @if (string.IsNullOrWhiteSpace(_location))
+                                {
+                                    <span class="ph">Pilih ruang meeting</span>
+                                }
+                                else if (SelectedRoom is { } picked)
+                                {
+                                    <span class="val">@picked.Name @if (!string.IsNullOrWhiteSpace(picked.Location)) { <small>· @picked.Location</small> }</span>
+                                }
+                                else
+                                {
+                                    <span class="val">@_location</span>
+                                }
+                                <MudIcon Icon="@Icons.Material.Filled.ExpandMore" />
+                            </button>
+                        </div>
                     </div>
-                    <div class="fld">
+                    <div class="fld org">
                         <span>Audience</span>
                         <div class="chips">
                             @foreach (var audience in _audience)
@@ -109,10 +145,26 @@
                                     </button>
                                 </span>
                             }
-                            <input aria-label="Tambah audience" placeholder="@(_audience.Count == 0 ? "Ketik audience lalu tekan Enter" : "Tambah…")"
-                                   maxlength="100" value="@_audienceInput" @oninput="OnAudienceInput"
-                                   @onkeydown="OnAudienceKey" @onblur="CommitAudience" />
+                            <input aria-label="Tambah audience" placeholder="@(_audience.Count == 0 ? "Pilih atau ketik audience, lalu Enter" : "Tambah…")"
+                                   maxlength="100" value="@_audienceInput" @oninput="OnAudienceInput" autocomplete="off"
+                                   role="combobox" aria-expanded="@(_audOpen && AudienceMatches.Count > 0)" aria-autocomplete="list"
+                                   @onfocus="() => _audOpen = true"
+                                   @onkeydown="OnAudienceKey" @onblur="OnAudienceBlur" />
                         </div>
+                        @if (_audOpen && AudienceMatches.Count > 0)
+                        {
+                            <ul class="org-list" role="listbox" aria-label="Audience dari Master Audience">
+                                @foreach (var option in AudienceMatches)
+                                {
+                                    <li role="option" aria-selected="false"
+                                        @onmousedown="() => PickAudience(option)" @onmousedown:preventDefault="true">
+                                        <span class="av" aria-hidden="true">@Initials(option.Name)</span>
+                                        <b>@option.Name</b>
+                                        <small>@option.Origin</small>
+                                    </li>
+                                }
+                            </ul>
+                        }
                     </div>
                 </section>
 
@@ -276,6 +328,81 @@
     private readonly List<string> _audience = [];
     private string _audienceInput = string.Empty;
     private string _location = string.Empty;
+    private IReadOnlyList<MeetingRoom> _rooms = [];
+    private IReadOnlyList<Organizer> _organizers = [];
+    private bool _orgOpen;
+    private IReadOnlyList<Audience> _audiences = [];
+    private bool _audOpen;
+
+    /// <summary>Saran dari Master Audience yang cocok dengan ketikan dan belum dipilih; ketikan di luar daftar tetap diterima.</summary>
+    private IReadOnlyList<Audience> AudienceMatches
+    {
+        get
+        {
+            var query = _audienceInput.Trim();
+            return _audiences
+                .Where(item => !_audience.Contains(item.Name, StringComparer.OrdinalIgnoreCase)
+                    && (query.Length == 0
+                        || item.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+                        || item.Origin.Contains(query, StringComparison.OrdinalIgnoreCase)))
+                .Take(8)
+                .ToList();
+        }
+    }
+
+    private void PickAudience(Audience item)
+    {
+        AddAudience(item.Name);
+        _audienceInput = string.Empty;
+    }
+
+    private void OnAudienceBlur()
+    {
+        _audOpen = false;
+        CommitAudience();
+    }
+
+    /// <summary>Saran dari Master Organizer yang cocok dengan ketikan; ketikan di luar daftar tetap diterima.</summary>
+    private IReadOnlyList<Organizer> OrganizerMatches
+    {
+        get
+        {
+            var query = _organizer.Trim();
+            return _organizers
+                .Where(item => query.Length == 0
+                    || item.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+                    || item.Origin.Contains(query, StringComparison.OrdinalIgnoreCase))
+                .Take(8)
+                .ToList();
+        }
+    }
+
+    private void PickOrganizer(Organizer item)
+    {
+        _organizer = item.Name;
+        _orgOpen = false;
+    }
+
+    private void OnOrganizerKey(KeyboardEventArgs args)
+    {
+        if (args.Key is "Escape" or "Tab") _orgOpen = false;
+        else _orgOpen = true;
+    }
+
+    private MeetingRoom? SelectedRoom => _rooms.FirstOrDefault(room => RoomPickerDialog.RoomLabel(room) == _location.Trim());
+
+    private async Task OpenRoomPicker()
+    {
+        var parameters = new DialogParameters<RoomPickerDialog>
+        {
+            { dialog => dialog.Rooms, _rooms },
+            { dialog => dialog.Current, _location }
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true };
+        var reference = await DialogService.ShowAsync<RoomPickerDialog>(string.Empty, parameters, options);
+        var result = await reference.Result;
+        if (result is { Canceled: false, Data: string picked }) _location = picked;
+    }
     private string? _error;
 
     private string _frequency = None;
@@ -378,7 +505,40 @@
             ? AgendaRecurrence.Describe(start, rule)
             : null;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            // Saran lokasi dari Master Agenda > Lokasi Meeting; bila gagal dimuat, field tetap bisa diisi bebas.
+            _rooms = (await RoomStore.ListAsync()).ToList();
+        }
+        catch (Exception)
+        {
+            _rooms = [];
+        }
+
+        try
+        {
+            _organizers = (await OrganizerStore.ListAsync()).ToList();
+        }
+        catch (Exception)
+        {
+            _organizers = [];
+        }
+
+        try
+        {
+            _audiences = (await AudienceStore.ListAsync()).ToList();
+        }
+        catch (Exception)
+        {
+            _audiences = [];
+        }
+
+        InitializeFields();
+    }
+
+    private void InitializeFields()
     {
         _organizer = Item.Organizer;
         _isRoutine = Item.IsRoutine;
@@ -458,6 +618,7 @@
 
     private void OnAudienceKey(KeyboardEventArgs args)
     {
+        _audOpen = args.Key is not ("Escape" or "Tab");
         if (args.Key == "Enter")
         {
             CommitAudience();

@@ -54,7 +54,15 @@ Timeline; kolom Organizer, jam, jenis (Routine / Non Routine), nama, audience, l
 
 ### Master Agenda > Lokasi Meeting
 - Halaman `/master-meeting-room` (`Components/Pages/Master/MasterMeetingRoom.razor`), tabel `pano_master_meeting_room` (No, Nama R. Meeting, Lokasi), tambah/edit lewat `MeetingRoomDialog`, hapus konfirmasi di baris. Skrip: `Database/Scripts/Create_MasterMeetingRoom.sql`.
-- Belum tersambung ke form Daily Agenda (kolom Lokasi agenda masih teks bebas).
+- Tersambung ke form Daily Agenda: field Lokasi membuka popup `RoomPickerDialog` berisi kotak ruang yang dikelompokkan per Lokasi (ada pencarian). Nilai tersimpan "Nama - Lokasi"; tombol "Online / tautan" untuk isian bebas (mis. tautan rapat).
+
+### Master Agenda > Master Organizer
+- Halaman `/master-organizer` (`Components/Pages/Master/MasterOrganizer.razor`), tabel `pano_master_organizer` (No, Nama Organizer, Asal), tambah/edit lewat `OrganizerDialog`, hapus konfirmasi di baris. Skrip: `Database/Scripts/Create_MasterOrganizer.sql` (harus dijalankan di database kantor).
+- Tersambung ke form Daily Agenda: field Organizer menampilkan daftar saran (nama + asal) dari tabel ini saat diklik/diketik, dan tetap boleh diisi nama lain di luar daftar. Yang tersimpan hanya nama.
+
+### Master Agenda > Master Audience
+- Sama bentuknya dengan Master Organizer: halaman `/master-audience` (`MasterAudience.razor`), tabel `pano_master_audience` (No, Nama Audience, Asal), `AudienceDialog`, `AudienceStore`. Skrip: `Database/Scripts/Create_MasterAudience.sql` (harus dijalankan di database kantor).
+- Tersambung ke form Daily Agenda: field Audience (chip) menampilkan saran dari tabel ini, bisa dipilih atau diketik bebas lalu Enter/koma.
 
 ## Data sementara
 - `Services/DummyProductMetrics.cs` dan `Services/DummyProductLinks.cs`: contoh, hanya tampil di Development.

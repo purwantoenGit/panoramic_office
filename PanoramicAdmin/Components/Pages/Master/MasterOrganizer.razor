@@ -1,0 +1,316 @@
+@page "/master-organizer"
+@using System.Net
+@using System.Text.RegularExpressions
+@using PanoramicAdmin.Components.Dialogs
+@using PanoramicAdmin.Models
+@using PanoramicAdmin.Services
+@inject OrganizerStore Store
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Master Organizer | Panoramic Review</PageTitle>
+
+<div class="crumb">Master / Master Agenda</div>
+<div class="head">
+    <div>
+        <h1>Master Organizer</h1>
+        <p>Kelola daftar organizer agenda dan asalnya untuk Daily Agenda.</p>
+    </div>
+    <button type="button" class="add" @onclick="AddAsync" disabled="@(_loading || _error is not null)">
+        <MudIcon Icon="@Icons.Material.Filled.Add" />Tambah Organizer
+    </button>
+</div>
+
+<div class="stats">
+    <div class="stat" style="--c:#263c7f">
+        <span class="i"><MudIcon Icon="@Icons.Material.Outlined.Badge" /></span>
+        <div><b>@_items.Count</b><span>Total Organizer</span></div>
+    </div>
+    <div class="stat" style="--c:#0e7490">
+        <span class="i"><MudIcon Icon="@Icons.Material.Outlined.Business" /></span>
+        <div><b>@Origins.Count</b><span>Jumlah Asal</span></div>
+    </div>
+</div>
+
+<section class="panel">
+    <div class="tools">
+        <label class="search">
+            <MudIcon Icon="@Icons.Material.Outlined.Search" />
+            <input type="search" value="@_search" @oninput="OnSearch" placeholder="Cari organizer atau asal…"
+                   aria-label="Cari organizer atau asal" />
+        </label>
+        <div class="chips" role="group" aria-label="Filter asal">
+            <button type="button" class="@ChipCss(AllOrigins)" aria-pressed="@(_filter == AllOrigins)"
+                    @onclick="() => SetFilter(AllOrigins)">Semua<b>@_items.Count</b></button>
+            @foreach (var origin in Origins)
+            {
+                var name = origin.Origin;
+                <button type="button" class="@ChipCss(name)" aria-pressed="@(_filter == name)"
+                        @onclick="() => SetFilter(name)">@name<b>@origin.Count</b></button>
+            }
+        </div>
+        <span class="count">@Filtered.Count dari @_items.Count organizer</span>
+    </div>
+
+    @if (_loading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        <div class="empty">Memuat daftar organizer…</div>
+    }
+    else if (_error is not null)
+    {
+        <div class="empty">
+            <MudIcon Icon="@Icons.Material.Outlined.CloudOff" />
+            <b>Data tidak dapat dimuat</b>
+            @_error
+            <button type="button" class="retry" @onclick="LoadAsync">Coba lagi</button>
+        </div>
+    }
+    else
+    {
+        <div class="scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th class="@SortCss("no") no"><button type="button" @onclick='() => SortBy("no")'>No @Arrow("no")</button></th>
+                        <th class="@SortCss("name")"><button type="button" @onclick='() => SortBy("name")'>Nama Organizer @Arrow("name")</button></th>
+                        <th class="@SortCss("origin")"><button type="button" @onclick='() => SortBy("origin")'>Asal @Arrow("origin")</button></th>
+                        <th class="end">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Paged.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="4">
+                                <div class="empty">
+                                    <MudIcon Icon="@Icons.Material.Outlined.SearchOff" />
+                                    <b>@(_items.Count == 0 ? "Belum ada Organizer" : "Organizer tidak ditemukan")</b>
+                                    @(_items.Count == 0
+                                        ? "Tekan Tambah Organizer untuk membuat yang pertama."
+                                        : "Ubah kata kunci atau filter asal.")
+                                </div>
+                            </td>
+                        </tr>
+                    }
+
+                    @foreach (var item in Paged)
+                    {
+                        var color = ColorOf(item.Origin);
+                        var confirming = _pendingDelete == item.Id;
+                        <tr class="@($"row{(confirming ? " confirming" : string.Empty)}")" @key="item.Id">
+                            <td class="no">@NumberOf(item).ToString("D2")</td>
+                            <td>
+                                <div class="name">
+                                    <span class="av" style="--c:@color" aria-hidden="true">@Initials(item.Name)</span>
+                                    @Highlight(item.Name)
+                                </div>
+                            </td>
+                            <td><span class="loc" style="--c:@color"><MudIcon Icon="@Icons.Material.Filled.Business" />@Highlight(item.Origin)</span></td>
+                            <td>
+                                @if (confirming)
+                                {
+                                    <div class="acts keep confirm">
+                                        <span>Hapus "@item.Name"?</span>
+                                        <button type="button" class="y" @onclick="() => DeleteAsync(item.Id)">Ya, hapus</button>
+                                        <button type="button" @onclick="() => _pendingDelete = null">Batal</button>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="acts">
+                                        <button type="button" class="ib" title="Edit" aria-label="@($"Edit {item.Name}")"
+                                                @onclick="() => OpenAsync(item)"><MudIcon Icon="@Icons.Material.Outlined.Edit" /></button>
+                                        <button type="button" class="ib del" title="Hapus" aria-label="@($"Hapus {item.Name}")"
+                                                @onclick="() => _pendingDelete = item.Id"><MudIcon Icon="@Icons.Material.Outlined.Delete" /></button>
+                                    </div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="foot">
+            <span>@(Filtered.Count == 0 ? string.Empty : $"Menampilkan {(_page - 1) * PageSize + 1}–{(_page - 1) * PageSize + Paged.Count} dari {Filtered.Count}")</span>
+            @if (PageCount > 1)
+            {
+                <div class="pg">
+                    @for (var number = 1; number <= PageCount; number++)
+                    {
+                        var target = number;
+                        <button type="button" class="@(target == _page ? "on" : string.Empty)" aria-label="@($"Halaman {target}")"
+                                aria-current="@(target == _page ? "page" : null)" @onclick="() => _page = target">@target</button>
+                    }
+                </div>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private const string AllOrigins = "Semua";
+    private const int PageSize = 8;
+    private static readonly string[] Palette = ["#263c7f", "#0e7490", "#7c3aed", "#c2410c", "#15803d", "#be185d"];
+
+    private IReadOnlyList<Organizer> _items = [];
+    private bool _loading = true;
+    private string? _error;
+    private string _search = string.Empty;
+    private string _filter = AllOrigins;
+    private string _sortKey = "no";
+    private bool _sortDesc;
+    private int _page = 1;
+    private int? _pendingDelete;
+
+    private IReadOnlyList<(string Origin, int Count)> Origins => _items
+        .GroupBy(item => item.Origin, StringComparer.OrdinalIgnoreCase)
+        .Select(group => (group.First().Origin, group.Count()))
+        .OrderBy(item => item.Item1, StringComparer.CurrentCultureIgnoreCase)
+        .ToList();
+
+    private IReadOnlyList<Organizer> Filtered
+    {
+        get
+        {
+            var query = _search.Trim();
+            var rows = _items.Where(item =>
+                (_filter == AllOrigins || string.Equals(item.Origin, _filter, StringComparison.OrdinalIgnoreCase)) &&
+                (query.Length == 0 ||
+                 item.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                 item.Origin.Contains(query, StringComparison.OrdinalIgnoreCase)));
+
+            Func<Organizer, object> key = _sortKey switch
+            {
+                "name" => item => item.Name.ToLowerInvariant(),
+                "origin" => item => item.Origin.ToLowerInvariant(),
+                _ => item => NumberOf(item)
+            };
+            return (_sortDesc ? rows.OrderByDescending(key) : rows.OrderBy(key)).ToList();
+        }
+    }
+
+    private int PageCount => Math.Max(1, (int)Math.Ceiling(Filtered.Count / (double)PageSize));
+
+    private IReadOnlyList<Organizer> Paged
+    {
+        get
+        {
+            if (_page > PageCount) _page = PageCount;
+            return Filtered.Skip((_page - 1) * PageSize).Take(PageSize).ToList();
+        }
+    }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _items = await Store.ListAsync();
+        }
+        catch (Exception)
+        {
+            _error = "Database tidak dapat dihubungi. Periksa koneksi SQL Server, lalu coba lagi.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private int NumberOf(Organizer item) => _items.ToList().FindIndex(other => other.Id == item.Id) + 1;
+
+    private string ColorOf(string origin)
+    {
+        var index = Origins.ToList().FindIndex(item => string.Equals(item.Origin, origin, StringComparison.OrdinalIgnoreCase));
+        return Palette[Math.Max(index, 0) % Palette.Length];
+    }
+
+    private void OnSearch(ChangeEventArgs args)
+    {
+        _search = args.Value?.ToString() ?? string.Empty;
+        _page = 1;
+    }
+
+    private void SetFilter(string origin)
+    {
+        _filter = origin;
+        _page = 1;
+    }
+
+    private void SortBy(string key)
+    {
+        _sortDesc = _sortKey == key && !_sortDesc;
+        _sortKey = key;
+    }
+
+    private string ChipCss(string origin) => _filter == origin ? "chip on" : "chip";
+
+    private string SortCss(string key) => _sortKey == key ? "s act" : "s";
+
+    private MarkupString Arrow(string key) =>
+        new(_sortKey == key ? (_sortDesc ? "<span class=\"ar\">↓</span>" : "<span class=\"ar\">↑</span>") : "<span class=\"ar\">↕</span>");
+
+    private static string Initials(string name) => string.Concat(name
+        .Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(word => char.ToUpperInvariant(word[0])));
+
+    private MarkupString Highlight(string text)
+    {
+        var query = _search.Trim();
+        var encoded = WebUtility.HtmlEncode(text);
+        if (query.Length == 0) return new(encoded);
+        var pattern = Regex.Escape(WebUtility.HtmlEncode(query));
+        return new(Regex.Replace(encoded, pattern, "<mark>$0</mark>", RegexOptions.IgnoreCase));
+    }
+
+    private Task AddAsync() => OpenAsync(null);
+
+    private async Task OpenAsync(Organizer? item)
+    {
+        var parameters = new DialogParameters<OrganizerDialog>
+        {
+            { dialog => dialog.Item, item },
+            { dialog => dialog.Origins, Origins.Select(origin => origin.Origin).ToList() }
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, CloseOnEscapeKey = true };
+        var reference = await DialogService.ShowAsync<OrganizerDialog>(string.Empty, parameters, options);
+        var result = await reference.Result;
+        if (result is not { Canceled: false, Data: OrganizerInput input }) return;
+
+        try
+        {
+            if (await Store.SaveAsync(item?.Id ?? 0, input))
+            {
+                Snackbar.Add(item is null ? "Organizer ditambahkan." : "Perubahan disimpan.", Severity.Success);
+                await LoadAsync();
+            }
+            else
+            {
+                Snackbar.Add($"\"{input.Name}\" dari \"{input.Origin}\" sudah terdaftar.", Severity.Warning);
+            }
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Organizer gagal disimpan. Coba lagi.", Severity.Error);
+        }
+    }
+
+    private async Task DeleteAsync(int id)
+    {
+        try
+        {
+            await Store.DeleteAsync(id);
+            _pendingDelete = null;
+            Snackbar.Add("Organizer dihapus.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Organizer gagal dihapus. Coba lagi.", Severity.Error);
+        }
+    }
+}
