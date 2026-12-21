@@ -1,31 +1,56 @@
 ﻿<script type="module" src="@Assets["Components/Layout/ReconnectModal.razor.js"]"></script>
 
-<dialog id="components-reconnect-modal" data-nosnippet>
+<dialog id="components-reconnect-modal" data-nosnippet aria-live="assertive">
     <div class="components-reconnect-container">
-        <div class="components-rejoining-animation" aria-hidden="true">
-            <div></div>
-            <div></div>
+        <span class="rc-chip"><span class="rc-chip-text"></span></span>
+
+        <div class="rc-sig" aria-hidden="true">
+            <i></i><i></i><i></i>
+            <div class="rc-core">
+                <svg class="rc-wifi" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0" /><path d="M5.5 12.8a10 10 0 0 1 13 0" /><path d="M9 16.5a5 5 0 0 1 6 0" /></svg>
+                <svg class="rc-off" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5.5 12.8a10 10 0 0 1 13 0M9 16.5a5 5 0 0 1 6 0M3 3l18 18" /></svg>
+                <svg class="rc-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12" /></svg>
+                <svg class="rc-tick" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+            </div>
         </div>
+
+        <h3 class="components-reconnect-first-attempt-visible components-reconnect-repeated-attempt-visible">Koneksi terputus</h3>
+        <h3 class="components-reconnect-failed-visible">Server belum dapat dijangkau</h3>
+        <h3 class="components-pause-visible">Sesi dijeda</h3>
+        <h3 class="components-resume-failed-visible">Sesi gagal dilanjutkan</h3>
+        <h3 class="rc-ok-visible">Kembali online</h3>
+
         <p class="components-reconnect-first-attempt-visible">
-            Rejoining the server...
+            Tenang, pekerjaan Anda aman. Kami sedang mencoba menyambung kembali ke server.
         </p>
         <p class="components-reconnect-repeated-attempt-visible">
-            Rejoin failed... trying again in <span id="components-seconds-to-next-attempt"></span> seconds.
+            Percobaan sebelumnya gagal. Mencoba lagi dalam <b id="components-seconds-to-next-attempt"></b> detik.
         </p>
         <p class="components-reconnect-failed-visible">
-            Failed to rejoin.<br />Please retry or reload the page.
+            Semua percobaan otomatis gagal. Periksa jaringan atau VPN kantor, lalu coba lagi.
         </p>
-        <button id="components-reconnect-button" class="components-reconnect-failed-visible">
-            Retry
-        </button>
         <p class="components-pause-visible">
-            The session has been paused by the server.
+            Sesi dijeda oleh server. Lanjutkan untuk meneruskan pekerjaan Anda.
         </p>
         <p class="components-resume-failed-visible">
-            Failed to resume the session.<br />Please retry or reload the page.
+            Sesi tidak dapat dilanjutkan. Coba lagi atau muat ulang halaman.
         </p>
-        <button id="components-resume-button" class="components-pause-visible components-resume-failed-visible">
-            Resume
-        </button>
+        <p class="rc-ok-visible">Koneksi pulih. Anda dapat melanjutkan pekerjaan.</p>
+
+        <div class="rc-meter components-reconnect-first-attempt-visible components-reconnect-repeated-attempt-visible" aria-hidden="true"><span></span></div>
+        <div class="rc-meta components-reconnect-first-attempt-visible components-reconnect-repeated-attempt-visible">
+            <span>Percobaan <b id="rc-attempt">1</b></span>
+            <span>Otomatis, tanpa perlu menunggu</span>
+        </div>
+
+        <div class="rc-tip components-reconnect-failed-visible">
+            <b>Cek cepat:</b> pastikan Wi-Fi/LAN aktif dan VPN kantor tersambung.
+        </div>
+
+        <div class="rc-acts">
+            <button type="button" id="components-reload-button" class="rc-ghost">Muat ulang</button>
+            <button type="button" id="components-reconnect-button" class="rc-main components-reconnect-failed-visible">Coba lagi</button>
+            <button type="button" id="components-resume-button" class="rc-main components-pause-visible components-resume-failed-visible">Lanjutkan</button>
+        </div>
     </div>
 </dialog>

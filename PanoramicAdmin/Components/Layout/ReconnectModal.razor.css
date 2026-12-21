@@ -1,157 +1,272 @@
+/* Elemen per kondisi: disembunyikan, lalu ditampilkan sesuai kelas yang dipasang Blazor pada dialog */
 .components-reconnect-first-attempt-visible,
 .components-reconnect-repeated-attempt-visible,
 .components-reconnect-failed-visible,
 .components-pause-visible,
 .components-resume-failed-visible,
-.components-rejoining-animation {
+.rc-ok-visible,
+.rc-tip {
     display: none;
 }
 
 #components-reconnect-modal.components-reconnect-show .components-reconnect-first-attempt-visible,
-#components-reconnect-modal.components-reconnect-show .components-rejoining-animation,
+#components-reconnect-modal.components-reconnect-retrying .components-reconnect-repeated-attempt-visible,
+#components-reconnect-modal.components-reconnect-failed .components-reconnect-failed-visible,
 #components-reconnect-modal.components-reconnect-paused .components-pause-visible,
 #components-reconnect-modal.components-reconnect-resume-failed .components-resume-failed-visible,
-#components-reconnect-modal.components-reconnect-retrying,
-#components-reconnect-modal.components-reconnect-retrying .components-reconnect-repeated-attempt-visible,
-#components-reconnect-modal.components-reconnect-retrying .components-rejoining-animation,
-#components-reconnect-modal.components-reconnect-failed,
-#components-reconnect-modal.components-reconnect-failed .components-reconnect-failed-visible {
+#components-reconnect-modal.rc-ok .rc-ok-visible {
     display: block;
 }
 
+#components-reconnect-modal.components-reconnect-failed .rc-tip { display: block; }
+#components-reconnect-modal.rc-ok .components-reconnect-first-attempt-visible,
+#components-reconnect-modal.rc-ok .components-reconnect-repeated-attempt-visible,
+#components-reconnect-modal.rc-ok .rc-acts { display: none; }
 
+/* Kartu */
 #components-reconnect-modal {
-    background-color: white;
-    width: 20rem;
-    margin: 20vh auto;
-    padding: 2rem;
+    --ac: #f7c400;
+    position: fixed;
+    inset: 0;
+    width: min(420px, calc(100vw - 32px));
+    margin: auto;
+    padding: 34px 30px 24px;
     border: 0;
-    border-radius: 0.5rem;
-    box-shadow: 0 3px 6px 2px rgba(0, 0, 0, 0.3);
+    border-radius: 24px;
+    background: #fff;
+    color: #1c2742;
+    box-shadow: 0 30px 80px -20px #0a1a40;
+    overflow: hidden;
     opacity: 0;
-    transition: display 0.5s allow-discrete, overlay 0.5s allow-discrete;
-    animation: components-reconnect-modal-fadeOutOpacity 0.5s both;
-    &[open]
-
-{
-    animation: components-reconnect-modal-slideUp 1.5s cubic-bezier(.05, .89, .25, 1.02) 0.3s, components-reconnect-modal-fadeInOpacity 0.5s ease-in-out 0.3s;
-    animation-fill-mode: both;
+    transition: display .3s allow-discrete, overlay .3s allow-discrete;
+    animation: rc-fade-out .3s both;
 }
 
+#components-reconnect-modal[open] {
+    animation: rc-up .4s cubic-bezier(.2, .9, .3, 1.2) both;
+}
+
+#components-reconnect-modal.components-reconnect-failed,
+#components-reconnect-modal.components-reconnect-resume-failed { --ac: #d93b3b; }
+#components-reconnect-modal.components-reconnect-paused { --ac: #3d5bb5; }
+#components-reconnect-modal.rc-ok { --ac: #1e9e5a; }
+
+#components-reconnect-modal::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 5px;
+    background: var(--ac);
+    transition: background .3s;
 }
 
 #components-reconnect-modal::backdrop {
-    background-color: rgba(0, 0, 0, 0.4);
-    animation: components-reconnect-modal-fadeInOpacity 0.5s ease-in-out;
-    opacity: 1;
-}
-
-@keyframes components-reconnect-modal-slideUp {
-    0% {
-        transform: translateY(30px) scale(0.95);
-    }
-
-    100% {
-        transform: translateY(0);
-    }
-}
-
-@keyframes components-reconnect-modal-fadeInOpacity {
-    0% {
-        opacity: 0;
-    }
-
-    100% {
-        opacity: 1;
-    }
-}
-
-@keyframes components-reconnect-modal-fadeOutOpacity {
-    0% {
-        opacity: 1;
-    }
-
-    100% {
-        opacity: 0;
-    }
+    background: rgba(16, 45, 89, .45);
+    backdrop-filter: blur(7px) saturate(.8);
+    animation: rc-fade-in .3s both;
 }
 
 .components-reconnect-container {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 1rem;
-}
-
-#components-reconnect-modal p {
-    margin: 0;
     text-align: center;
 }
 
-#components-reconnect-modal button {
-    border: 0;
-    background-color: #6b9ed2;
-    color: white;
-    padding: 4px 24px;
-    border-radius: 4px;
+/* Penanda status */
+.rc-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 14px;
+    padding: 3px 11px;
+    border-radius: 99px;
+    background: color-mix(in srgb, var(--ac) 16%, #fff);
+    color: #5c4a00;
+    font-size: .68rem;
+    font-weight: 800;
+    letter-spacing: .06em;
+    text-transform: uppercase;
 }
 
-    #components-reconnect-modal button:hover {
-        background-color: #3b6ea2;
-    }
+.rc-chip::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ac);
+    animation: rc-pulse 1s infinite;
+}
 
-    #components-reconnect-modal button:active {
-        background-color: #6b9ed2;
-    }
+.rc-chip-text::after { content: "Menyambungkan ulang"; }
+#components-reconnect-modal.components-reconnect-failed .rc-chip-text::after { content: "Tidak tersambung"; }
+#components-reconnect-modal.components-reconnect-resume-failed .rc-chip-text::after { content: "Gagal melanjutkan"; }
+#components-reconnect-modal.components-reconnect-paused .rc-chip-text::after { content: "Sesi dijeda"; }
+#components-reconnect-modal.rc-ok .rc-chip-text::after { content: "Tersambung"; }
+#components-reconnect-modal.components-reconnect-failed .rc-chip,
+#components-reconnect-modal.components-reconnect-resume-failed .rc-chip { color: #8a1f1f; }
+#components-reconnect-modal.components-reconnect-paused .rc-chip { color: #263c7f; }
+#components-reconnect-modal.rc-ok .rc-chip { color: #14663b; }
+#components-reconnect-modal.components-reconnect-failed .rc-chip::before,
+#components-reconnect-modal.components-reconnect-resume-failed .rc-chip::before,
+#components-reconnect-modal.components-reconnect-paused .rc-chip::before,
+#components-reconnect-modal.rc-ok .rc-chip::before { animation: none; }
 
-.components-rejoining-animation {
+/* Ikon sinyal */
+.rc-sig {
     position: relative;
-    width: 80px;
-    height: 80px;
+    display: grid;
+    place-items: center;
+    width: 96px;
+    height: 96px;
+    margin: 0 auto 18px;
 }
 
-    .components-rejoining-animation div {
-        position: absolute;
-        border: 3px solid #0087ff;
-        opacity: 1;
-        border-radius: 50%;
-        animation: components-rejoining-animation 1.5s cubic-bezier(0, 0.2, 0.8, 1) infinite;
-    }
+.rc-sig i {
+    position: absolute;
+    inset: 0;
+    border: 2px solid var(--ac);
+    border-radius: 50%;
+    opacity: 0;
+    animation: rc-wave 2.2s infinite;
+}
 
-        .components-rejoining-animation div:nth-child(2) {
-            animation-delay: -0.5s;
-        }
+.rc-sig i:nth-child(2) { animation-delay: .7s; }
+.rc-sig i:nth-child(3) { animation-delay: 1.4s; }
 
-@keyframes components-rejoining-animation {
-    0% {
-        top: 40px;
-        left: 40px;
-        width: 0;
-        height: 0;
-        opacity: 0;
-    }
+#components-reconnect-modal.components-reconnect-failed .rc-sig i,
+#components-reconnect-modal.components-reconnect-resume-failed .rc-sig i,
+#components-reconnect-modal.components-reconnect-paused .rc-sig i { animation: none; }
+#components-reconnect-modal.rc-ok .rc-sig i { animation: rc-wave 1.2s 1; }
 
-    4.9% {
-        top: 40px;
-        left: 40px;
-        width: 0;
-        height: 0;
-        opacity: 0;
-    }
+.rc-core {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    background: var(--ac);
+    transition: background .3s;
+}
 
-    5% {
-        top: 40px;
-        left: 40px;
-        width: 0;
-        height: 0;
-        opacity: 1;
-    }
+.rc-core svg {
+    display: none;
+    width: 28px;
+    height: 28px;
+    fill: none;
+    stroke: #fff;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
 
-    100% {
-        top: 0px;
-        left: 0px;
-        width: 80px;
-        height: 80px;
-        opacity: 0;
-    }
+#components-reconnect-modal.components-reconnect-show .rc-wifi,
+#components-reconnect-modal.components-reconnect-retrying .rc-wifi,
+#components-reconnect-modal.components-reconnect-failed .rc-off,
+#components-reconnect-modal.components-reconnect-resume-failed .rc-off,
+#components-reconnect-modal.components-reconnect-paused .rc-pause,
+#components-reconnect-modal.rc-ok .rc-tick { display: block; }
+#components-reconnect-modal.rc-ok .rc-wifi,
+#components-reconnect-modal.rc-ok .rc-off,
+#components-reconnect-modal.rc-ok .rc-pause { display: none; }
+
+.rc-wifi path { animation: rc-blink 1.2s infinite; }
+.rc-wifi path:nth-child(2) { animation-delay: .2s; }
+.rc-wifi path:nth-child(3) { animation-delay: .4s; }
+
+.rc-tick path { stroke-dasharray: 30; stroke-dashoffset: 30; animation: rc-draw .5s .15s forwards; }
+
+/* Teks */
+#components-reconnect-modal h3 { margin: 0 0 6px; font-size: 1.2rem; letter-spacing: -.02em; }
+#components-reconnect-modal p { margin: 0; color: #6a7590; font-size: .86rem; line-height: 1.5; }
+#components-reconnect-modal p b { color: #263c7f; font-variant-numeric: tabular-nums; }
+
+/* Garis hitung mundur */
+.rc-meter {
+    width: 100%;
+    height: 6px;
+    margin: 20px 0 6px;
+    overflow: hidden;
+    border-radius: 99px;
+    background: #eceff7;
+}
+
+.rc-meter span {
+    display: block;
+    height: 100%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, #263c7f, #3d5bb5);
+    transform-origin: left;
+    animation: rc-count var(--rc-dur, 6s) linear infinite;
+}
+
+.rc-meta {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    color: #6a7590;
+    font-size: .74rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.rc-meta[class] { display: none; }
+#components-reconnect-modal.components-reconnect-show .rc-meta,
+#components-reconnect-modal.components-reconnect-retrying .rc-meta { display: flex; }
+#components-reconnect-modal.rc-ok .rc-meta { display: none; }
+
+.rc-tip {
+    width: 100%;
+    margin-top: 16px;
+    padding: 9px 12px;
+    border-radius: 12px;
+    background: #f5f7fb;
+    color: #6a7590;
+    font-size: .74rem;
+    text-align: left;
+}
+
+.rc-tip b { color: #263c7f; }
+
+/* Tombol */
+.rc-acts { display: flex; width: 100%; gap: 8px; margin-top: 20px; }
+
+#components-reconnect-modal button {
+    flex: 1;
+    height: 42px;
+    border: 0;
+    border-radius: 12px;
+    font: inherit;
+    font-size: .86rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform .15s, box-shadow .15s;
+}
+
+#components-reconnect-modal button:hover { transform: translateY(-2px); }
+#components-reconnect-modal button:active { transform: none; }
+#components-reconnect-modal button:focus-visible { outline: 3px solid #3455c755; outline-offset: 2px; }
+#components-reconnect-modal .rc-ghost { background: #eef1fa; color: #263c7f; }
+#components-reconnect-modal .rc-main { background: #263c7f; color: #fff; box-shadow: 0 8px 18px -8px #263c7f; }
+
+/* "Coba sekarang" saat menyambung: tombol utama memakai tombol muat ulang */
+.rc-main.components-reconnect-failed-visible,
+.rc-main.components-pause-visible,
+.rc-main.components-resume-failed-visible { display: none; }
+#components-reconnect-modal.components-reconnect-failed .rc-main.components-reconnect-failed-visible,
+#components-reconnect-modal.components-reconnect-paused .rc-main.components-pause-visible,
+#components-reconnect-modal.components-reconnect-resume-failed .rc-main.components-resume-failed-visible { display: block; }
+
+@keyframes rc-up { from { opacity: 0; transform: translateY(16px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes rc-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rc-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes rc-wave { 0% { transform: scale(.45); opacity: .9; } 100% { transform: scale(1.15); opacity: 0; } }
+@keyframes rc-blink { 50% { opacity: .25; } }
+@keyframes rc-pulse { 50% { opacity: .3; } }
+@keyframes rc-count { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes rc-draw { to { stroke-dashoffset: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+    #components-reconnect-modal, #components-reconnect-modal::backdrop, .rc-sig i, .rc-wifi path, .rc-meter span { animation: none; }
 }
