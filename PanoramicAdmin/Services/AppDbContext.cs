@@ -352,6 +352,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(plan => plan.Quarter).HasConversion<byte>();
             entity.Property(plan => plan.SiteName).HasMaxLength(100).IsRequired();
             entity.Property(plan => plan.FinishedDate).HasColumnType("date");
+            entity.Property(plan => plan.Status).HasMaxLength(20).IsRequired().HasDefaultValue(PlanStatus.Plan);
+            entity.Property(plan => plan.Note).HasMaxLength(200);
             entity.HasIndex(plan => new { plan.ProjectId, plan.Year, plan.SiteName }).IsUnique();
             entity.HasOne(plan => plan.Project)
                 .WithMany()

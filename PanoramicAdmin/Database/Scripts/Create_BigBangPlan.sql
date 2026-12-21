@@ -22,3 +22,20 @@ BEGIN
     CREATE UNIQUE INDEX [UX_pano_big_bang_plan_Project_Year_Site]
         ON [dbo].[pano_big_bang_plan] ([ProjectId], [Year], [SiteName]);
 END;
+
+-- Status per site pada quarter: Plan, Progress, Done, Overdue (harus dijalankan di database kantor).
+-- Tanpa GO supaya bisa dijalankan dari klien SQL mana pun; UPDATE memakai EXEC karena kolom baru dibuat di batch yang sama.
+IF COL_LENGTH(N'dbo.pano_big_bang_plan', N'Status') IS NULL
+BEGIN
+    ALTER TABLE [dbo].[pano_big_bang_plan]
+        ADD [Status] nvarchar(20) NOT NULL CONSTRAINT [DF_pano_big_bang_plan_Status] DEFAULT (N'Plan');
+
+    EXEC (N'UPDATE [dbo].[pano_big_bang_plan] SET [Status] = N''Done'' WHERE [IsFinished] = 1');
+END;
+
+
+-- Keterangan singkat per site pada quarter, mis. 'Smart-D Display'.
+IF COL_LENGTH(N'dbo.pano_big_bang_plan', N'Note') IS NULL
+BEGIN
+    ALTER TABLE [dbo].[pano_big_bang_plan] ADD [Note] nvarchar(200) NULL;
+END;

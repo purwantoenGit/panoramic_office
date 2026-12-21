@@ -133,10 +133,35 @@ public sealed class BigBangStore(IDbContextFactory<AppDbContext> dbContextFactor
         await db.BigBangPlans.Where(p => p.Id == id).ExecuteDeleteAsync();
     }
 
+    /// <summary>Mengubah status satu site pada quarter: Plan, Progress, Done, atau Overdue.</summary>
+    public async Task SetStatusAsync(int id, string status)
+    {
+        if (!PlanStatus.IsValid(status)) return;
+        await using var db = await dbContextFactory.CreateDbContextAsync();
+        var plan = await db.BigBangPlans.FindAsync(id);
+        if (plan is null) return;
+        Apply(plan, status == PlanStatus.Done);
+        plan.Status = status;
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>Menyimpan keterangan singkat site pada quarter; teks kosong menghapusnya.</summary>
+    public async Task SetNoteAsync(int id, string? note)
+    {
+        await using var db = await dbContextFactory.CreateDbContextAsync();
+        var plan = await db.BigBangPlans.FindAsync(id);
+        if (plan is null) return;
+        var text = note?.Trim();
+        plan.Note = string.IsNullOrEmpty(text) ? null : text.Length > 200 ? text[..200] : text;
+        await db.SaveChangesAsync();
+    }
+
     private static void Apply(BigBangPlan plan, bool finished)
     {
         if (finished && !plan.IsFinished) plan.FinishedDate = DateTime.Today;
         if (!finished) plan.FinishedDate = null;
         plan.IsFinished = finished;
+        if (finished) plan.Status = PlanStatus.Done;
+        else if (plan.Status == PlanStatus.Done) plan.Status = PlanStatus.Plan;
     }
 }

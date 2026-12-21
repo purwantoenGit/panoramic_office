@@ -12,11 +12,30 @@ public sealed class BigBangPlan
     public string SiteName { get; set; } = string.Empty;
     public bool IsFinished { get; set; }
     public DateTime? FinishedDate { get; set; }
+    /// <summary>Status yang dipilih: Plan, Progress, Done, atau Overdue. <c>IsFinished</c> selalu sama dengan Status == Done.</summary>
+    public string Status { get; set; } = PlanStatus.Plan;
+    /// <summary>Keterangan singkat, mis. produk yang akan dipakai di site ini ("Smart-D Display").</summary>
+    public string? Note { get; set; }
 
-    /// <summary>Overdue = belum selesai dan akhir quarter sudah lewat.</summary>
-    public bool IsOverdue(DateTime today) => !IsFinished && QuarterEnd(Year, Quarter) < today.Date;
+    /// <summary>Status yang ditampilkan: site berstatus Plan yang quarter-nya sudah lewat otomatis dianggap Overdue.</summary>
+    public string EffectiveStatus(DateTime today) =>
+        IsFinished ? PlanStatus.Done
+        : Status == PlanStatus.Plan && QuarterEnd(Year, Quarter) < today.Date ? PlanStatus.Overdue
+        : PlanStatus.IsValid(Status) ? Status : PlanStatus.Plan;
+
+    public bool IsOverdue(DateTime today) => EffectiveStatus(today) == PlanStatus.Overdue;
 
     public static DateTime QuarterEnd(int year, int quarter) => new DateTime(year, quarter * 3, 1).AddMonths(1).AddDays(-1);
+}
+
+public static class PlanStatus
+{
+    public const string Plan = "Plan";
+    public const string Progress = "Progress";
+    public const string Done = "Done";
+    public const string Overdue = "Overdue";
+
+    public static bool IsValid(string? status) => status is Plan or Progress or Done or Overdue;
 }
 
 /// <summary>
@@ -25,6 +44,7 @@ public sealed class BigBangPlan
 /// </summary>
 public sealed class BigBangExisting
 {
+    public const string Plan = "Plan";
     public const string Done = "Done";
     public const string Progress = "Progress";
     public const string Overdue = "Overdue";
@@ -35,7 +55,7 @@ public sealed class BigBangExisting
     public string SiteName { get; set; } = string.Empty;
     public string Status { get; set; } = Done;
 
-    public static bool IsValidStatus(string? status) => status is Done or Progress or Overdue;
+    public static bool IsValidStatus(string? status) => status is Plan or Done or Progress or Overdue;
 }
 
 /// <summary>Satu baris project di halaman Big Bang Project. <c>Sites</c> = site yang sudah punya rencana di tahun tersebut.</summary>

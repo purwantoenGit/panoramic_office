@@ -1,6 +1,6 @@
 USE [db_panoramic];
 
--- Big Bang Project: site existing (sudah ada sebelum rencana tahun berjalan) per project, status Done/Progress/Overdue.
+-- Big Bang Project: site existing (sudah ada sebelum rencana tahun berjalan) per project, status Plan/Done/Progress/Overdue.
 IF OBJECT_ID(N'dbo.pano_big_bang_existing', N'U') IS NULL
 BEGIN
     CREATE TABLE [dbo].[pano_big_bang_existing]
@@ -25,4 +25,4 @@ IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE [name] = N'CK_pano_big_bang
 
 ALTER TABLE [dbo].[pano_big_bang_existing]
     ADD CONSTRAINT [CK_pano_big_bang_existing_Status]
-    CHECK ([Status] IN (N'Done', N'Progress', N'Overdue'));
+    CHECK ([Status] IN (N'Plan', N'Done', N'Progress', N'Overdue'));

@@ -10,32 +10,24 @@
 
 @{
     var allPlans = AllPlans;
-    var finished = allPlans.Count(p => p.IsFinished);
-    var overdue = allPlans.Count(p => p.IsOverdue(Today));
+    var share = StatusShare();
     var list = Filtered;
 }
 
-<div class="crumb">Project</div>
 <div class="head">
-    <div>
-        <h1>Big Bang Project @Year</h1>
-        <p>Rencana implementasi project (dari Master Project) per quarter di tahun @Year.</p>
+    <div class="title"><small>Project /</small><h1 title="Ringkasan seluruh Jobsite: rencana Q1-Q4 @Year ditambah Site Existing.">Big Bang Project @Year</h1></div>
+    <div class="stats">
+        <div class="mix" role="img" aria-label="Komposisi status seluruh Jobsite">
+            @foreach (var s in share)
+            {
+                <span class="@s.Css" style="flex:@s.Count" title="@s.Name @s.Percent%"></span>
+            }
+        </div>
+        @foreach (var s in share)
+        {
+            <span class="stat" style="--c:@s.Color"><i class="dot"></i><b>@s.Percent%</b> @s.Name</span>
+        }
     </div>
-</div>
-
-<div class="stats">
-    <div class="stat prog">
-        <div class="ring" style="--p:@Progress"><i>@Progress%</i></div>
-        <div><b>@Progress%</b><span>Progres @Year</span></div>
-    </div>
-    <div class="stat" style="--c:#263c7f"><span class="i"><MudIcon Icon="@Icons.Material.Outlined.FolderCopy" /></span>
-        <div><b>@_rows.Count</b><span>Project</span></div></div>
-    <div class="stat" style="--c:#0e7490"><span class="i"><MudIcon Icon="@Icons.Material.Outlined.Event" /></span>
-        <div><b>@allPlans.Count</b><span>Total rencana implementasi</span></div></div>
-    <div class="stat" style="--c:#1e9e5a"><span class="i"><MudIcon Icon="@Icons.Material.Outlined.CheckCircle" /></span>
-        <div><b>@finished</b><span>Finish</span></div></div>
-    <div class="stat" style="--c:#d93b3b"><span class="i"><MudIcon Icon="@Icons.Material.Outlined.WarningAmber" /></span>
-        <div><b>@overdue</b><span>Overdue</span></div></div>
 </div>
 
 <section class="panel">
@@ -58,16 +50,14 @@
                 <MudIcon Icon="@Icons.Material.Outlined.WarningAmber" /> Hanya yang overdue
             </button>
         </div>
+        <span class="info" tabindex="0" role="note"
+              title="Hanya menampilkan project berkategori @BigBangStore.CategoryName dari Master Project (@_rows.Count project). Arahkan mouse ke baris lalu klik + pada quarter untuk mendaftarkan site, klik chip site untuk Finish, pindah quarter, atau hapus, dan klik Site Existing untuk mengatur status Done / Progress / Overdue. Overdue = quarter sudah lewat dan belum Finish.">i</span>
         <div class="legend">
-            <span><i class="d"></i>Done / Finish</span>
-            <span><i class="p"></i>Progress</span>
+            <span><i class="n"></i>Plan</span>
+            <span><i class="y"></i>Progress</span>
+            <span><i class="d"></i>Done</span>
             <span><i class="l"></i>Overdue</span>
         </div>
-    </div>
-
-    <div class="scope">
-        <MudIcon Icon="@Icons.Material.Outlined.Info" />
-        <span>Hanya menampilkan project berkategori <b>@BigBangStore.CategoryName</b> dari Master Project (@_rows.Count project).</span>
     </div>
 
     @if (_loading)
@@ -95,7 +85,7 @@
                     @for (var q = 1; q <= 4; q++)
                     {
                         <div class="qh q@(q)">
-                            <span>Q@(q)</span><small>@BigBangQuarters.Months(q)</small>
+                            <span>Q@(q) @Year</span><small>@BigBangQuarters.Months(q)</small>
                             @if (q == CurrentQuarter)
                             {
                                 <em>SEKARANG</em>
@@ -106,13 +96,12 @@
                 @for (var i = 0; i < list.Count; i++)
                 {
                     var row = list[i];
-                    var done = row.Plans.Count(p => p.IsFinished);
                     <div class="row" style="animation-delay:@(Math.Min(i, 20) * 40)ms">
                         <div class="sticky c1 no">@((i + 1).ToString("D2"))</div>
                         <div class="sticky c2">
                             <div class="pj">
                                 <span class="logo"><MudIcon Icon="@ProjectLogoCatalog.GetIcon(row.LogoIcon)" /></span>
-                                <div><b>@Hl(row.Name)</b><small>@done/@row.Plans.Count rencana selesai</small></div>
+                                <div><b>@Hl(row.Name)</b><small>@DoneSites(row)/@_activeSites.Count Jobsite · @SitePercent(row)%</small></div>
                             </div>
                         </div>
                         <div class="stm">@Hl(row.Stream)</div>
@@ -127,11 +116,6 @@
         </div>
     }
 </section>
-
-<p class="note">
-    Arahkan mouse ke baris lalu klik <b>＋</b> pada quarter untuk mendaftarkan site, klik chip site untuk Finish, pindah quarter, atau hapus,
-    dan klik Site Existing untuk mengatur status Done / Progress / Overdue. <b>Overdue</b> = quarter sudah lewat dan belum Finish.
-</p>
 
 @if (_pop != Pop.None)
 {
@@ -154,6 +138,8 @@
                             <div class="tri" role="group" aria-label="@($"Status {name}")">
                                 <button type="button" class="@(status is null ? "on" : "")" aria-pressed="@(status is null)"
                                         @onclick="() => SetExistingAsync(popRow.ProjectId, name, null)">–</button>
+                                <button type="button" class="n @(status == BigBangExisting.Plan ? "on" : "")" aria-pressed="@(status == BigBangExisting.Plan)"
+                                        @onclick="() => SetExistingAsync(popRow.ProjectId, name, BigBangExisting.Plan)">Plan</button>
                                 <button type="button" class="d @(status == BigBangExisting.Done ? "on" : "")" aria-pressed="@(status == BigBangExisting.Done)"
                                         @onclick="() => SetExistingAsync(popRow.ProjectId, name, BigBangExisting.Done)">Done</button>
                                 <button type="button" class="p @(status == BigBangExisting.Progress ? "on" : "")" aria-pressed="@(status == BigBangExisting.Progress)"
@@ -167,6 +153,10 @@
                     {
                         <div class="s">Belum ada site aktif. Tambahkan di Master Sites.</div>
                     }
+                    else if (!ExistingSites(popRow).Any())
+                    {
+                        <div class="s">Semua site aktif sudah punya rencana quarter di project ini.</div>
+                    }
                     break;
 
                 case Pop.Chip:
@@ -179,15 +169,21 @@
                     <h4>@popRow.Name</h4>
                     <div class="s">
                         @plan.SiteName · @BigBangQuarters.Label(plan.Quarter)
-                        @if (plan.IsOverdue(Today))
+                    </div>
+                    var current = plan.EffectiveStatus(Today);
+                    <div class="tri st" role="group" aria-label="Status site">
+                        @foreach (var option in new[] { PlanStatus.Plan, PlanStatus.Progress, PlanStatus.Done, PlanStatus.Overdue })
                         {
-                            <b class="late-t"> · Overdue</b>
+                            var value = option;
+                            <button type="button" class="@StatusClass(value) @(current == value ? "on" : "")" aria-pressed="@(current == value)"
+                                    @onclick="() => SetStatusAsync(plan, value)">@value</button>
                         }
                     </div>
-                    <button type="button" class="mi ok" @onclick="() => FinishAsync(plan)">
-                        <MudIcon Icon="@(plan.IsFinished ? Icons.Material.Outlined.Undo : Icons.Material.Outlined.CheckCircle)" />
-                        @(plan.IsFinished ? "Batalkan Finish" : "Tandai Finish")
-                    </button>
+                    <form class="note-f" @onsubmit="() => SaveNoteAsync(plan)">
+                        <input type="text" maxlength="200" @bind="_noteDraft" @bind:event="oninput"
+                               placeholder="Keterangan, mis. Smart-D Display" aria-label="Keterangan site" />
+                        <button type="submit" class="save">Simpan</button>
+                    </form>
                     @for (var q = 1; q <= 4; q++)
                     {
                         var target = q;
@@ -260,6 +256,7 @@
     private double _py;
     private readonly HashSet<string> _addSelected = new(StringComparer.OrdinalIgnoreCase);
     private bool _addFinished;
+    private string _noteDraft = string.Empty;
 
     private static DateTime Today => DateTime.Today;
 
@@ -267,12 +264,45 @@
 
     private IReadOnlyList<BigBangPlan> AllPlans => _rows.SelectMany(r => r.Plans).ToList();
 
+    private sealed record Share(string Name, string Css, string Color, int Count, int Percent);
+
+    /// <summary>
+    /// Persentase status seluruh Jobsite (rencana Q1-Q4 ditambah Site Existing). Dibulatkan dengan metode sisa terbesar
+    /// supaya totalnya selalu tepat 100% (atau semua 0% bila belum ada data).
+    /// </summary>
+    private List<Share> StatusShare()
+    {
+        var plans = AllPlans;
+        var existing = _rows.SelectMany(r => r.Existing).ToList();
+        var defs = new (string Name, string Css, string Color, int Count)[]
+        {
+            ("Plan", "n", "#263c7f", plans.Count(p => p.EffectiveStatus(Today) == PlanStatus.Plan) + existing.Count(e => e.Status == BigBangExisting.Plan)),
+            ("Progress", "p", "#e0b000", plans.Count(p => p.EffectiveStatus(Today) == PlanStatus.Progress) + existing.Count(e => e.Status == BigBangExisting.Progress)),
+            ("Done", "d", "#1e9e5a", plans.Count(p => p.EffectiveStatus(Today) == PlanStatus.Done) + existing.Count(e => e.Status == BigBangExisting.Done)),
+            ("Overdue", "l", "#d93b3b", plans.Count(p => p.EffectiveStatus(Today) == PlanStatus.Overdue) + existing.Count(e => e.Status == BigBangExisting.Overdue)),
+        };
+        var total = defs.Sum(d => d.Count);
+        var percents = defs.Select(d => total == 0 ? 0 : (int)Math.Floor(d.Count * 100.0 / total)).ToArray();
+        var left = total == 0 ? 0 : 100 - percents.Sum();
+        foreach (var i in Enumerable.Range(0, defs.Length)
+                     .OrderByDescending(i => defs[i].Count * 100.0 / total - percents[i]).Take(left))
+        {
+            percents[i]++;
+        }
+
+        return defs.Select((d, i) => new Share(d.Name, d.Css, d.Color, d.Count, percents[i])).ToList();
+    }
+
     private int Progress
     {
         get
         {
+            // Seluruh site project: rencana Q1-Q4 ditambah Site Existing.
+            var existing = _rows.SelectMany(r => r.Existing).ToList();
             var plans = AllPlans;
-            return plans.Count == 0 ? 0 : (int)Math.Round(plans.Count(p => p.IsFinished) * 100.0 / plans.Count);
+            var total = plans.Count + existing.Count;
+            var done = plans.Count(p => p.IsFinished) + existing.Count(e => e.Status == BigBangExisting.Done);
+            return total == 0 ? 0 : (int)Math.Round(done * 100.0 / total);
         }
     }
 
@@ -305,26 +335,42 @@
             encoded, Regex.Escape(WebUtility.HtmlEncode(term)), m => $"<mark>{m.Value}</mark>", RegexOptions.IgnoreCase));
     }
 
-    /// <summary>Site yang bisa ditandai existing: semua site aktif ditambah yang sudah tersimpan.</summary>
+    /// <summary>
+    /// Site yang bisa ditandai existing: site aktif yang belum punya rencana quarter di project ini, ditambah yang sudah tersimpan
+    /// sebagai existing (supaya tetap bisa diubah atau dilepas). Mencegah site ganda di Site Existing dan Q1-Q4.
+    /// </summary>
     private IEnumerable<string> ExistingSites(BigBangRow row) =>
         _activeSites
+            .Where(site => !row.Plans.Any(p => string.Equals(p.SiteName, site, StringComparison.OrdinalIgnoreCase)))
             .Concat(row.Existing.Select(e => e.SiteName))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(name => name, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Jumlah site yang sudah selesai: Site Existing berstatus Done atau rencana yang sudah Finish.</summary>
+    private static int DoneSites(BigBangRow row) =>
+        row.Existing.Where(e => e.Status == BigBangExisting.Done).Select(e => e.SiteName)
+            .Concat(row.Plans.Where(p => p.IsFinished).Select(p => p.SiteName))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Count();
+
+    private int SitePercent(BigBangRow row) =>
+        _activeSites.Count == 0 ? 0 : (int)Math.Round(DoneSites(row) * 100.0 / _activeSites.Count);
 
     // ---- sel tabel ----
 
     private RenderFragment ExistingCell(BigBangRow row) => __builder =>
     {
+        var plan = row.Existing.Where(e => e.Status == BigBangExisting.Plan).Select(e => e.SiteName).ToList();
         var done = row.Existing.Where(e => e.Status == BigBangExisting.Done).Select(e => e.SiteName).ToList();
         var prog = row.Existing.Where(e => e.Status == BigBangExisting.Progress).Select(e => e.SiteName).ToList();
         var late = row.Existing.Where(e => e.Status == BigBangExisting.Overdue).Select(e => e.SiteName).ToList();
-        var total = done.Count + prog.Count + late.Count;
+        var total = plan.Count + done.Count + prog.Count + late.Count;
         <div class="ex" role="button" tabindex="0" title="Klik untuk mengatur site existing"
              @onclick="e => OpenPop(Pop.Existing, row.ProjectId, 0, 0, e.ClientX, e.ClientY)"
              @onkeydown="e => OnKeyOpen(e, Pop.Existing, row.ProjectId, 0, 0)">
             <span class="edit"><MudIcon Icon="@Icons.Material.Outlined.Edit" /> Atur</span>
             <div class="counts">
+                <span class="cnt @(plan.Count == 0 ? "z" : "n")">@plan.Count <small>Plan</small></span>
                 <span class="cnt @(done.Count == 0 ? "z" : "d")">@done.Count <small>Done</small></span>
                 <span class="cnt @(prog.Count == 0 ? "z" : "p")">@prog.Count <small>Progress</small></span>
                 <span class="cnt @(late.Count == 0 ? "z" : "l")">@late.Count <small>Overdue</small></span>
@@ -332,6 +378,7 @@
             <div class="bar">
                 @if (total > 0)
                 {
+                    <span class="n" style="flex:@plan.Count"></span>
                     <span class="d" style="flex:@done.Count"></span>
                     <span class="p" style="flex:@prog.Count"></span>
                     <span class="l" style="flex:@late.Count"></span>
@@ -340,6 +387,7 @@
             @if (total > 0)
             {
                 <div class="tags">
+                    @foreach (var name in plan) { <span class="tg n">@Hl(name)</span> }
                     @foreach (var name in done) { <span class="tg d">@Hl(name)</span> }
                     @foreach (var name in prog) { <span class="tg p">@Hl(name)</span> }
                     @foreach (var name in late) { <span class="tg l">@Hl(name)</span> }
@@ -359,8 +407,14 @@
             @foreach (var plan in plans)
             {
                 var item = plan;
-                <button type="button" class="sc @(item.IsFinished ? "fin" : "") @(item.IsOverdue(Today) ? "late" : "")"
-                        @onclick="e => OpenPop(Pop.Chip, row.ProjectId, item.Id, quarter, e.ClientX, e.ClientY)">@Hl(item.SiteName)</button>
+                <div class="sw">
+                    <button type="button" class="sc @StatusClass(item.EffectiveStatus(Today))" title="@item.EffectiveStatus(Today)"
+                            @onclick="e => OpenPop(Pop.Chip, row.ProjectId, item.Id, quarter, e.ClientX, e.ClientY)">@Hl(item.SiteName)</button>
+                    @if (!string.IsNullOrWhiteSpace(item.Note))
+                    {
+                        <small class="nt" title="@item.Note">@Hl(item.Note)</small>
+                    }
+                </div>
             }
             @if (plans.Count == 0)
             {
@@ -385,7 +439,11 @@
         _py = Math.Max(8, y + 10);
         _addSelected.Clear();
         _addFinished = false;
+        _noteDraft = kind == Pop.Chip ? AllPlans.FirstOrDefault(p => p.Id == planId)?.Note ?? string.Empty : string.Empty;
     }
+
+    private Task SaveNoteAsync(BigBangPlan plan) =>
+        RunAsync(() => Store.SetNoteAsync(plan.Id, _noteDraft), "Keterangan disimpan.");
 
     private void OnKeyOpen(KeyboardEventArgs e, Pop kind, int projectId, int planId, int quarter)
     {
@@ -477,9 +535,16 @@
     private Task SetExistingAsync(int projectId, string site, string? status) =>
         RunAsync(() => Store.SetExistingAsync(projectId, site, status), null, closePop: false);
 
-    private Task FinishAsync(BigBangPlan plan) =>
-        RunAsync(() => Store.UpdateAsync(plan.Id, plan.Quarter, !plan.IsFinished),
-            plan.IsFinished ? "Finish dibatalkan." : "Ditandai Finish.");
+    private Task SetStatusAsync(BigBangPlan plan, string status) =>
+        RunAsync(() => Store.SetStatusAsync(plan.Id, status), $"Status diubah ke {status}.");
+
+    private static string StatusClass(string status) => status switch
+    {
+        PlanStatus.Done => "s-done",
+        PlanStatus.Progress => "s-progress",
+        PlanStatus.Overdue => "s-overdue",
+        _ => "s-plan"
+    };
 
     private Task MoveAsync(BigBangPlan plan, int quarter) =>
         RunAsync(() => Store.UpdateAsync(plan.Id, quarter, plan.IsFinished), $"Dipindah ke Q{quarter}.");
