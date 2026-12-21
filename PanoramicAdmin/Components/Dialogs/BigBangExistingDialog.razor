@@ -1,0 +1,83 @@
+@using PanoramicAdmin.Models
+
+<MudDialog ContentClass="pa-0">
+    <DialogContent>
+        <div class="dlg">
+            <header class="hd">
+                <span class="ic" aria-hidden="true"><MudIcon Icon="@Icons.Material.Outlined.Place" /></span>
+                <div>
+                    <h2>Site Existing</h2>
+                    <p>@ProjectName</p>
+                </div>
+                <button type="button" class="x" aria-label="Tutup" @onclick="@(() => MudDialog.Cancel())">
+                    <MudIcon Icon="@Icons.Material.Filled.Close" />
+                </button>
+            </header>
+
+            <div class="bd">
+                <p class="hint">Tandai site yang sudah ada sebelum rencana Big Bang. Site tanpa tanda tidak dihitung.</p>
+                @if (Sites.Count == 0)
+                {
+                    <div class="empty">Belum ada site aktif. Tambahkan di Master Sites.</div>
+                }
+                else
+                {
+                    <ul class="list">
+                        @foreach (var site in Sites)
+                        {
+                            var name = site;
+                            _statuses.TryGetValue(name, out var status);
+                            <li>
+                                <b>@name</b>
+                                <div class="tri" role="group" aria-label="@($"Status {name}")">
+                                    <button type="button" class="@(status is null ? "on" : string.Empty)"
+                                            aria-pressed="@(status is null)" @onclick="() => Set(name, null)">–</button>
+                                    <button type="button" class="fin @(status == BigBangExisting.Done ? "on" : string.Empty)"
+                                            aria-pressed="@(status == BigBangExisting.Done)" @onclick="() => Set(name, BigBangExisting.Done)">Done</button>
+                                    <button type="button" class="prg @(status == BigBangExisting.Progress ? "on" : string.Empty)"
+                                            aria-pressed="@(status == BigBangExisting.Progress)" @onclick="() => Set(name, BigBangExisting.Progress)">Progress</button>
+                                    <button type="button" class="ovd @(status == BigBangExisting.Overdue ? "on" : string.Empty)"
+                                            aria-pressed="@(status == BigBangExisting.Overdue)" @onclick="() => Set(name, BigBangExisting.Overdue)">Overdue</button>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+
+            <footer class="ft">
+                <button type="button" class="b" @onclick="@(() => MudDialog.Cancel())">Batal</button>
+                <button type="button" class="b p" @onclick="Save">Simpan</button>
+            </footer>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter] public string ProjectName { get; set; } = string.Empty;
+    /// <summary>Site aktif dari Master Sites ditambah site yang sudah tersimpan sebagai existing.</summary>
+    [Parameter] public IReadOnlyList<string> Sites { get; set; } = [];
+    [Parameter] public IReadOnlyList<BigBangExisting> Current { get; set; } = [];
+
+    private readonly Dictionary<string, string> _statuses = new(StringComparer.OrdinalIgnoreCase);
+
+    protected override void OnInitialized()
+    {
+        foreach (var item in Current)
+        {
+            _statuses[item.SiteName] = item.Status;
+        }
+    }
+
+    private void Set(string site, string? status)
+    {
+        if (status is null) _statuses.Remove(site);
+        else _statuses[site] = status;
+    }
+
+    private void Save() =>
+        MudDialog.Close(DialogResult.Ok(new BigBangExistingInput(
+            Sites.Where(_statuses.ContainsKey).ToDictionary(site => site, site => _statuses[site]))));
+}

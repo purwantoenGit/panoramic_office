@@ -1,0 +1,55 @@
+@using PanoramicAdmin.Models
+
+<MudDialog ContentClass="pa-0">
+    <DialogContent>
+        <div class="dlg">
+            <header class="hd">
+                <span class="ic" aria-hidden="true"><MudIcon Icon="@(Overdue ? Icons.Material.Outlined.WarningAmber : Icons.Material.Outlined.CheckCircle)" /></span>
+                <div>
+                    <h2>@(Overdue ? "Overdue" : "Finish") · @ProjectName</h2>
+                    <p>@Plans.Count site · Tahun 2027</p>
+                </div>
+                <button type="button" class="x" aria-label="Tutup" @onclick="@(() => MudDialog.Cancel())">
+                    <MudIcon Icon="@Icons.Material.Filled.Close" />
+                </button>
+            </header>
+            <div class="bd">
+                @if (Plans.Count == 0)
+                {
+                    <div class="empty">Tidak ada site.</div>
+                }
+                else
+                {
+                    <ul class="list">
+                        @foreach (var plan in Plans)
+                        {
+                            <li>
+                                <b>@plan.SiteName</b>
+                                <span class="qlab q@(plan.Quarter)">Q@(plan.Quarter)</span>
+                                @if (Overdue)
+                                {
+                                    <span class="tag ovd">Overdue</span>
+                                }
+                                else
+                                {
+                                    <span class="tag fin">@(plan.FinishedDate is { } date ? date.ToString("dd MMM yyyy") : "Finish")</span>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+            <footer class="ft">
+                <button type="button" class="b" @onclick="@(() => MudDialog.Cancel())">Tutup</button>
+            </footer>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter] public string ProjectName { get; set; } = string.Empty;
+    [Parameter] public bool Overdue { get; set; }
+    [Parameter] public IReadOnlyList<BigBangPlan> Plans { get; set; } = [];
+}

@@ -1,0 +1,495 @@
+@page "/big-bang-project"
+@using System.Net
+@using System.Text.RegularExpressions
+@using PanoramicAdmin.Models
+@using PanoramicAdmin.Services
+@inject BigBangStore Store
+@inject ISnackbar Snackbar
+
+<PageTitle>Big Bang Project | Panoramic Review</PageTitle>
+
+@{
+    var allPlans = AllPlans;
+    var finished = allPlans.Count(p => p.IsFinished);
+    var overdue = allPlans.Count(p => p.IsOverdue(Today));
+    var list = Filtered;
+}
+
+<div class="crumb">Project</div>
+<div class="head">
+    <div>
+        <h1>Big Bang Project @Year</h1>
+        <p>Rencana implementasi project (dari Master Project) per quarter di tahun @Year.</p>
+    </div>
+</div>
+
+<div class="stats">
+    <div class="stat prog">
+        <div class="ring" style="--p:@Progress"><i>@Progress%</i></div>
+        <div><b>@Progress%</b><span>Progres @Year</span></div>
+    </div>
+    <div class="stat" style="--c:#263c7f"><span class="i"><MudIcon Icon="@Icons.Material.Outlined.FolderCopy" /></span>
+        <div><b>@_rows.Count</b><span>Project</span></div></div>
+    <div class="stat" style="--c:#0e7490"><span class="i"><MudIcon Icon="@Icons.Material.Outlined.Event" /></span>
+        <div><b>@allPlans.Count</b><span>Total rencana implementasi</span></div></div>
+    <div class="stat" style="--c:#1e9e5a"><span class="i"><MudIcon Icon="@Icons.Material.Outlined.CheckCircle" /></span>
+        <div><b>@finished</b><span>Finish</span></div></div>
+    <div class="stat" style="--c:#d93b3b"><span class="i"><MudIcon Icon="@Icons.Material.Outlined.WarningAmber" /></span>
+        <div><b>@overdue</b><span>Overdue</span></div></div>
+</div>
+
+<section class="panel">
+    <div class="tools">
+        <label class="search">
+            <MudIcon Icon="@Icons.Material.Outlined.Search" />
+            <input type="search" value="@_search" @oninput="OnSearch" placeholder="Cari project, stream, atau site"
+                   aria-label="Cari project" />
+        </label>
+        <div class="chips">
+            <button type="button" class="chip @(_stream.Length == 0 ? "on" : "")" @onclick='() => _stream = string.Empty'>Semua Stream</button>
+            @foreach (var stream in _rows.Select(r => r.Stream).Distinct().OrderBy(s => s))
+            {
+                var name = stream;
+                <button type="button" class="chip @(_stream == name ? "on" : "")" @onclick="() => _stream = name">
+                    @name <b>@_rows.Count(r => r.Stream == name)</b>
+                </button>
+            }
+            <button type="button" class="chip warn @(_onlyLate ? "on" : "")" aria-pressed="@_onlyLate" @onclick="() => _onlyLate = !_onlyLate">
+                <MudIcon Icon="@Icons.Material.Outlined.WarningAmber" /> Hanya yang overdue
+            </button>
+        </div>
+        <div class="legend">
+            <span><i class="d"></i>Done / Finish</span>
+            <span><i class="p"></i>Progress</span>
+            <span><i class="l"></i>Overdue</span>
+        </div>
+    </div>
+
+    <div class="scope">
+        <MudIcon Icon="@Icons.Material.Outlined.Info" />
+        <span>Hanya menampilkan project berkategori <b>@BigBangStore.CategoryName</b> dari Master Project (@_rows.Count project).</span>
+    </div>
+
+    @if (_loading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        <div class="msg">Memuat data...</div>
+    }
+    else if (_error is not null)
+    {
+        <div class="msg err">@_error <button type="button" class="retry" @onclick="LoadAsync">Coba lagi</button></div>
+    }
+    else if (list.Count == 0)
+    {
+        <div class="msg">@(_rows.Count == 0 ? $"Belum ada project berkategori {BigBangStore.CategoryName} di Master Project." : "Tidak ada project yang cocok.")</div>
+    }
+    else
+    {
+        <div class="scroll">
+            <div class="grid">
+                <div class="hd">
+                    <div class="sticky c1">No</div>
+                    <div class="sticky c2">Project</div>
+                    <div>Stream</div>
+                    <div>Site Existing</div>
+                    @for (var q = 1; q <= 4; q++)
+                    {
+                        <div class="qh q@(q)">
+                            <span>Q@(q)</span><small>@BigBangQuarters.Months(q)</small>
+                            @if (q == CurrentQuarter)
+                            {
+                                <em>SEKARANG</em>
+                            }
+                        </div>
+                    }
+                </div>
+                @for (var i = 0; i < list.Count; i++)
+                {
+                    var row = list[i];
+                    var done = row.Plans.Count(p => p.IsFinished);
+                    <div class="row" style="animation-delay:@(Math.Min(i, 20) * 40)ms">
+                        <div class="sticky c1 no">@((i + 1).ToString("D2"))</div>
+                        <div class="sticky c2">
+                            <div class="pj">
+                                <span class="logo"><MudIcon Icon="@ProjectLogoCatalog.GetIcon(row.LogoIcon)" /></span>
+                                <div><b>@Hl(row.Name)</b><small>@done/@row.Plans.Count rencana selesai</small></div>
+                            </div>
+                        </div>
+                        <div class="stm">@Hl(row.Stream)</div>
+                        <div>@ExistingCell(row)</div>
+                        @for (var q = 1; q <= 4; q++)
+                        {
+                            @QuarterCell(row, q)
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</section>
+
+<p class="note">
+    Arahkan mouse ke baris lalu klik <b>＋</b> pada quarter untuk mendaftarkan site, klik chip site untuk Finish, pindah quarter, atau hapus,
+    dan klik Site Existing untuk mengatur status Done / Progress / Overdue. <b>Overdue</b> = quarter sudah lewat dan belum Finish.
+</p>
+
+@if (_pop != Pop.None)
+{
+    var popRow = _rows.FirstOrDefault(r => r.ProjectId == _popProject);
+    <div class="scrim" @onclick="ClosePop"></div>
+    @if (popRow is not null)
+    {
+        <div class="pop" style="--px:@(_px)px;--py:@(_py)px" role="dialog" tabindex="-1" @onkeydown="OnPopKey">
+            @switch (_pop)
+            {
+                case Pop.Existing:
+                    <h4>Site Existing · @popRow.Name</h4>
+                    <div class="s">Tandai site yang sudah ada sebelum rencana @Year. Perubahan langsung tersimpan.</div>
+                    @foreach (var site in ExistingSites(popRow))
+                    {
+                        var name = site;
+                        var status = popRow.Existing.FirstOrDefault(e => string.Equals(e.SiteName, name, StringComparison.OrdinalIgnoreCase))?.Status;
+                        <div class="li">
+                            <b>@name</b>
+                            <div class="tri" role="group" aria-label="@($"Status {name}")">
+                                <button type="button" class="@(status is null ? "on" : "")" aria-pressed="@(status is null)"
+                                        @onclick="() => SetExistingAsync(popRow.ProjectId, name, null)">–</button>
+                                <button type="button" class="d @(status == BigBangExisting.Done ? "on" : "")" aria-pressed="@(status == BigBangExisting.Done)"
+                                        @onclick="() => SetExistingAsync(popRow.ProjectId, name, BigBangExisting.Done)">Done</button>
+                                <button type="button" class="p @(status == BigBangExisting.Progress ? "on" : "")" aria-pressed="@(status == BigBangExisting.Progress)"
+                                        @onclick="() => SetExistingAsync(popRow.ProjectId, name, BigBangExisting.Progress)">Progress</button>
+                                <button type="button" class="l @(status == BigBangExisting.Overdue ? "on" : "")" aria-pressed="@(status == BigBangExisting.Overdue)"
+                                        @onclick="() => SetExistingAsync(popRow.ProjectId, name, BigBangExisting.Overdue)">Overdue</button>
+                            </div>
+                        </div>
+                    }
+                    @if (_activeSites.Count == 0)
+                    {
+                        <div class="s">Belum ada site aktif. Tambahkan di Master Sites.</div>
+                    }
+                    break;
+
+                case Pop.Chip:
+                    var plan = popRow.Plans.FirstOrDefault(p => p.Id == _popPlanId);
+                    if (plan is null)
+                    {
+                        break;
+                    }
+
+                    <h4>@popRow.Name</h4>
+                    <div class="s">
+                        @plan.SiteName · @BigBangQuarters.Label(plan.Quarter)
+                        @if (plan.IsOverdue(Today))
+                        {
+                            <b class="late-t"> · Overdue</b>
+                        }
+                    </div>
+                    <button type="button" class="mi ok" @onclick="() => FinishAsync(plan)">
+                        <MudIcon Icon="@(plan.IsFinished ? Icons.Material.Outlined.Undo : Icons.Material.Outlined.CheckCircle)" />
+                        @(plan.IsFinished ? "Batalkan Finish" : "Tandai Finish")
+                    </button>
+                    @for (var q = 1; q <= 4; q++)
+                    {
+                        var target = q;
+                        if (target == plan.Quarter)
+                        {
+                            continue;
+                        }
+
+                        <button type="button" class="mi" @onclick="() => MoveAsync(plan, target)">
+                            <MudIcon Icon="@Icons.Material.Outlined.ArrowForward" /> Pindah ke @BigBangQuarters.Label(target)
+                        </button>
+                    }
+                    <button type="button" class="mi del" @onclick="() => DeletePlanAsync(plan)">
+                        <MudIcon Icon="@Icons.Material.Outlined.DeleteOutline" /> Hapus rencana
+                    </button>
+                    break;
+
+                case Pop.Add:
+                    var free = _activeSites
+                        .Where(s => !popRow.Plans.Any(p => string.Equals(p.SiteName, s, StringComparison.OrdinalIgnoreCase)) &&
+                                    !popRow.Existing.Any(e => string.Equals(e.SiteName, s, StringComparison.OrdinalIgnoreCase)))
+                        .ToList();
+                    <h4>Rencanakan · @BigBangQuarters.Label(_popQuarter)</h4>
+                    <div class="s">@popRow.Name — pilih satu atau lebih site</div>
+                    @if (free.Count == 0)
+                    {
+                        <div class="s">@(_activeSites.Count == 0
+                            ? "Belum ada site aktif. Tambahkan di Master Sites."
+                            : $"Tidak ada site yang tersisa: semua sudah punya rencana {Year} atau sudah terdaftar di Site Existing.")</div>
+                    }
+                    else
+                    {
+                        <div class="pick">
+                            @foreach (var site in free)
+                            {
+                                var name = site;
+                                <button type="button" class="@(_addSelected.Contains(name) ? "on" : "")" aria-pressed="@_addSelected.Contains(name)"
+                                        @onclick="() => ToggleAdd(name)">@name</button>
+                            }
+                        </div>
+                        <div class="pop-foot">
+                            <label class="fin-check"><input type="checkbox" @bind="_addFinished" /> Langsung Finish</label>
+                            <button type="button" class="save" disabled="@(_addSelected.Count == 0)" @onclick="() => AddAsync(popRow)">Simpan</button>
+                        </div>
+                    }
+                    break;
+            }
+        </div>
+    }
+}
+
+@code {
+    private const int Year = BigBangStore.PlanYear;
+
+    private enum Pop { None, Existing, Chip, Add }
+
+    private IReadOnlyList<BigBangRow> _rows = [];
+    private IReadOnlyList<string> _activeSites = [];
+    private string _search = string.Empty;
+    private string _stream = string.Empty;
+    private bool _onlyLate;
+    private bool _loading = true;
+    private string? _error;
+
+    private Pop _pop = Pop.None;
+    private int _popProject;
+    private int _popPlanId;
+    private int _popQuarter;
+    private double _px;
+    private double _py;
+    private readonly HashSet<string> _addSelected = new(StringComparer.OrdinalIgnoreCase);
+    private bool _addFinished;
+
+    private static DateTime Today => DateTime.Today;
+
+    private static int CurrentQuarter => Today.Year == Year ? (Today.Month - 1) / 3 + 1 : 0;
+
+    private IReadOnlyList<BigBangPlan> AllPlans => _rows.SelectMany(r => r.Plans).ToList();
+
+    private int Progress
+    {
+        get
+        {
+            var plans = AllPlans;
+            return plans.Count == 0 ? 0 : (int)Math.Round(plans.Count(p => p.IsFinished) * 100.0 / plans.Count);
+        }
+    }
+
+    private IReadOnlyList<BigBangRow> Filtered
+    {
+        get
+        {
+            var query = _search.Trim();
+            return _rows.Where(r =>
+                (_stream.Length == 0 || r.Stream == _stream) &&
+                (!_onlyLate || r.Plans.Any(p => p.IsOverdue(Today)) || r.Existing.Any(e => e.Status == BigBangExisting.Overdue)) &&
+                (query.Length == 0 ||
+                 r.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                 r.Stream.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                 r.Sites.Any(s => s.Contains(query, StringComparison.OrdinalIgnoreCase)) ||
+                 r.Existing.Any(e => e.SiteName.Contains(query, StringComparison.OrdinalIgnoreCase)))).ToList();
+        }
+    }
+
+    private MarkupString Hl(string text)
+    {
+        var encoded = WebUtility.HtmlEncode(text);
+        var term = _search.Trim();
+        if (term.Length == 0)
+        {
+            return new MarkupString(encoded);
+        }
+
+        return new MarkupString(Regex.Replace(
+            encoded, Regex.Escape(WebUtility.HtmlEncode(term)), m => $"<mark>{m.Value}</mark>", RegexOptions.IgnoreCase));
+    }
+
+    /// <summary>Site yang bisa ditandai existing: semua site aktif ditambah yang sudah tersimpan.</summary>
+    private IEnumerable<string> ExistingSites(BigBangRow row) =>
+        _activeSites
+            .Concat(row.Existing.Select(e => e.SiteName))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase);
+
+    // ---- sel tabel ----
+
+    private RenderFragment ExistingCell(BigBangRow row) => __builder =>
+    {
+        var done = row.Existing.Where(e => e.Status == BigBangExisting.Done).Select(e => e.SiteName).ToList();
+        var prog = row.Existing.Where(e => e.Status == BigBangExisting.Progress).Select(e => e.SiteName).ToList();
+        var late = row.Existing.Where(e => e.Status == BigBangExisting.Overdue).Select(e => e.SiteName).ToList();
+        var total = done.Count + prog.Count + late.Count;
+        <div class="ex" role="button" tabindex="0" title="Klik untuk mengatur site existing"
+             @onclick="e => OpenPop(Pop.Existing, row.ProjectId, 0, 0, e.ClientX, e.ClientY)"
+             @onkeydown="e => OnKeyOpen(e, Pop.Existing, row.ProjectId, 0, 0)">
+            <span class="edit"><MudIcon Icon="@Icons.Material.Outlined.Edit" /> Atur</span>
+            <div class="counts">
+                <span class="cnt @(done.Count == 0 ? "z" : "d")">@done.Count <small>Done</small></span>
+                <span class="cnt @(prog.Count == 0 ? "z" : "p")">@prog.Count <small>Progress</small></span>
+                <span class="cnt @(late.Count == 0 ? "z" : "l")">@late.Count <small>Overdue</small></span>
+            </div>
+            <div class="bar">
+                @if (total > 0)
+                {
+                    <span class="d" style="flex:@done.Count"></span>
+                    <span class="p" style="flex:@prog.Count"></span>
+                    <span class="l" style="flex:@late.Count"></span>
+                }
+            </div>
+            @if (total > 0)
+            {
+                <div class="tags">
+                    @foreach (var name in done) { <span class="tg d">@Hl(name)</span> }
+                    @foreach (var name in prog) { <span class="tg p">@Hl(name)</span> }
+                    @foreach (var name in late) { <span class="tg l">@Hl(name)</span> }
+                </div>
+            }
+            else
+            {
+                <div class="empty-ex">Belum ada site existing — klik untuk menambah</div>
+            }
+        </div>
+    };
+
+    private RenderFragment QuarterCell(BigBangRow row, int quarter) => __builder =>
+    {
+        var plans = row.Plans.Where(p => p.Quarter == quarter).ToList();
+        <div class="qc q@(quarter) @(quarter == CurrentQuarter ? "now" : "")">
+            @foreach (var plan in plans)
+            {
+                var item = plan;
+                <button type="button" class="sc @(item.IsFinished ? "fin" : "") @(item.IsOverdue(Today) ? "late" : "")"
+                        @onclick="e => OpenPop(Pop.Chip, row.ProjectId, item.Id, quarter, e.ClientX, e.ClientY)">@Hl(item.SiteName)</button>
+            }
+            @if (plans.Count == 0)
+            {
+                <span class="dash">–</span>
+            }
+            <button type="button" class="add" title="Rencanakan site" aria-label="@($"Rencanakan {row.Name} Q{quarter}")"
+                    @onclick="e => OpenPop(Pop.Add, row.ProjectId, 0, quarter, e.ClientX, e.ClientY)">
+                <MudIcon Icon="@Icons.Material.Filled.Add" />
+            </button>
+        </div>
+    };
+
+    // ---- popover ----
+
+    private void OpenPop(Pop kind, int projectId, int planId, int quarter, double x, double y)
+    {
+        _pop = kind;
+        _popProject = projectId;
+        _popPlanId = planId;
+        _popQuarter = quarter;
+        _px = Math.Max(8, x);
+        _py = Math.Max(8, y + 10);
+        _addSelected.Clear();
+        _addFinished = false;
+    }
+
+    private void OnKeyOpen(KeyboardEventArgs e, Pop kind, int projectId, int planId, int quarter)
+    {
+        if (e.Key is "Enter" or " ")
+        {
+            OpenPop(kind, projectId, planId, quarter, 320, 160);
+        }
+    }
+
+    private void OnPopKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            ClosePop();
+        }
+    }
+
+    private void ClosePop() => _pop = Pop.None;
+
+    private void ToggleAdd(string site)
+    {
+        if (!_addSelected.Remove(site))
+        {
+            _addSelected.Add(site);
+        }
+    }
+
+    // ---- data ----
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _rows = await Store.ListAsync(Year);
+            _activeSites = await Store.ListActiveSitesAsync();
+        }
+        catch (Exception)
+        {
+            _error = "Database tidak dapat dihubungi atau tabel pano_big_bang_plan / pano_big_bang_existing belum dibuat.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    /// <summary>Muat ulang tanpa menampilkan loading, supaya posisi gulir dan popover tetap.</summary>
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            _rows = await Store.ListAsync(Year);
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Data gagal dimuat ulang. Coba lagi.", Severity.Error);
+        }
+    }
+
+    private void OnSearch(ChangeEventArgs args) => _search = args.Value?.ToString() ?? string.Empty;
+
+    private async Task RunAsync(Func<Task> action, string? success, bool closePop = true)
+    {
+        try
+        {
+            await action();
+            if (success is not null)
+            {
+                Snackbar.Add(success, Severity.Success);
+            }
+
+            if (closePop)
+            {
+                ClosePop();
+            }
+
+            await ReloadAsync();
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Perubahan gagal disimpan. Coba lagi.", Severity.Error);
+        }
+    }
+
+    private Task SetExistingAsync(int projectId, string site, string? status) =>
+        RunAsync(() => Store.SetExistingAsync(projectId, site, status), null, closePop: false);
+
+    private Task FinishAsync(BigBangPlan plan) =>
+        RunAsync(() => Store.UpdateAsync(plan.Id, plan.Quarter, !plan.IsFinished),
+            plan.IsFinished ? "Finish dibatalkan." : "Ditandai Finish.");
+
+    private Task MoveAsync(BigBangPlan plan, int quarter) =>
+        RunAsync(() => Store.UpdateAsync(plan.Id, quarter, plan.IsFinished), $"Dipindah ke Q{quarter}.");
+
+    private Task DeletePlanAsync(BigBangPlan plan) =>
+        RunAsync(() => Store.DeleteAsync(plan.Id), "Rencana dihapus.");
+
+    private Task AddAsync(BigBangRow row)
+    {
+        var sites = _activeSites.Where(_addSelected.Contains).ToList();
+        return RunAsync(() => Store.AddAsync(row.ProjectId, Year, _popQuarter, sites, _addFinished), "Rencana disimpan.");
+    }
+}

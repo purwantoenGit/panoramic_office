@@ -1,0 +1,85 @@
+@using PanoramicAdmin.Models
+
+<MudDialog ContentClass="pa-0">
+    <DialogContent>
+        <div class="dlg">
+            <header class="hd">
+                <span class="ic" aria-hidden="true"><MudIcon Icon="@Icons.Material.Outlined.RocketLaunch" /></span>
+                <div>
+                    <h2>Rencanakan Implementasi</h2>
+                    <p>@ProjectName · Tahun @Year</p>
+                </div>
+                <button type="button" class="x" aria-label="Tutup" @onclick="@(() => MudDialog.Cancel())">
+                    <MudIcon Icon="@Icons.Material.Filled.Close" />
+                </button>
+            </header>
+
+            <div class="bd">
+                <div class="fld">
+                    <span>Quarter</span>
+                    <div><span class="qlab q@(Quarter)">Q@(Quarter)</span> <span class="hint">@QuarterLabel</span></div>
+                </div>
+                <div class="fld">
+                    <span>Site (boleh lebih dari satu)</span>
+                    <div class="sites">
+                        @foreach (var site in Sites)
+                        {
+                            var name = site;
+                            <button type="button" class="@(_selected.Contains(name) ? "on" : string.Empty)"
+                                    aria-pressed="@_selected.Contains(name)" @onclick="() => Toggle(name)">@name</button>
+                        }
+                    </div>
+                </div>
+                <div class="fld">
+                    <span>Status</span>
+                    <div class="seg">
+                        <button type="button" class="@(!_finished ? "on" : string.Empty)" @onclick="() => _finished = false">Belum selesai</button>
+                        <button type="button" class="@(_finished ? "on" : string.Empty)" @onclick="() => _finished = true">Finish</button>
+                    </div>
+                </div>
+
+                @if (_error is not null)
+                {
+                    <div class="err" role="alert"><MudIcon Icon="@Icons.Material.Outlined.ErrorOutline" />@_error</div>
+                }
+            </div>
+
+            <footer class="ft">
+                <button type="button" class="b" @onclick="@(() => MudDialog.Cancel())">Batal</button>
+                <button type="button" class="b p" @onclick="Save">Simpan</button>
+            </footer>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter] public string ProjectName { get; set; } = string.Empty;
+    [Parameter] public int Year { get; set; }
+    [Parameter] public int Quarter { get; set; }
+    /// <summary>Site project yang belum punya rencana di tahun ini.</summary>
+    [Parameter] public IReadOnlyList<string> Sites { get; set; } = [];
+
+    private readonly HashSet<string> _selected = new(StringComparer.OrdinalIgnoreCase);
+    private bool _finished;
+    private string? _error;
+
+    private string QuarterLabel => BigBangQuarters.Label(Quarter);
+
+    private void Toggle(string site)
+    {
+        if (!_selected.Remove(site)) _selected.Add(site);
+    }
+
+    private void Save()
+    {
+        if (_selected.Count == 0)
+        {
+            _error = "Pilih minimal satu site.";
+            return;
+        }
+
+        MudDialog.Close(DialogResult.Ok(new BigBangPlanInput(Sites.Where(_selected.Contains).ToList(), _finished)));
+    }
+}

@@ -40,6 +40,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<MeetingRoom> MeetingRooms => Set<MeetingRoom>();
     public DbSet<Organizer> Organizers => Set<Organizer>();
     public DbSet<Audience> Audiences => Set<Audience>();
+    public DbSet<BigBangPlan> BigBangPlans => Set<BigBangPlan>();
+    public DbSet<BigBangExisting> BigBangExistings => Set<BigBangExisting>();
     public DbSet<AgendaSeries> AgendaSeries => Set<AgendaSeries>();
     public DbSet<AgendaException> AgendaExceptions => Set<AgendaException>();
 
@@ -341,6 +343,32 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .HasMaxLength(50)
                 .HasDefaultValue(ProjectLogoCatalog.DefaultKey)
                 .IsRequired();
+        });
+
+        modelBuilder.Entity<BigBangPlan>(entity =>
+        {
+            entity.ToTable("pano_big_bang_plan", "dbo");
+            // Kolom Quarter bertipe tinyint di SQL Server (byte), properti di kode int.
+            entity.Property(plan => plan.Quarter).HasConversion<byte>();
+            entity.Property(plan => plan.SiteName).HasMaxLength(100).IsRequired();
+            entity.Property(plan => plan.FinishedDate).HasColumnType("date");
+            entity.HasIndex(plan => new { plan.ProjectId, plan.Year, plan.SiteName }).IsUnique();
+            entity.HasOne(plan => plan.Project)
+                .WithMany()
+                .HasForeignKey(plan => plan.ProjectId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<BigBangExisting>(entity =>
+        {
+            entity.ToTable("pano_big_bang_existing", "dbo");
+            entity.Property(item => item.SiteName).HasMaxLength(100).IsRequired();
+            entity.Property(item => item.Status).HasMaxLength(20).IsRequired();
+            entity.HasIndex(item => new { item.ProjectId, item.SiteName }).IsUnique();
+            entity.HasOne(item => item.Project)
+                .WithMany()
+                .HasForeignKey(item => item.ProjectId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ProjectSite>(entity =>

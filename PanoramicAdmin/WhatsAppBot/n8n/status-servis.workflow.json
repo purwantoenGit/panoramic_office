@@ -74,8 +74,7 @@
     },
     {
       "parameters": {
-        "respondWith": "json",
-        "responseBody": "={{ $json }}",
+        "respondWith": "firstIncomingItem",
         "options": {}
       },
       "id": "a1000000-0000-4000-8000-000000000005",

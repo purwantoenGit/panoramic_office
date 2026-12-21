@@ -1,291 +1,303 @@
 @page "/master-project"
 @implements IDisposable
-@using PanoramicAdmin.Components.Dialogs
+@using System.Net
+@using System.Text.RegularExpressions
 @using PanoramicAdmin.Models
+@using PanoramicAdmin.Services
 @using PanoramicAdmin.ViewModels
 @inject IDialogService DialogService
+@inject ISnackbar Snackbar
 @inject MasterProjectViewModel ViewModel
 
 <PageTitle>Master Project | Panoramic Office</PageTitle>
 
-<div class="page-heading master-project-heading">
-    <div class="master-project-heading-copy">
-        <MudText Typo="Typo.overline" Class="master-project-eyebrow">MASTER DATA</MudText>
-        <MudText Typo="Typo.h4" Class="page-title">Master Project</MudText>
-        <MudText Typo="Typo.body2" Class="page-subtitle">
-            Kelola project, stream, kategori, dan site implementasi.
-        </MudText>
+@{
+    var all = ViewModel.Projects;
+    var list = GetVisibleProjects();
+    var activeCount = all.Count(p => p.CategoryProject == ActiveCategory);
+    var planningCount = all.Count(p => p.CategoryProject == PlanningCategory);
+    var siteCount = all.SelectMany(p => p.Sites).Distinct().Count();
+}
+
+<div class="head">
+    <div>
+        <div class="crumb">Master Data</div>
+        <h1>Master Project</h1>
+        <p>Kelola project, stream, kategori, dan site implementasi.</p>
     </div>
-    <MudButton Variant="Variant.Filled" Color="Color.Primary"
-               StartIcon="@Icons.Material.Filled.Add" OnClick="OpenAddProjectDialogAsync"
-               Class="master-project-add-button"
-               Disabled="@(ViewModel.IsLoading || ViewModel.IsSaving || ViewModel.DatabaseError is not null || ViewModel.MasterStreams.Count == 0 || ViewModel.MasterCategoryProjects.Count == 0 || ViewModel.MasterSites.Count == 0)">
-        Tambah Project
-    </MudButton>
+    <button class="add" @onclick="OpenAddAsync"
+            disabled="@(ViewModel.IsLoading || ViewModel.DatabaseError is not null || !canEditRows)">
+        <MudIcon Icon="@Icons.Material.Filled.Add" /> Tambah Project
+    </button>
 </div>
 
-<MudPaper Class="section-card project-list-card master-project-card" Elevation="0">
-    <div class="section-heading project-list-heading">
-        <div>
-            <MudText Typo="Typo.h6" Class="section-title">Daftar Project</MudText>
-            <MudText Typo="Typo.body2" Class="section-subtitle">
-                @ViewModel.FilteredProjects.Count dari @ViewModel.Projects.Count project ditampilkan
-            </MudText>
+@if (!ViewModel.IsLoading && ViewModel.DatabaseError is null)
+{
+    @if (ViewModel.MasterStreams.Count == 0)
+    {
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mb-3">
+            Belum ada stream. Tambahkan di <MudLink Href="/master-stream">Master Stream</MudLink>
+            sebelum menambah atau mengedit project.
+        </MudAlert>
+    }
+    @if (ViewModel.MasterCategoryProjects.Count == 0)
+    {
+        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mb-3">
+            Belum ada kategori project. Tambahkan di <MudLink Href="/master-category-project">Master Category Project</MudLink>
+            sebelum menambah atau mengedit project.
+        </MudAlert>
+    }
+}
+
+@if (ViewModel.IsLoading && all.Count == 0)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <div class="msg">Memuat data project...</div>
+}
+else if (ViewModel.DatabaseError is not null)
+{
+    <div class="msg err">
+        @ViewModel.DatabaseError
+        <button class="retry" @onclick="ViewModel.LoadAsync" disabled="@ViewModel.IsSaving">Coba lagi</button>
+    </div>
+}
+else
+{
+    <div class="stats">
+        <button class="stat @(_kpi == "all" ? "on" : "")" @onclick='() => SetKpi("all")'>
+            <span class="i" style="--c:#263c7f"><MudIcon Icon="@Icons.Material.Filled.Folder" /></span>
+            <div><b class="num" style="--n:@all.Count"></b><span>Total Project</span></div>
+        </button>
+        <button class="stat @(_kpi == ActiveCategory ? "on" : "")" @onclick="() => SetKpi(ActiveCategory)">
+            <span class="i" style="--c:#2e7d32"><MudIcon Icon="@Icons.Material.Filled.CheckCircle" /></span>
+            <div><b class="num" style="--n:@activeCount"></b><span>Aktif</span></div>
+        </button>
+        <button class="stat @(_kpi == PlanningCategory ? "on" : "")" @onclick="() => SetKpi(PlanningCategory)">
+            <span class="i" style="--c:#1976d2"><MudIcon Icon="@Icons.Material.Filled.EventNote" /></span>
+            <div><b class="num" style="--n:@planningCount"></b><span>Perencanaan</span></div>
+        </button>
+        <div class="stat static">
+            <span class="i" style="--c:#c68a00"><MudIcon Icon="@Icons.Material.Filled.Place" /></span>
+            <div><b class="num" style="--n:@siteCount"></b><span>Site Terlibat</span></div>
         </div>
-        <MudTextField T="string" Value="@ViewModel.SearchText" ValueChanged="OnSearchChanged"
-                      Placeholder="Cari project, stream, kategori, atau site"
-                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
-                      AdornmentColor="Color.Primary" Immediate="true"
-                      Variant="Variant.Outlined" Margin="Margin.Dense"
-                      Clearable="true" Class="search-field project-search-field"
-                      aria-label="Cari project" />
     </div>
 
-    @if (!ViewModel.IsLoading && ViewModel.DatabaseError is null && ViewModel.MasterStreams.Count == 0)
-    {
-        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="ma-4">
-            Belum ada stream. Tambahkan stream terlebih dahulu di halaman
-            <MudLink Href="/master-stream">Master Stream</MudLink>
-            sebelum menambah atau mengedit project.
-        </MudAlert>
-    }
-
-    @if (!ViewModel.IsLoading && ViewModel.DatabaseError is null && ViewModel.MasterCategoryProjects.Count == 0)
-    {
-        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="ma-4">
-            Belum ada kategori project. Tambahkan kategori terlebih dahulu di halaman
-            <MudLink Href="/master-category-project">Master Category Project</MudLink>
-            sebelum menambah atau mengedit project.
-        </MudAlert>
-    }
-
-    @if (!ViewModel.IsLoading && ViewModel.DatabaseError is null && ViewModel.MasterSites.Count == 0)
-    {
-        <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="ma-4">
-            Belum ada site aktif. Tambahkan atau aktifkan site terlebih dahulu di halaman
-            <MudLink Href="/master-sites">Master Sites</MudLink>
-            sebelum menambah atau mengedit project.
-        </MudAlert>
-    }
-
-    @if (ViewModel.IsLoading)
-    {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-        <MudText Class="pa-6" Align="Align.Center" Color="Color.Secondary">
-            Memuat data project...
-        </MudText>
-    }
-    else if (ViewModel.DatabaseError is not null)
-    {
-        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="ma-4">
-            <div class="d-flex align-center justify-space-between flex-wrap gap-2">
-                <span>@ViewModel.DatabaseError</span>
-                <MudButton Variant="Variant.Outlined" Color="Color.Error"
-                           OnClick="ViewModel.LoadAsync" Disabled="@ViewModel.IsSaving">
-                    Coba lagi
-                </MudButton>
+    <div class="panel">
+        <div class="tools">
+            <label class="search">
+                <MudIcon Icon="@Icons.Material.Filled.Search" />
+                <input type="text" placeholder="Cari project, stream, kategori, atau site"
+                       value="@ViewModel.SearchText" @oninput="OnSearchInput" aria-label="Cari project" />
+                @if (ViewModel.SearchText.Length > 0)
+                {
+                    <button type="button" class="clear" aria-label="Hapus pencarian" @onclick='() => ViewModel.Search("")'>
+                        <MudIcon Icon="@Icons.Material.Filled.Close" />
+                    </button>
+                }
+            </label>
+            <button class="toggle @(_group ? "on" : "")" @onclick="() => _group = !_group" aria-pressed="@_group">
+                <i></i> Kelompokkan per Stream
+            </button>
+            <div class="seg" role="group" aria-label="Tampilan">
+                <button class="@(_view == "row" ? "on" : "")" @onclick='() => _view = "row"'>
+                    <MudIcon Icon="@Icons.Material.Filled.ViewList" /> Baris
+                </button>
+                <button class="@(_view == "card" ? "on" : "")" @onclick='() => _view = "card"'>
+                    <MudIcon Icon="@Icons.Material.Filled.GridView" /> Kartu
+                </button>
             </div>
-        </MudAlert>
-    }
-    else if (ViewModel.FilteredProjects.Count == 0)
-    {
-        <MudText Class="pa-6" Align="Align.Center" Color="Color.Secondary">
-            @(ViewModel.Projects.Count == 0
-                ? "Belum ada project."
-                : "Tidak ada project yang cocok dengan pencarian.")
-        </MudText>
-    }
-    else
-    {
-        <div class="project-table-wrap">
-            <MudTable Items="@ViewModel.FilteredProjects" Hover="true" Dense="true"
-                      Breakpoint="Breakpoint.Md" Class="project-table master-project-table">
-            <HeaderContent>
-                <MudTh>No</MudTh>
-                <MudTh>Project</MudTh>
-                <MudTh>Stream</MudTh>
-                <MudTh>Kategori</MudTh>
-                <MudTh>Sites</MudTh>
-                <MudTh Class="project-actions-header">Aksi</MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd DataLabel="No">
-                    <span class="project-number">@context.No.ToString("D2")</span>
-                </MudTd>
-                <MudTd DataLabel="Project">
-                    @if (ViewModel.EditingProjectId == context.Id)
-                    {
-                        <MudTextField T="string" @bind-Value="ViewModel.EditName" Label="Nama project"
-                                  Variant="Variant.Outlined" Margin="Margin.Dense"
-                                  Class="master-project-inline-field" />
-                        <MudSelect T="string" @bind-Value="ViewModel.EditLogoIcon" Label="Logo project"
-                                   Variant="Variant.Outlined" Margin="Margin.Dense"
-                                   Class="master-project-inline-field"
-                                   Adornment="Adornment.Start"
-                                   AdornmentIcon="@ProjectLogoCatalog.GetIcon(ViewModel.EditLogoIcon)">
-                            @foreach (var logo in ProjectLogoCatalog.Options)
-                            {
-                                <MudSelectItem T="string" Value="@logo.Key">
-                                    <span class="project-logo-option">
-                                        <MudIcon Icon="@logo.Icon" Size="Size.Small" />
-                                        @logo.Label
-                                    </span>
-                                </MudSelectItem>
-                            }
-                        </MudSelect>
-                        @if (ViewModel.EditError is not null)
-                        {
-                            <MudText Typo="Typo.caption" Color="Color.Error">@ViewModel.EditError</MudText>
-                        }
-                    }
-                    else
-                    {
-                        <div class="project-name-cell">
-                            <MudAvatar Color="Color.Primary" Size="Size.Small" Class="project-icon">
-                                <MudIcon Icon="@ProjectLogoCatalog.GetIcon(context.LogoIcon)" />
-                            </MudAvatar>
-                            <div>
-                                <MudText Typo="Typo.body2" Class="project-name">@context.Name</MudText>
-                                <MudText Typo="Typo.caption" Class="project-code">
-                                    PRJ-@context.Id.ToString("D3")
-                                </MudText>
-                            </div>
-                        </div>
-                    }
-                </MudTd>
-                <MudTd DataLabel="Stream">
-                    @if (ViewModel.EditingProjectId == context.Id)
-                    {
-                        <MudSelect T="string" @bind-Value="ViewModel.EditStream" Label="Stream"
-                                   Variant="Variant.Outlined" Margin="Margin.Dense"
-                                   Class="master-project-inline-field"
-                                   Required="true" RequiredError="Pilih stream dari daftar."
-                                   Disabled="@(ViewModel.MasterStreams.Count == 0)">
-                            @foreach (var stream in ViewModel.MasterStreams)
-                            {
-                                <MudSelectItem T="string" Value="@stream">@stream</MudSelectItem>
-                            }
-                        </MudSelect>
-                    }
-                    else
-                    {
-                        <MudChip T="string" Size="Size.Small" Variant="Variant.Filled"
-                                 Class="master-project-stream-chip">
-                            @context.Stream
-                        </MudChip>
-                    }
-                </MudTd>
-                <MudTd DataLabel="Kategori">
-                    @if (ViewModel.EditingProjectId == context.Id)
-                    {
-                    <MudSelect T="string" @bind-Value="ViewModel.EditCategoryProject" Label="Kategori"
-                                   Variant="Variant.Outlined" Margin="Margin.Dense"
-                               Class="master-project-inline-field"
-                                   Required="true" RequiredError="Pilih kategori dari Master Category Project."
-                                   Disabled="@(ViewModel.MasterCategoryProjects.Count == 0)">
-                            @foreach (var category in ViewModel.MasterCategoryProjects)
-                            {
-                                <MudSelectItem T="string" Value="@category">@category</MudSelectItem>
-                            }
-                        </MudSelect>
-                    }
-                    else
-                    {
-                        <MudChip T="string" Color="@GetCategoryProjectColor(context.CategoryProject)"
-                                 Size="Size.Small" Variant="Variant.Filled" Class="master-project-category-chip">
-                            @context.CategoryProject
-                        </MudChip>
-                    }
-                </MudTd>
-                <MudTd DataLabel="Sites">
-                    @if (ViewModel.EditingProjectId == context.Id)
-                    {
-                        <MudSelect T="string" @bind-SelectedValues="ViewModel.EditSites" Label="Sites Implementasi"
-                                   Variant="Variant.Outlined" Margin="Margin.Dense"
-                               Class="master-project-inline-field"
-                                   MultiSelection="true" SelectAll="true"
-                                   Required="true" RequiredError="Pilih minimal satu site."
-                                   Disabled="@(ViewModel.MasterSites.Count == 0)">
-                            @foreach (var site in ViewModel.GetEditSiteOptions(context))
-                            {
-                                <MudSelectItem T="string" Value="@site">
-                                    @ViewModel.GetEditSiteLabel(site)
-                                </MudSelectItem>
-                            }
-                        </MudSelect>
-                    }
-                    else
-                    {
-                        <div class="project-sites">
-                            @foreach (var site in context.Sites)
-                            {
-                                <MudChip T="string" Size="Size.Small" Variant="Variant.Filled"
-                                         Class="master-project-site-chip">
-                                    @site
-                                </MudChip>
-                            }
-                        </div>
-                    }
-                </MudTd>
-                <MudTd DataLabel="Aksi" Class="project-actions-cell">
-                    @if (ViewModel.EditingProjectId == context.Id)
-                    {
-                        <div class="project-actions">
-                            <MudIconButton Icon="@Icons.Material.Filled.Check"
-                                           Color="Color.Success" Size="Size.Small"
-                                           Class="master-project-save-button"
-                                           OnClick="@(() => ViewModel.SaveEditAsync(context.Id))"
-                                           Disabled="@ViewModel.IsSaving"
-                                           aria-label="Simpan perubahan" />
-                            <MudIconButton Icon="@Icons.Material.Filled.Close"
-                                           Color="Color.Default" Size="Size.Small"
-                                           Class="master-project-cancel-button"
-                                           OnClick="ViewModel.CancelEdit" Disabled="@ViewModel.IsSaving"
-                                           aria-label="Batalkan perubahan" />
-                        </div>
-                    }
-                    else if (ViewModel.PendingDeleteId == context.Id)
-                    {
-                        <div class="project-actions">
-                            <MudText Typo="Typo.caption" Color="Color.Error">Hapus?</MudText>
-                            <MudIconButton Icon="@Icons.Material.Filled.DeleteForever"
-                                           Color="Color.Error" Size="Size.Small"
-                                           Class="master-project-delete-confirm-button"
-                                           OnClick="@(() => ViewModel.DeleteProjectAsync(context.Id))"
-                                           Disabled="@ViewModel.IsSaving"
-                                           aria-label="Konfirmasi hapus project" />
-                            <MudIconButton Icon="@Icons.Material.Filled.Close"
-                                           Color="Color.Default" Size="Size.Small"
-                                           Class="master-project-cancel-button"
-                                           OnClick="ViewModel.CancelDelete" Disabled="@ViewModel.IsSaving"
-                                           aria-label="Batalkan hapus" />
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="project-actions">
-                            <MudIconButton Icon="@Icons.Material.Filled.Edit"
-                                           Color="Color.Primary" Size="Size.Small"
-                                           Class="master-project-edit-button"
-                                           OnClick="@(() => ViewModel.BeginEdit(context))"
-                                           Disabled="@(ViewModel.IsSaving || ViewModel.MasterStreams.Count == 0 || ViewModel.MasterCategoryProjects.Count == 0 || ViewModel.MasterSites.Count == 0)"
-                                           aria-label="@($"Edit {context.Name}")" />
-                            <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline"
-                                           Color="Color.Error" Size="Size.Small"
-                                           Class="master-project-delete-button"
-                                           OnClick="@(() => ViewModel.RequestDelete(context.Id))"
-                                           Disabled="@ViewModel.IsSaving"
-                                           aria-label="@($"Hapus {context.Name}")" />
-                        </div>
-                    }
-                </MudTd>
-            </RowTemplate>
-            </MudTable>
+            <span class="count">@list.Count dari @all.Count project</span>
         </div>
-    }
-</MudPaper>
+
+        <div class="filters">
+            <div class="chips">
+                <span class="lbl">Stream</span>
+                <button class="chip @(_stream is null ? "on" : "")" @onclick="() => SetStream(null)">Semua</button>
+                @foreach (var s in StreamNames)
+                {
+                    var name = s;
+                    <button class="chip @(_stream == name ? "on" : "")" @onclick="() => SetStream(name)">
+                        @name <b>@all.Count(p => p.Stream == name)</b>
+                    </button>
+                }
+            </div>
+            <div class="chips">
+                <span class="lbl">Kategori</span>
+                <button class="chip @(_category is null ? "on" : "")" @onclick="() => SetCategory(null)">Semua</button>
+                @foreach (var c in CategoryNames)
+                {
+                    var name = c;
+                    <button class="chip @(_category == name ? "on" : "")" @onclick="() => SetCategory(name)">
+                        @name <b>@all.Count(p => p.CategoryProject == name)</b>
+                    </button>
+                }
+            </div>
+        </div>
+
+        <div class="body">
+            @if (list.Count == 0)
+            {
+                <div class="msg">
+                    @(all.Count == 0 ? "Belum ada project." : "Tidak ada project yang cocok dengan filter atau pencarian.")
+                </div>
+            }
+            else if (_group)
+            {
+                @foreach (var stream in GroupNames(list))
+                {
+                    var name = stream;
+                    var items = list.Where(p => p.Stream == name).ToList();
+                    var closed = _collapsed.Contains(name);
+                    <section class="group @(closed ? "closed" : "")">
+                        <button class="group-h" @onclick="() => ToggleGroup(name)" aria-expanded="@(!closed)">
+                            <span class="bar"></span><h3>@name</h3><small>@items.Count project</small>
+                            <MudIcon Icon="@Icons.Material.Filled.ExpandMore" Class="car" />
+                        </button>
+                        @if (!closed)
+                        {
+                            @ListBody(items)
+                        }
+                    </section>
+                }
+            }
+            else
+            {
+                @ListBody(list)
+            }
+        </div>
+    </div>
+}
+
+<div class="scrim @(_drawerOpen ? "on" : "")" @onclick="CloseDrawer"></div>
+<aside class="drawer @(_drawerOpen ? "on" : "")" aria-hidden="@(!_drawerOpen)" aria-label="@(_editingId is null ? "Tambah project" : "Edit project")"
+       tabindex="-1" @onkeydown="OnDrawerKeyDown">
+    <div class="dh">
+        <span class="logo big"><MudIcon Icon="@ProjectLogoCatalog.GetIcon(_fLogo)" /></span>
+        <div>
+            <h2>@(_editingId is null ? "Tambah Project" : "Edit Project")</h2>
+            <small>@(_editingId is null ? "Project baru" : $"PRJ-{_editingId.Value:D3}")</small>
+        </div>
+        <button class="x" @onclick="CloseDrawer" aria-label="Tutup"><MudIcon Icon="@Icons.Material.Filled.Close" /></button>
+    </div>
+    <div class="db">
+        @if (DrawerError is not null)
+        {
+            <MudAlert Severity="Severity.Error" Dense="true" Variant="Variant.Filled">@DrawerError</MudAlert>
+        }
+        <div class="fl">
+            <label for="f-name">Nama project</label>
+            <input id="f-name" type="text" maxlength="200" @bind="_fName" @bind:event="oninput"
+                   placeholder="Contoh: Panoramic Virtual Office" />
+        </div>
+        <div class="fl">
+            <label>Logo project</label>
+            <div class="icons">
+                @foreach (var logo in ProjectLogoCatalog.Options)
+                {
+                    var key = logo.Key;
+                    <button type="button" class="@(_fLogo == key ? "on" : "")" title="@logo.Label"
+                            aria-label="@logo.Label" aria-pressed="@(_fLogo == key)" @onclick="() => _fLogo = key">
+                        <MudIcon Icon="@logo.Icon" />
+                    </button>
+                }
+            </div>
+        </div>
+        <div class="two">
+            <div class="fl">
+                <label for="f-stream">Stream</label>
+                <select id="f-stream" @bind="_fStream">
+                    @foreach (var s in ViewModel.MasterStreams)
+                    {
+                        <option value="@s">@s</option>
+                    }
+                </select>
+            </div>
+            <div class="fl">
+                <label for="f-cat">Kategori</label>
+                <select id="f-cat" @bind="_fCategory">
+                    @foreach (var c in ViewModel.MasterCategoryProjects)
+                    {
+                        <option value="@c">@c</option>
+                    }
+                </select>
+            </div>
+        </div>
+        <div class="fl">
+            <label>Sites implementasi <span class="cnt">(@_siteOptions.Count)</span></label>
+            @if (_siteOptions.Count == 0)
+            {
+                <p class="sitehint">Belum ada site. Site diambil dari rencana
+                    <MudLink Href="/big-bang-project">Big Bang Project @BigBangStore.PlanYear</MudLink>.</p>
+            }
+            else
+            {
+                <div class="sites">
+                    @foreach (var name in _siteOptions)
+                    {
+                        <span class="site on">@name</span>
+                    }
+                </div>
+                <p class="sitehint">Diambil dari rencana
+                    <MudLink Href="/big-bang-project">Big Bang Project @BigBangStore.PlanYear</MudLink>; ubah di sana.</p>
+            }
+        </div>
+    </div>
+    <div class="df">
+        @if (_editingId is not null)
+        {
+            <button class="btn danger" @onclick="DeleteFromDrawerAsync" disabled="@ViewModel.IsSaving">
+                <MudIcon Icon="@Icons.Material.Filled.DeleteOutline" /> Hapus
+            </button>
+        }
+        else
+        {
+            <span></span>
+        }
+        <div class="grp">
+            <button class="btn ghost" @onclick="CloseDrawer">Batal</button>
+            <button class="btn primary" @onclick="SaveDrawerAsync" disabled="@ViewModel.IsSaving">
+                <MudIcon Icon="@Icons.Material.Filled.Check" /> Simpan
+            </button>
+        </div>
+    </div>
+</aside>
 
 @code {
+    private const string ActiveCategory = "Aktif";
+    private const string PlanningCategory = "Perencanaan";
+
+    private static readonly string[] CategoryPalette =
+        ["#7b5cc7", "#d4731c", "#00897b", "#c2185b", "#5d6b82"];
+    private static readonly string[] SitePalette =
+        ["#2e7d32", "#1976d2", "#7b5cc7", "#d4731c", "#00897b", "#c2185b", "#5d6b82"];
+
+    private string _view = "row";
+    private bool _group = true;
+    private string _kpi = "all";
+    private string? _stream;
+    private string? _category;
+    private readonly HashSet<string> _collapsed = new(StringComparer.Ordinal);
+
+    private bool _drawerOpen;
+    private int? _editingId;
+    private ProjectRow? _editingRow;
+    private string _fName = string.Empty;
+    private string _fLogo = ProjectLogoCatalog.DefaultKey;
+    private string _fStream = string.Empty;
+    private string _fCategory = string.Empty;
+    private IReadOnlyList<string> _siteOptions = [];
+    private string? _createError;
+
+    private string? DrawerError => _editingId is null ? _createError : ViewModel.EditError;
+
+    private IEnumerable<string> StreamNames => ViewModel.MasterStreams
+        .Concat(ViewModel.Projects.Select(p => p.Stream))
+        .Distinct(StringComparer.Ordinal);
+
+    private IEnumerable<string> CategoryNames => ViewModel.MasterCategoryProjects
+        .Concat(ViewModel.Projects.Select(p => p.CategoryProject))
+        .Distinct(StringComparer.Ordinal);
+
     protected override async Task OnInitializedAsync()
     {
         ViewModel.StateChanged += OnViewModelStateChanged;
@@ -294,41 +306,314 @@
 
     private void OnViewModelStateChanged() => _ = InvokeAsync(StateHasChanged);
 
-    private void OnSearchChanged(string? text) => ViewModel.Search(text);
+    private void OnSearchInput(ChangeEventArgs e) => ViewModel.Search(e.Value?.ToString());
 
-    private static Color GetCategoryProjectColor(string categoryProject) => categoryProject switch
+    private void SetKpi(string key) => _kpi = _kpi == key ? "all" : key;
+    private void SetStream(string? name) => _stream = name;
+    private void SetCategory(string? name) => _category = name;
+
+    private void ToggleGroup(string name)
     {
-        "Aktif" => Color.Success,
-        "Perencanaan" => Color.Info,
-        _ => Color.Default
+        if (!_collapsed.Remove(name))
+        {
+            _collapsed.Add(name);
+        }
+    }
+
+    private IReadOnlyList<ProjectRow> GetVisibleProjects() =>
+        ViewModel.FilteredProjects
+            .Where(p => (_stream is null || p.Stream == _stream)
+                        && (_category is null || p.CategoryProject == _category)
+                        && (_kpi == "all" || p.CategoryProject == _kpi))
+            .ToList();
+
+    private IEnumerable<string> GroupNames(IReadOnlyList<ProjectRow> list) =>
+        StreamNames.Where(name => list.Any(p => p.Stream == name));
+
+    // ---- tampilan ----
+
+    private static string CategoryColor(string category) => category switch
+    {
+        ActiveCategory => "#2e7d32",
+        PlanningCategory => "#1976d2",
+        _ => CategoryPalette[StableHash(category) % CategoryPalette.Length]
     };
 
-    private async Task OpenAddProjectDialogAsync()
+    private static string SiteColor(string site) => SitePalette[StableHash(site) % SitePalette.Length];
+
+    private static int StableHash(string text)
+    {
+        var hash = 17;
+        foreach (var ch in text)
+        {
+            hash = unchecked(hash * 31 + ch) & 0x7fffffff;
+        }
+
+        return hash;
+    }
+
+    private static string SiteInitials(string site) =>
+        site.Length <= 2 ? site : site[..2].ToUpperInvariant();
+
+    private MarkupString Hl(string text)
+    {
+        var encoded = WebUtility.HtmlEncode(text);
+        var term = ViewModel.SearchText.Trim();
+        if (term.Length == 0)
+        {
+            return new MarkupString(encoded);
+        }
+
+        var pattern = Regex.Escape(WebUtility.HtmlEncode(term));
+        return new MarkupString(Regex.Replace(
+            encoded, pattern, match => $"<mark>{match.Value}</mark>", RegexOptions.IgnoreCase));
+    }
+
+    private RenderFragment ListBody(IReadOnlyList<ProjectRow> items) => _view == "card" ? CardList(items) : RowList(items);
+
+    private RenderFragment RowList(IReadOnlyList<ProjectRow> items) => __builder =>
+    {
+        <div class="rows">
+            <div class="rh">
+                <span>No</span><span>Project</span><span>Stream</span><span>Kategori</span><span>Sites</span><span></span>
+            </div>
+            @for (var i = 0; i < items.Count; i++)
+            {
+                var p = items[i];
+                var delay = Math.Min(i, 20) * 25;
+                <div class="rw" style="animation-delay:@(delay)ms" role="button" tabindex="0"
+                     @onclick="() => OpenEdit(p)" @onkeydown="e => OnRowKeyDown(e, p)">
+                    <span class="no">@p.No.ToString("D2")</span>
+                    <div class="cellname">
+                        <span class="logo"><MudIcon Icon="@ProjectLogoCatalog.GetIcon(p.LogoIcon)" /></span>
+                        <span class="t">@Hl(p.Name)</span>
+                        <span class="code">PRJ-@p.Id.ToString("D3")</span>
+                    </div>
+                    <span><span class="tag stream">@Hl(p.Stream)</span></span>
+                    <span>@CategoryTag(p.CategoryProject)</span>
+                    <div class="avs">
+                        @SiteAvatars(p)
+                        <span class="cnt">@p.Sites.Length site</span>
+                    </div>
+                    <div class="acts">
+                        <button class="ib" title="Edit" aria-label="@($"Edit {p.Name}")" disabled="@(!canEditRows)"
+                                @onclick="() => OpenEdit(p)" @onclick:stopPropagation="true">
+                            <MudIcon Icon="@Icons.Material.Filled.Edit" />
+                        </button>
+                        <button class="ib del" title="Hapus" aria-label="@($"Hapus {p.Name}")" disabled="@ViewModel.IsSaving"
+                                @onclick="() => DeleteAsync(p)" @onclick:stopPropagation="true">
+                            <MudIcon Icon="@Icons.Material.Filled.DeleteOutline" />
+                        </button>
+                    </div>
+                </div>
+            }
+        </div>
+    };
+
+    private RenderFragment CardList(IReadOnlyList<ProjectRow> items) => __builder =>
+    {
+        <div class="grid">
+            @for (var i = 0; i < items.Count; i++)
+            {
+                var p = items[i];
+                var delay = Math.Min(i, 20) * 40;
+                <div class="card" style="animation-delay:@(delay)ms" role="button" tabindex="0"
+                     @onclick="() => OpenEdit(p)" @onkeydown="e => OnRowKeyDown(e, p)">
+                    <div class="acts">
+                        <button class="ib" title="Edit" aria-label="@($"Edit {p.Name}")" disabled="@(!canEditRows)"
+                                @onclick="() => OpenEdit(p)" @onclick:stopPropagation="true">
+                            <MudIcon Icon="@Icons.Material.Filled.Edit" />
+                        </button>
+                        <button class="ib del" title="Hapus" aria-label="@($"Hapus {p.Name}")" disabled="@ViewModel.IsSaving"
+                                @onclick="() => DeleteAsync(p)" @onclick:stopPropagation="true">
+                            <MudIcon Icon="@Icons.Material.Filled.DeleteOutline" />
+                        </button>
+                    </div>
+                    <div class="top">
+                        <span class="logo big"><MudIcon Icon="@ProjectLogoCatalog.GetIcon(p.LogoIcon)" /></span>
+                        <div>
+                            <div class="nm">@Hl(p.Name)</div>
+                            <div class="code">PRJ-@p.Id.ToString("D3")</div>
+                        </div>
+                    </div>
+                    <div class="mid">
+                        <span class="tag stream">@Hl(p.Stream)</span>
+                        @CategoryTag(p.CategoryProject)
+                    </div>
+                    <div class="foot">
+                        <div class="avs">@SiteAvatars(p)</div>
+                        <span class="cnt">@p.Sites.Length site</span>
+                    </div>
+                </div>
+            }
+        </div>
+    };
+
+    private bool canEditRows =>
+        !ViewModel.IsSaving
+        && ViewModel.MasterStreams.Count > 0
+        && ViewModel.MasterCategoryProjects.Count > 0;
+
+    private RenderFragment CategoryTag(string category) => __builder =>
+    {
+        var color = CategoryColor(category);
+        <span class="tag" style="background:@(color)1a;color:@color">● @Hl(category)</span>
+    };
+
+    private RenderFragment SiteAvatars(ProjectRow p) => __builder =>
+    {
+        foreach (var site in p.Sites.Take(4))
+        {
+            <span class="av" style="background:@SiteColor(site)" title="@site">@SiteInitials(site)</span>
+        }
+        if (p.Sites.Length > 4)
+        {
+            <span class="av more" title="@string.Join(", ", p.Sites.Skip(4))">+@(p.Sites.Length - 4)</span>
+        }
+    };
+
+    // ---- panel samping ----
+
+    private void OnRowKeyDown(KeyboardEventArgs e, ProjectRow row)
+    {
+        if (e.Key is "Enter" or " ")
+        {
+            OpenEdit(row);
+        }
+    }
+
+    private void OnDrawerKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            CloseDrawer();
+        }
+    }
+
+    private async Task OpenAddAsync()
     {
         if (!await ViewModel.PrepareCreateDialogAsync())
         {
             return;
         }
 
-        var options = new DialogOptions
-        {
-            CloseOnEscapeKey = true,
-            FullWidth = true,
-            MaxWidth = MaxWidth.Small
-        };
-        var parameters = new DialogParameters
-        {
-            ["Streams"] = ViewModel.MasterStreams.ToArray(),
-            ["CategoryProjects"] = ViewModel.MasterCategoryProjects.ToArray(),
-            ["AvailableSites"] = ViewModel.MasterSites.ToArray()
-        };
-        var dialog = await DialogService.ShowAsync<AddProjectDialog>("Tambah Project", parameters, options);
-        var result = await dialog.Result;
+        _editingId = null;
+        _editingRow = null;
+        _createError = null;
+        _fName = string.Empty;
+        _fLogo = ProjectLogoCatalog.DefaultKey;
+        _fStream = ViewModel.MasterStreams[0];
+        _fCategory = ViewModel.MasterCategoryProjects[0];
+        _siteOptions = [];
+        _drawerOpen = true;
+    }
 
-        if (result is { Canceled: false, Data: ProjectInput input })
+    private void OpenEdit(ProjectRow row)
+    {
+        if (!canEditRows)
         {
-            await ViewModel.CreateAsync(input);
+            return;
         }
+
+        ViewModel.BeginEdit(row);
+        _editingId = row.Id;
+        _editingRow = row;
+        _fName = row.Name;
+        _fLogo = ProjectLogoCatalog.IsValidKey(row.LogoIcon) ? row.LogoIcon : ProjectLogoCatalog.DefaultKey;
+        _fStream = row.Stream;
+        _fCategory = row.CategoryProject;
+        _siteOptions = row.Sites;
+        _drawerOpen = true;
+    }
+
+    private void CloseDrawer()
+    {
+        if (ViewModel.IsSaving)
+        {
+            return;
+        }
+
+        if (_editingId is not null)
+        {
+            ViewModel.CancelEdit();
+        }
+
+        _drawerOpen = false;
+        _createError = null;
+    }
+
+    private async Task SaveDrawerAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_fName))
+        {
+            var message = "Nama project harus diisi.";
+            if (_editingId is null)
+            {
+                _createError = message;
+            }
+            else
+            {
+                Snackbar.Add(message, Severity.Warning);
+            }
+
+            return;
+        }
+
+        if (_editingId is null)
+        {
+            _createError = null;
+            var before = ViewModel.Projects.Count;
+            await ViewModel.CreateAsync(new ProjectInput(
+                _fName.Trim(), _fStream, _fCategory, _fLogo));
+            if (ViewModel.Projects.Count > before)
+            {
+                _drawerOpen = false;
+            }
+
+            return;
+        }
+
+        ViewModel.EditName = _fName;
+        ViewModel.EditLogoIcon = _fLogo;
+        ViewModel.EditStream = _fStream;
+        ViewModel.EditCategoryProject = _fCategory;
+        await ViewModel.SaveEditAsync(_editingId.Value);
+        if (ViewModel.EditingProjectId is null && ViewModel.EditError is null)
+        {
+            _drawerOpen = false;
+            _editingId = null;
+        }
+    }
+
+    private async Task DeleteFromDrawerAsync()
+    {
+        if (_editingRow is null)
+        {
+            return;
+        }
+
+        if (await DeleteAsync(_editingRow))
+        {
+            _drawerOpen = false;
+            _editingId = null;
+        }
+    }
+
+    private async Task<bool> DeleteAsync(ProjectRow row)
+    {
+        var confirmed = await DialogService.ShowMessageBoxAsync(
+            "Hapus project?",
+            $"Project \"{row.Name}\" beserta daftar site-nya akan dihapus dan tidak dapat dikembalikan.",
+            yesText: "Hapus",
+            cancelText: "Batal");
+        if (confirmed != true)
+        {
+            return false;
+        }
+
+        var before = ViewModel.Projects.Count;
+        await ViewModel.DeleteProjectAsync(row.Id);
+        return ViewModel.Projects.Count < before;
     }
 
     public void Dispose() => ViewModel.StateChanged -= OnViewModelStateChanged;

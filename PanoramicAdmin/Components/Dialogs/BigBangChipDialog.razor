@@ -1,0 +1,50 @@
+@using PanoramicAdmin.Models
+
+<MudDialog ContentClass="pa-0">
+    <DialogContent>
+        <div class="dlg">
+            <header class="hd">
+                <span class="ic" aria-hidden="true"><MudIcon Icon="@Icons.Material.Outlined.LocationOn" /></span>
+                <div>
+                    <h2>@Plan.SiteName</h2>
+                    <p>@ProjectName · Q@(Plan.Quarter) @Plan.Year@(Plan.IsFinished ? " · Finish" : string.Empty)</p>
+                </div>
+                <button type="button" class="x" aria-label="Tutup" @onclick="@(() => MudDialog.Cancel())">
+                    <MudIcon Icon="@Icons.Material.Filled.Close" />
+                </button>
+            </header>
+
+            <div class="bd">
+                <button type="button" class="act ok" @onclick="@(() => Done(new BigBangChipResult(Plan.IsFinished ? BigBangChipAction.Reopen : BigBangChipAction.Finish, Plan.Quarter)))">
+                    <MudIcon Icon="@(Plan.IsFinished ? Icons.Material.Outlined.Undo : Icons.Material.Outlined.CheckCircle)" />
+                    @(Plan.IsFinished ? "Batalkan Finish" : "Tandai Finish")
+                </button>
+                <div class="fld">
+                    <span>Pindah quarter</span>
+                    <div class="seg">
+                        @for (var q = 1; q <= 4; q++)
+                        {
+                            var quarter = q;
+                            <button type="button" class="@(quarter == Plan.Quarter ? "on" : string.Empty)" disabled="@(quarter == Plan.Quarter)"
+                                    @onclick="@(() => Done(new BigBangChipResult(BigBangChipAction.Move, quarter)))">
+                                <span class="qlab q@(quarter)">Q@(quarter)</span>@BigBangQuarters.Months(quarter)
+                            </button>
+                        }
+                    </div>
+                </div>
+                <button type="button" class="act del" @onclick="@(() => Done(new BigBangChipResult(BigBangChipAction.Delete, Plan.Quarter)))">
+                    <MudIcon Icon="@Icons.Material.Outlined.DeleteOutline" />Hapus dari rencana
+                </button>
+            </div>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public BigBangPlan Plan { get; set; } = default!;
+    [Parameter] public string ProjectName { get; set; } = string.Empty;
+
+    private void Done(BigBangChipResult result) => MudDialog.Close(DialogResult.Ok(result));
+}

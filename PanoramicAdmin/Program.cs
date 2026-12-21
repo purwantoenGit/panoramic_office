@@ -51,6 +51,9 @@ builder.Services.AddHttpClient<WhatsAppBotBridgeService>(client =>
     client.Timeout = TimeSpan.FromSeconds(30));
 builder.Services.AddHttpClient<PowerAutomateEmailService>(client =>
     client.Timeout = TimeSpan.FromSeconds(60));
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient<RfidStatusServisService>(client =>
+    client.Timeout = TimeSpan.FromSeconds(60));
 builder.Services.AddTransient<ProjectIssueFollowUpService>();
 builder.Services.AddTransient<WhatsAppProjectIssueService>();
 builder.Services.AddTransient<WhatsAppBotCommandRuleService>();
@@ -60,6 +63,7 @@ builder.Services.AddScoped<AgendaEditor>();
 builder.Services.AddTransient<MeetingRoomStore>();
 builder.Services.AddTransient<OrganizerStore>();
 builder.Services.AddTransient<AudienceStore>();
+builder.Services.AddTransient<BigBangStore>();
 builder.Services.AddTransient<UserListViewModel>();
 builder.Services.AddTransient<MasterProjectViewModel>();
 builder.Services.AddTransient<MasterCategoryProjectViewModel>();

@@ -1,0 +1,238 @@
+@page "/omp/rfid-smms"
+@using PanoramicAdmin.Models
+@using PanoramicAdmin.Services
+@implements IDisposable
+@inject RfidStatusServisService Service
+@inject ILogger<RfidSmms> Logger
+
+<PageTitle>RFID SMMS | Panoramic Review</PageTitle>
+
+<div class="crumb">OMP</div>
+<div class="head">
+    <div>
+        <h1>RFID SMMS</h1>
+        <p>Status servis unit berdasarkan pembacaan RFID, sama seperti hasil <code>!servis smms today</code>.</p>
+    </div>
+    <div class="tools">
+        <div class="days" role="group" aria-label="Pilih hari">
+            <button type="button" class="@DayCss(-1)" @onclick="() => SetDayAsync(-1)">Kemarin</button>
+            <button type="button" class="@DayCss(0)" @onclick="() => SetDayAsync(0)">Hari ini</button>
+            <button type="button" class="@DayCss(1)" @onclick="() => SetDayAsync(1)">Besok</button>
+        </div>
+        <input type="date" class="date" value="@_date.ToString("yyyy-MM-dd")" @onchange="OnDateChanged"
+               aria-label="Tanggal servis" />
+        <button type="button" class="refresh" @onclick="() => LoadAsync(true)" disabled="@_loading">
+            <MudIcon Icon="@Icons.Material.Filled.Refresh" />Muat ulang
+        </button>
+    </div>
+</div>
+
+@if (_loading)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <div class="empty">Memuat status servis dari n8n… pengambilan data RFID bisa memakan waktu sampai 30 detik.</div>
+}
+else if (_error is not null)
+{
+    <div class="empty err">
+        <MudIcon Icon="@Icons.Material.Outlined.CloudOff" />
+        <b>Gagal memuat status servis.</b>
+        <span>@_error</span>
+    </div>
+}
+else if (_view is not null)
+{
+    <section class="card">
+        <div class="card-head">
+            <div>
+                <div class="kicker">Status berdasarkan RFID</div>
+                <div class="title">STATUS SERVIS · @_view.District</div>
+            </div>
+            <div class="meta">
+                @DateLabel(_view.Date)<br />
+                @_view.TodayUnits.Count() unit@(_view.CarryoverUnits.Any() ? $" + {_view.CarryoverUnits.Count()} sisa kemarin" : "")
+                · diperbarui @_view.LoadedAt.ToString("HH:mm")
+            </div>
+        </div>
+
+        <div class="chips">
+            <span class="chip" style="color:#166534"><b>@_view.Count(RfidServisStatus.Selesai)</b>Selesai (RFU OUT)</span>
+            <span class="chip" style="color:#92400e"><b>@_view.Count(RfidServisStatus.Bay)</b>Di bay</span>
+            <span class="chip" style="color:#1e40af"><b>@_view.Count(RfidServisStatus.Washing)</b>Washing</span>
+            <span class="chip" style="color:#6b7280"><b>@_view.Count(RfidServisStatus.Belum)</b>Belum mulai</span>
+            <span class="chip" style="color:#b91c1c"><b>@_view.NotWashedCount</b>Belum dicuci</span>
+        </div>
+
+        @if (_view.Units.Count == 0)
+        {
+            <div class="empty">Tidak ada jadwal servis pada tanggal ini.</div>
+        }
+        else
+        {
+            <div class="scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Unit</th><th>Washing</th><th>Tyre</th><th>WS IN</th><th>Est. RFU</th>
+                            <th>RFU IN</th><th>RFU OUT</th><th>RFID Last</th><th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var unit in _view.TodayUnits)
+                        {
+                            @Row(unit)
+                        }
+                        @if (_view.CarryoverUnits.Any())
+                        {
+                            <tr class="carry">
+                                <td colspan="9">Unit plan servis kemarin · belum selesai (RFID terakhir masih di Bays)</td>
+                            </tr>
+                            @foreach (var unit in _view.CarryoverUnits)
+                            {
+                                @Row(unit)
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        <div class="foot">
+            <span>Jam = pembacaan RFID pertama hari ini · RFID Last = pembacaan terbaru · data dari n8n</span>
+            <span>Panoramic Review</span>
+        </div>
+    </section>
+}
+
+@code {
+    private RfidStatusServisView? _view;
+    private string? _error;
+    private bool _loading = true;
+    private DateOnly _date = Today();
+    private CancellationTokenSource? _cts;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private static DateOnly Today() => DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)); // WIB
+
+    private int DayOffset => _date.DayNumber - Today().DayNumber;
+
+    private string DayCss(int offset) => DayOffset == offset ? "on" : string.Empty;
+
+    private Task SetDayAsync(int offset)
+    {
+        _date = Today().AddDays(offset);
+        return LoadAsync();
+    }
+
+    private Task OnDateChanged(ChangeEventArgs args)
+    {
+        if (!DateOnly.TryParse(args.Value?.ToString(), out var date)) return Task.CompletedTask;
+        _date = date;
+        return LoadAsync();
+    }
+
+    private Task LoadAsync() => LoadAsync(false);
+
+    private async Task LoadAsync(bool forceRefresh)
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+        var cts = _cts = new CancellationTokenSource();
+
+        _loading = true;
+        _error = null;
+        try
+        {
+            var view = await Service.GetAsync("SMMS", _date, forceRefresh, cts.Token);
+            if (cts.IsCancellationRequested) return;
+            _view = view;
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Gagal memuat status servis RFID dari n8n.");
+            _error = ex switch
+            {
+                HttpRequestException or InvalidOperationException => ex.Message,
+                TaskCanceledException => "n8n tidak menjawab tepat waktu (lebih dari 60 detik).",
+                _ => $"Tidak dapat menghubungi n8n ({ex.GetType().Name}). Periksa URL webhook dan jaringan."
+            };
+        }
+        finally
+        {
+            if (!cts.IsCancellationRequested) _loading = false;
+        }
+    }
+
+    private static string DateLabel(DateOnly date)
+    {
+        string[] days = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+        string[] months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+        return $"{days[(int)date.DayOfWeek]}, {date.Day} {months[date.Month - 1]} {date.Year}";
+    }
+
+    private static RenderFragment Row(RfidStatusServisUnit unit) => @<tr>
+        <td><span class="unit">@unit.EquipNo</span><span class="plan">Plan @(unit.Plan ?? "-")</span></td>
+        @if (unit.NotWashed)
+        {
+            <td class="bad">Belum dicuci!</td>
+        }
+        else
+        {
+            @Stage(unit.Washing, null)
+        }
+        @Stage(unit.Tyre, unit.Tyre is null ? null : "Tyre")
+        @Stage(unit.WsIn, unit.WsBay)
+        @if (unit.RfuEstimate is null)
+        {
+            <td class="none">belum ada</td>
+        }
+        else
+        {
+            <td class="t est">@unit.RfuEstimate
+                @if (unit.RfuEstimateWas is not null) { <span class="sub was">semula @unit.RfuEstimateWas</span> }
+            </td>
+        }
+        @Stage(unit.RfuIn, null)
+        @Stage(unit.RfuOut, null)
+        @if (unit.LastLocation is null)
+        {
+            <td class="none">belum terbaca</td>
+        }
+        else
+        {
+            <td class="t">@unit.LastSeen<span class="sub">@unit.LastLocation</span></td>
+        }
+        <td><span class="@($"pill {PillClass(unit.Status)}")">@PillLabel(unit.Status)</span></td>
+    </tr>;
+
+    private static RenderFragment Stage(string? clock, string? sub) => clock is null
+        ? @<td class="none">–</td>
+        : @<td class="t ok">@clock@if (sub is not null) {<span class="sub">@sub</span>}</td>;
+
+    private static string PillClass(RfidServisStatus status) => status switch
+    {
+        RfidServisStatus.Selesai => "p-done",
+        RfidServisStatus.Bay => "p-bay",
+        RfidServisStatus.Washing => "p-wash",
+        _ => "p-wait"
+    };
+
+    private static string PillLabel(RfidServisStatus status) => status switch
+    {
+        RfidServisStatus.Selesai => "Selesai",
+        RfidServisStatus.Bay => "Di bay",
+        RfidServisStatus.Washing => "Washing",
+        _ => "Belum mulai"
+    };
+
+    public void Dispose()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+    }
+}

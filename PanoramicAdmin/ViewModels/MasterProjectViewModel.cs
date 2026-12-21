@@ -12,15 +12,12 @@ public sealed class MasterProjectViewModel(
     ISnackbar snackbar,
     ILogger<MasterProjectViewModel> logger)
 {
-    private string[] _editingOriginalSites = [];
-
     public event Action? StateChanged;
 
     public IReadOnlyList<ProjectRow> Projects { get; private set; } = [];
     public IReadOnlyList<ProjectRow> FilteredProjects { get; private set; } = [];
     public IReadOnlyList<string> MasterStreams { get; private set; } = [];
     public IReadOnlyList<string> MasterCategoryProjects { get; private set; } = [];
-    public IReadOnlyList<string> MasterSites { get; private set; } = [];
 
     public string SearchText { get; private set; } = string.Empty;
     public int? EditingProjectId { get; private set; }
@@ -29,7 +26,6 @@ public sealed class MasterProjectViewModel(
     public string EditLogoIcon { get; set; } = ProjectLogoCatalog.DefaultKey;
     public string EditStream { get; set; } = string.Empty;
     public string EditCategoryProject { get; set; } = string.Empty;
-    public IReadOnlyCollection<string> EditSites { get; set; } = Array.Empty<string>();
     public string? EditError { get; private set; }
     public string? DatabaseError { get; private set; }
     public bool IsLoading { get; private set; } = true;
@@ -41,7 +37,6 @@ public sealed class MasterProjectViewModel(
         DatabaseError = null;
         MasterStreams = [];
         MasterCategoryProjects = [];
-        MasterSites = [];
         NotifyStateChanged();
 
         try
@@ -58,11 +53,24 @@ public sealed class MasterProjectViewModel(
 
             var projects = await db.Projects
                 .AsNoTracking()
-                .Include(project => project.Sites)
                 .OrderBy(project => project.Stream)
                 .ThenBy(project => project.Name)
                 .ThenBy(project => project.Id)
                 .ToListAsync();
+
+            // Site project diambil dari rencana Big Bang Project (bukan lagi diisi di Master Project).
+            var planSites = (await db.BigBangPlans
+                    .AsNoTracking()
+                    .Where(plan => plan.Year == BigBangStore.PlanYear)
+                    .Select(plan => new { plan.ProjectId, plan.SiteName })
+                    .ToListAsync())
+                .GroupBy(plan => plan.ProjectId)
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.Select(plan => plan.SiteName)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                        .ToArray());
 
             Projects = projects
                 .Select((project, index) => new ProjectRow(
@@ -72,7 +80,7 @@ public sealed class MasterProjectViewModel(
                     project.LogoIcon,
                     project.Stream,
                     project.CategoryProject,
-                    project.Sites.Select(site => site.Name).ToArray()))
+                    planSites.GetValueOrDefault(project.Id) ?? []))
                 .ToList();
             ApplyFilter();
         }
@@ -126,12 +134,6 @@ public sealed class MasterProjectViewModel(
             .OrderBy(category => category.CategoryProject)
             .Select(category => category.CategoryProject)
             .ToListAsync();
-        MasterSites = await db.MasterSites
-            .AsNoTracking()
-            .Where(site => site.Status == "Active")
-            .OrderBy(site => site.Sites)
-            .Select(site => site.Sites)
-            .ToListAsync();
     }
 
     public void Search(string? text)
@@ -148,6 +150,7 @@ public sealed class MasterProjectViewModel(
             : Projects.Where(project =>
                     project.Name.Contains(SearchText, StringComparison.OrdinalIgnoreCase) ||
                     project.Stream.Contains(SearchText, StringComparison.OrdinalIgnoreCase) ||
+                    project.CategoryProject.Contains(SearchText, StringComparison.OrdinalIgnoreCase) ||
                     project.Sites.Any(site => site.Contains(SearchText, StringComparison.OrdinalIgnoreCase)))
                 .ToList();
     }
@@ -199,29 +202,12 @@ public sealed class MasterProjectViewModel(
                 return;
             }
 
-            var activeSites = await db.MasterSites
-                .AsNoTracking()
-                .Where(site => site.Status == "Active")
-                .Select(site => site.Sites)
-                .ToListAsync();
-            if (input.Sites.Length == 0 ||
-                input.Sites.Distinct(StringComparer.Ordinal).Count() != input.Sites.Length ||
-                input.Sites.Any(name => !activeSites.Contains(name, StringComparer.Ordinal)))
-            {
-                snackbar.Add("Satu atau beberapa site tidak lagi aktif. Buka kembali form dan pilih site aktif terbaru.", Severity.Warning);
-                await LoadAsync();
-                return;
-            }
-
             db.Projects.Add(new Project
             {
                 Name = input.Name,
                 LogoIcon = input.LogoIcon,
                 Stream = input.Stream,
-                CategoryProject = input.CategoryProject,
-                Sites = input.Sites
-                    .Select(name => new ProjectSite { Name = name })
-                    .ToList()
+                CategoryProject = input.CategoryProject
             });
             await db.SaveChangesAsync();
 
@@ -262,7 +248,7 @@ public sealed class MasterProjectViewModel(
 
     public void BeginEdit(ProjectRow project)
     {
-        if (MasterStreams.Count == 0 || MasterCategoryProjects.Count == 0 || MasterSites.Count == 0)
+        if (MasterStreams.Count == 0 || MasterCategoryProjects.Count == 0)
         {
             return;
         }
@@ -275,28 +261,18 @@ public sealed class MasterProjectViewModel(
             : ProjectLogoCatalog.DefaultKey;
         EditStream = project.Stream;
         EditCategoryProject = project.CategoryProject;
-        _editingOriginalSites = project.Sites.ToArray();
-        EditSites = _editingOriginalSites.ToArray();
         EditError = null;
         NotifyStateChanged();
     }
 
     public async Task SaveEditAsync(int id)
     {
-        var sites = EditSites
-            .Where(name => MasterSites.Contains(name, StringComparer.Ordinal) ||
-                           _editingOriginalSites.Contains(name, StringComparer.Ordinal))
-            .Distinct(StringComparer.Ordinal)
-            .ToArray();
-
         if (string.IsNullOrWhiteSpace(EditName) ||
             !IsAvailableStream(EditStream) ||
             !IsAvailableCategoryProject(EditCategoryProject) ||
-            !ProjectLogoCatalog.IsValidKey(EditLogoIcon) ||
-            sites.Length == 0 ||
-            sites.Length != EditSites.Count())
+            !ProjectLogoCatalog.IsValidKey(EditLogoIcon))
         {
-            EditError = "Nama, logo project, stream, kategori dari daftar master, dan minimal satu site harus dipilih.";
+            EditError = "Nama, logo project, stream, dan kategori dari daftar master harus diisi.";
             NotifyStateChanged();
             return;
         }
@@ -321,7 +297,6 @@ public sealed class MasterProjectViewModel(
             }
 
             var project = await db.Projects
-                .Include(item => item.Sites)
                 .SingleOrDefaultAsync(item => item.Id == id);
 
             if (project is null)
@@ -331,30 +306,10 @@ public sealed class MasterProjectViewModel(
                 return;
             }
 
-            var activeSites = await db.MasterSites
-                .AsNoTracking()
-                .Where(site => site.Status == "Active")
-                .Select(site => site.Sites)
-                .ToListAsync();
-            var originalSites = project.Sites.Select(site => site.Name).ToArray();
-            if (sites.Length == 0 ||
-                sites.Distinct(StringComparer.Ordinal).Count() != sites.Length ||
-                sites.Any(name => !activeSites.Contains(name, StringComparer.Ordinal) &&
-                                  !originalSites.Contains(name, StringComparer.Ordinal)))
-            {
-                EditError = "Satu atau beberapa site tidak lagi aktif atau bukan site project ini. Pilih ulang site yang diizinkan.";
-                await LoadAsync();
-                return;
-            }
-
             project.Name = EditName.Trim();
             project.LogoIcon = EditLogoIcon;
             project.Stream = EditStream.Trim();
             project.CategoryProject = EditCategoryProject;
-            db.ProjectSites.RemoveRange(project.Sites);
-            project.Sites = sites
-                .Select(name => new ProjectSite { ProjectId = project.Id, Name = name })
-                .ToList();
 
             await db.SaveChangesAsync();
             EditingProjectId = null;
@@ -468,15 +423,6 @@ public sealed class MasterProjectViewModel(
         }
     }
 
-    public IEnumerable<string> GetEditSiteOptions(ProjectRow project) =>
-        MasterSites
-            .Concat(project.Sites.Where(site => !MasterSites.Contains(site, StringComparer.Ordinal)))
-            .Distinct(StringComparer.Ordinal)
-            .OrderBy(site => site, StringComparer.Ordinal);
-
-    public string GetEditSiteLabel(string site) =>
-        MasterSites.Contains(site, StringComparer.Ordinal) ? site : $"{site} (Non Active)";
-
     public async Task<bool> PrepareCreateDialogAsync()
     {
         await LoadAsync();
@@ -495,12 +441,6 @@ public sealed class MasterProjectViewModel(
         if (MasterCategoryProjects.Count == 0)
         {
             snackbar.Add("Tambahkan kategori project di halaman Master Category Project sebelum membuat project.", Severity.Warning);
-            return false;
-        }
-
-        if (MasterSites.Count == 0)
-        {
-            snackbar.Add("Tambahkan atau aktifkan site di halaman Master Sites sebelum membuat project.", Severity.Warning);
             return false;
         }
 
