@@ -11,6 +11,7 @@ const { createSmaReScrumTasksHandler } = require('./wa-bot-scrum-smare');
 const { createMomHandler } = require('./wa-bot-mom');
 const { createMomWdiHandler } = require('./wa-bot-mom-wdi');
 const { createStatusServisHandler } = require('./wa-bot-status-servis');
+const { createRfidTraceHandler } = require('./wa-bot-rfid-trace');
 const { createWhatsAppSendBridge } = require('./whatsapp-send-bridge');
 
 function startWhatsAppBot(config) {
@@ -48,6 +49,12 @@ function startWhatsAppBot(config) {
         activeRequests
     });
     const handleStatusServis = createStatusServisHandler({
+        config,
+        client,
+        n8nWebhook,
+        activeRequests
+    });
+    const handleRfidTrace = createRfidTraceHandler({
         config,
         client,
         n8nWebhook,
@@ -130,6 +137,10 @@ function startWhatsAppBot(config) {
         }
 
         if (await handleStatusServis(message)) {
+            return;
+        }
+
+        if (await handleRfidTrace(message)) {
             return;
         }
 

@@ -212,6 +212,38 @@ Catatan:
 - Untuk tabel RFID yang besar, indeks pada `(district, unit_number,
   rfid_timestamp DESC)` mempercepat pencarian posisi terakhir.
 
+## Trace RFID unit (`!<district> <unit>`)
+
+```text
+!smms dt5076            (sama dengan today)
+!smms dt5076 today
+!smms dt5076 besok
+!smms dt5076 kemarin
+```
+
+Menampilkan urutan lokasi RFID satu unit pada hari itu (kalender `Asia/Jakarta`).
+Karena satu lokasi bisa terbaca berkali-kali, hanya **pembacaan pertama tiap
+kunjungan** yang ditampilkan: pembacaan beruntun di lokasi yang sama dilipat
+jadi satu. Bila unit pindah lalu kembali ke lokasi sebelumnya, kembalinya
+dihitung kunjungan baru dan ditampilkan lagi. Contoh balasan:
+
+```text
+1. 06:10:00 · WASHING
+2. 07:00:00 · BAYS 1 LUAR
+3. 08:00:00 · WASHING
+4. 09:00:00 · BAYS 1 LUAR
+```
+
+Nomor unit harus berisi huruf lalu angka (mis. `dt5076`), sehingga perintah
+lain seperti `!mom p5m` atau `!KPCS Auto CN FT` tidak terpengaruh.
+
+Pengaturan: impor `n8n/rfid-trace.workflow.json` ke n8n (kredensial SQL
+baca-saja dan Header Auth sama seperti `!servis`), aktifkan, lalu isi
+`N8N_RFID_TRACE_WEBHOOK_URL` di `.env` bot. Grup yang diizinkan memakai
+`N8N_RFID_TRACE_GROUP_IDS`; bila kosong, mengikuti `N8N_STATUS_SERVIS_GROUP_IDS`.
+Query membaca `rfid.tbl_t_rfid_input` (`district`, `unit_number`,
+`rfid_timestamp`, `location_bays`) dan melipat pembacaan beruntun dengan `LAG`.
+
 ## Project Issue MoM
 
 Run `Database/Scripts/Create_MasterBot.sql` against `db_panoramic` to create

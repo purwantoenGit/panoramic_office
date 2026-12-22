@@ -33,6 +33,12 @@ function loadConfig(environment = process.env) {
             .map(normalizeWhatsAppId)
             .filter(Boolean)
     );
+    const rfidTraceGroupIds = new Set(
+        (environment.N8N_RFID_TRACE_GROUP_IDS || environment.N8N_STATUS_SERVIS_GROUP_IDS || '')
+            .split(',')
+            .map(normalizeWhatsAppId)
+            .filter(Boolean)
+    );
     const bridgePort = Number(environment.WHATSAPP_BOT_BRIDGE_PORT || '3100');
 
     if (!apiBaseUrl || !apiToken) {
@@ -58,6 +64,8 @@ function loadConfig(environment = process.env) {
         smareTaskGroupIds,
         n8nStatusServisWebhookUrl: (environment.N8N_STATUS_SERVIS_WEBHOOK_URL || '').trim(),
         statusServisGroupIds,
+        n8nRfidTraceWebhookUrl: (environment.N8N_RFID_TRACE_WEBHOOK_URL || '').trim(),
+        rfidTraceGroupIds,
         bridgePort,
         sessionId: (environment.WHATSAPP_SESSION_ID || 'panoramic-ft').trim(),
         puppeteerExecutablePath: environment.PUPPETEER_EXECUTABLE_PATH

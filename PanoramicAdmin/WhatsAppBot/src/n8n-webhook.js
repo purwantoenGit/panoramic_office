@@ -76,6 +76,39 @@ function createN8nWebhook(config) {
             }
 
             return result;
+        },
+
+        /** Meminta semua pembacaan RFID satu unit pada satu hari: { district, unit, date, reads: [{ location, at }] }. */
+        async runRfidTrace(payload) {
+            if (!config.n8nRfidTraceWebhookUrl) {
+                throw new Error('N8N_RFID_TRACE_WEBHOOK_URL is not configured.');
+            }
+
+            const headers = { 'Content-Type': 'application/json' };
+            if (config.n8nWebhookToken) {
+                headers['X-N8N-Webhook-Token'] = config.n8nWebhookToken;
+            }
+
+            const response = await fetch(config.n8nRfidTraceWebhookUrl, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ command: '!rfid-trace', ...payload }),
+                signal: AbortSignal.timeout(60000)
+            });
+            const body = await response.text();
+
+            if (!response.ok) {
+                const error = new Error(`n8n returned HTTP ${response.status}.`);
+                error.status = response.status;
+                throw error;
+            }
+
+            const result = JSON.parse(body);
+            if (!result || typeof result !== 'object' || Array.isArray(result)) {
+                throw new Error('n8n returned an unexpected RFID trace response.');
+            }
+
+            return result;
         }
     };
 }
