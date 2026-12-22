@@ -9,6 +9,8 @@ public sealed class BigBangPlan
     public int Year { get; set; }
     /// <summary>1 sampai 4.</summary>
     public int Quarter { get; set; }
+    /// <summary>Bagian project: 0 = baris pertama (atau project yang tidak dipecah), 1 = baris kedua.</summary>
+    public int Part { get; set; }
     public string SiteName { get; set; } = string.Empty;
     public bool IsFinished { get; set; }
     public DateTime? FinishedDate { get; set; }
@@ -52,15 +54,32 @@ public sealed class BigBangExisting
     public int Id { get; set; }
     public int ProjectId { get; set; }
     public Project? Project { get; set; }
+    /// <summary>Bagian project: 0 = baris pertama (atau project yang tidak dipecah), 1 = baris kedua.</summary>
+    public int Part { get; set; }
     public string SiteName { get; set; } = string.Empty;
     public string Status { get; set; } = Done;
 
     public static bool IsValidStatus(string? status) => status is Plan or Done or Progress or Overdue;
 }
 
-/// <summary>Satu baris project di halaman Big Bang Project. <c>Sites</c> = site yang sudah punya rencana di tahun tersebut.</summary>
-public sealed record BigBangRow(int ProjectId, string Name, string LogoIcon, string Stream, string Category,
-    IReadOnlyList<string> Sites, IReadOnlyList<BigBangPlan> Plans, IReadOnlyList<BigBangExisting> Existing);
+/// <summary>Project yang dipecah jadi 2 baris di Big Bang Project (tabel dbo.pano_big_bang_split); hanya berisi nama kedua bagian.</summary>
+public sealed class BigBangSplit
+{
+    public int ProjectId { get; set; }
+    public Project? Project { get; set; }
+    public string Name1 { get; set; } = string.Empty;
+    public string Name2 { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// Satu baris di halaman Big Bang Project. Project biasa satu baris (<c>Part</c> 0, <c>Label</c> kosong); project yang dipecah
+/// menghasilkan dua baris (<c>Part</c> 0 dan 1) dengan <c>Label</c> nama bagiannya. <c>Sites</c> = site yang sudah punya rencana di tahun tersebut.
+/// </summary>
+public sealed record BigBangRow(int ProjectId, int Part, string Label, string Name, string LogoIcon, string Stream, string Category,
+    IReadOnlyList<string> Sites, IReadOnlyList<BigBangPlan> Plans, IReadOnlyList<BigBangExisting> Existing)
+{
+    public bool IsSplit => Label.Length > 0;
+}
 
 public sealed record BigBangPlanInput(IReadOnlyList<string> Sites, bool Finished);
 

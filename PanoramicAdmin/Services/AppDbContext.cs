@@ -42,6 +42,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Audience> Audiences => Set<Audience>();
     public DbSet<BigBangPlan> BigBangPlans => Set<BigBangPlan>();
     public DbSet<BigBangExisting> BigBangExistings => Set<BigBangExisting>();
+    public DbSet<BigBangSplit> BigBangSplits => Set<BigBangSplit>();
     public DbSet<AgendaSeries> AgendaSeries => Set<AgendaSeries>();
     public DbSet<AgendaException> AgendaExceptions => Set<AgendaException>();
 
@@ -354,7 +355,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(plan => plan.FinishedDate).HasColumnType("date");
             entity.Property(plan => plan.Status).HasMaxLength(20).IsRequired().HasDefaultValue(PlanStatus.Plan);
             entity.Property(plan => plan.Note).HasMaxLength(200);
-            entity.HasIndex(plan => new { plan.ProjectId, plan.Year, plan.SiteName }).IsUnique();
+            entity.Property(plan => plan.Part).HasConversion<byte>();
+            entity.HasIndex(plan => new { plan.ProjectId, plan.Year, plan.Part, plan.SiteName }).IsUnique();
             entity.HasOne(plan => plan.Project)
                 .WithMany()
                 .HasForeignKey(plan => plan.ProjectId)
@@ -366,7 +368,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.ToTable("pano_big_bang_existing", "dbo");
             entity.Property(item => item.SiteName).HasMaxLength(100).IsRequired();
             entity.Property(item => item.Status).HasMaxLength(20).IsRequired();
-            entity.HasIndex(item => new { item.ProjectId, item.SiteName }).IsUnique();
+            entity.Property(item => item.Part).HasConversion<byte>();
+            entity.HasIndex(item => new { item.ProjectId, item.Part, item.SiteName }).IsUnique();
+            entity.HasOne(item => item.Project)
+                .WithMany()
+                .HasForeignKey(item => item.ProjectId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<BigBangSplit>(entity =>
+        {
+            entity.ToTable("pano_big_bang_split", "dbo");
+            entity.HasKey(item => item.ProjectId);
+            entity.Property(item => item.ProjectId).ValueGeneratedNever();
+            entity.Property(item => item.Name1).HasMaxLength(50).IsRequired();
+            entity.Property(item => item.Name2).HasMaxLength(50).IsRequired();
             entity.HasOne(item => item.Project)
                 .WithMany()
                 .HasForeignKey(item => item.ProjectId)
