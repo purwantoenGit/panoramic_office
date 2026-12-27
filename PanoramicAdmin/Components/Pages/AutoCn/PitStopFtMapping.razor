@@ -1,5 +1,6 @@
 @page "/pit-stop-ft-mapping"
 @using PanoramicAdmin.ViewModels
+@using PanoramicAdmin.Services
 @inject PitStopMappingViewModel ViewModel
 
 <PageTitle>Pit Stop &amp; FT Mapping | Smart Refueling</PageTitle>
@@ -14,7 +15,7 @@
 </div>
 
 <MudTabs Elevation="0" Color="Color.Primary" Rounded="true" Border="true" Class="smart-refueling-tabs pit-stop-ft-tabs">
-    <MudTabPanel Text="PIT STOP" Icon="@Icons.Material.Filled.LocalGasStation">
+    <MudTabPanel Text="PIT STOP" Icon="@Icons.Material.Filled.LocalGasStation" BadgeData="@(ViewModel.DistrictCount > 0 ? ViewModel.DistrictCount : null)" BadgeColor="Color.Default">
         <WarehouseStatusMatrix Title="Status Instalasi FP - All Sites"
                                WarehouseName="Fuel Point"
                                WarehousePrefix="FP"
@@ -30,12 +31,16 @@
                                LastUpdated="@ViewModel.LastUpdated"
                                LoadError="@ViewModel.LoadError"
                                IsLoading="@ViewModel.IsLoading"
+                               ExistingSites="@ViewModel.ExistingSites"
+                               PlanSites="@ViewModel.PlanSites"
+                               PlanYear="@BigBangStore.PlanYear"
+                               GroupNote="@ViewModel.BigBangNote"
                                SearchChanged="OnSearchChanged"
                                DaysChanged="OnDaysChanged"
                                RetryRequested="RetryPitStopAsync" />
     </MudTabPanel>
 
-    <MudTabPanel Text="FUEL TRUCK" Icon="@Icons.Material.Filled.LocalShipping">
+    <MudTabPanel Text="FUEL TRUCK" Icon="@Icons.Material.Filled.LocalShipping" BadgeData="@(ViewModel.FuelTruckDistrictCount > 0 ? ViewModel.FuelTruckDistrictCount : null)" BadgeColor="Color.Default">
         <WarehouseStatusMatrix Title="Status Instalasi FT - All Sites"
                                WarehouseName="Fuel Truck"
                                WarehousePrefix="FT"
@@ -51,6 +56,10 @@
                                LastUpdated="@ViewModel.FuelTruckLastUpdated"
                                LoadError="@ViewModel.FuelTruckLoadError"
                                IsLoading="@ViewModel.IsFuelTruckLoading"
+                               ExistingSites="@ViewModel.ExistingSites"
+                               PlanSites="@ViewModel.PlanSites"
+                               PlanYear="@BigBangStore.PlanYear"
+                               GroupNote="@ViewModel.BigBangNote"
                                EnableDistrictSummary="true"
                                EnableRfidAchievement="true"
                                SearchChanged="OnSearchChanged"

@@ -2,68 +2,51 @@
 @using PanoramicAdmin.Components.Dialogs
 @inject IDialogService DialogService
 
-<MudGrid Spacing="2" Class="pit-stop-summary">
-    <MudItem xs="12" sm="4">
-        <MudPaper Class="pit-stop-summary-card pit-stop-summary-primary" Elevation="0">
-            <MudText Typo="Typo.overline">RFID INSTALLED</MudText>
-            <MudText Typo="Typo.h4">@($"{RfidInstalled:0.##}%")</MudText>
-            <MudText Typo="Typo.caption">Dari @TotalDst @WarehouseName aktif</MudText>
-        </MudPaper>
-    </MudItem>
-    <MudItem xs="12" sm="4">
-        <MudPaper Class="pit-stop-summary-card" Elevation="0">
-            <MudText Typo="Typo.overline">DISTRICT</MudText>
-            <MudText Typo="Typo.h4">@DistrictCount</MudText>
-            <MudText Typo="Typo.caption">Dengan transaksi pada periode terpilih</MudText>
-        </MudPaper>
-    </MudItem>
-    <MudItem xs="12" sm="4">
-        <MudPaper Class="pit-stop-summary-card" Elevation="0">
-            <MudText Typo="Typo.overline">@WarehouseName.ToUpperInvariant()</MudText>
-            <MudText Typo="Typo.h4">@WarehouseIds.Count</MudText>
-            <MudText Typo="Typo.caption">Kode @WarehousePrefix dengan aktivitas</MudText>
-        </MudPaper>
-    </MudItem>
-</MudGrid>
+@{
+    var fullCount = Districts.Count(district => district.Dst > 0 && district.RfidCount == district.Dst);
+    var lowCount = Districts.Count(district => district.Dst > 0 && district.RfidInstalled < 50);
+    var rfidCount = Districts.Sum(district => district.RfidCount);
+    var manualCount = Districts.Sum(district => district.ManualOnlyCount);
+    var districtTotal = Math.Max(Districts.Count, 1);
+    var visible = GetVisibleDistricts();
+    var groups = GetGroups(visible);
+}
 
-<MudPaper Class="section-card pit-stop-card" Elevation="0">
-    <div class="pit-stop-table-heading">
+<section class="psm">
+    <div class="psm-head">
         <div>
-            <MudText Typo="Typo.h6" Class="section-title">@Title</MudText>
-            <MudText Typo="Typo.body2" Class="section-subtitle">
-                Berdasarkan transaksi `tbl_t_log_sheet_detail` selama @SelectedDays hari terakhir.
+            <h2 class="psm-title">@Title</h2>
+            <div class="psm-sub">
+                Berdasarkan transaksi <code>tbl_t_log_sheet_detail</code> selama @SelectedDays hari terakhir.
                 @if (LastUpdated is { } updated)
                 {
-                    <span> Diperbarui @updated.ToString("dd MMM yyyy, HH:mm").</span>
+                    <span class="psm-updated"><i></i>Diperbarui @updated.ToString("dd MMM yyyy, HH:mm")</span>
                 }
-            </MudText>
+            </div>
         </div>
-        <div class="pit-stop-controls">
-            <MudTextField T="string" Value="@SearchText" ValueChanged="OnSearchChanged"
-                          Placeholder="Cari district" Adornment="Adornment.Start"
-                          AdornmentIcon="@Icons.Material.Filled.Search" Immediate="true"
-                          DebounceInterval="250" Variant="Variant.Outlined" Margin="Margin.Dense"
-                          Clearable="true" Class="pit-stop-search" aria-label="Cari district" />
-            <MudSelect T="int" Value="@SelectedDays" ValueChanged="OnDaysChanged"
-                       Label="Periode" Variant="Variant.Outlined" Margin="Margin.Dense"
-                       Class="pit-stop-days">
-                <MudSelectItem T="int" Value="7">7 hari</MudSelectItem>
-                <MudSelectItem T="int" Value="14">14 hari</MudSelectItem>
-                <MudSelectItem T="int" Value="30">30 hari</MudSelectItem>
-            </MudSelect>
+        <div class="psm-seg" role="group" aria-label="Periode">
+            @foreach (var days in new[] { 7, 14, 30 })
+            {
+                var value = days;
+                <button type="button" class="@(SelectedDays == value ? "on" : null)"
+                        @onclick="() => OnDaysChanged(value)">@value hari</button>
+            }
         </div>
     </div>
 
     @if (IsLoading)
     {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-        <MudText Class="pa-6" Align="Align.Center" Color="Color.Secondary">
-            Memuat status instalasi @WarehouseName...
-        </MudText>
+        <div class="psm-kpis">
+            @for (var i = 0; i < 4; i++)
+            {
+                <div class="psm-skel"></div>
+            }
+        </div>
+        <div class="psm-skel psm-skel-tall"></div>
     }
     else if (LoadError is not null)
     {
-        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="ma-4">
+        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="ma-2">
             <div class="d-flex align-center justify-space-between flex-wrap gap-2">
                 <span>@LoadError</span>
                 <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="OnRetryAsync">
@@ -72,101 +55,321 @@
             </div>
         </MudAlert>
     }
-    else if (FilteredDistricts.Count == 0)
-    {
-        <MudText Class="pa-6" Align="Align.Center" Color="Color.Secondary">
-            @(Districts.Count == 0
-                ? $"Tidak ada aktivitas {WarehousePrefix} pada periode ini."
-                : "Tidak ada district yang cocok dengan pencarian.")
-        </MudText>
-    }
     else
     {
-        <div class="pit-stop-table-wrap">
-            <table class="pit-stop-table">
-                <thead>
-                    <tr>
-                        <th scope="col" class="pit-stop-district-column">DISTRICT</th>
-                        <th scope="col" class="pit-stop-percent-column">RFID INSTALLED</th>
-                        @foreach (var warehouseId in WarehouseIds)
-                        {
-                            <th scope="col">@warehouseId</th>
-                        }
-                        <th scope="col" class="pit-stop-dst-column">DST</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var district in FilteredDistricts)
-                    {
-                        <tr @key="district.District">
-                            <th scope="row" class="pit-stop-district-column">
-                                @if (EnableDistrictSummary)
-                                {
-                                    <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
-                                               Class="pit-stop-district-button"
-                                               OnClick="@(() => OpenDistrictSummaryAsync(district))"
-                                               aria-label="@($"Lihat ringkasan FT district {district.District}")">
-                                        @district.District
-                                    </MudButton>
-                                }
-                                else
-                                {
-                                    @district.District
-                                }
-                            </th>
-                            <td class="pit-stop-percent-column">@($"{district.RfidInstalled:0.##}%")</td>
+        <div class="psm-kpis">
+            <div class="psm-card psm-hero">
+                <div class="psm-ring" style="--p:@(RfidInstalled.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))">
+                    <b>@RfidInstalled.ToString("0")%</b>
+                </div>
+                <div>
+                    <div class="psm-k-label">RFID Installed</div>
+                    <div class="psm-k-value">@rfidCount <small>dari @TotalDst @WarehouseName</small></div>
+                    <div class="psm-k-sub">@SelectedDays hari terakhir · @DistrictCount district · @WarehouseIds.Count kode @WarehousePrefix</div>
+                </div>
+            </div>
+            <div class="psm-card">
+                <div class="psm-k-label">District RFID penuh</div>
+                <div class="psm-k-value psm-green">@fullCount</div>
+                <div class="psm-k-sub">@((fullCount * 100 / districtTotal).ToString("0"))% dari district</div>
+                <div class="psm-bar"><span style="width:@Percent(fullCount, districtTotal);background:var(--psm-rfid)"></span></div>
+            </div>
+            <div class="psm-card">
+                <div class="psm-k-label">Masih manual</div>
+                <div class="psm-k-value psm-orange">@manualCount</div>
+                <div class="psm-k-sub">@WarehouseName belum RFID</div>
+                <div class="psm-bar"><span style="width:@Percent(manualCount, TotalDst);background:var(--psm-manual)"></span></div>
+            </div>
+            <div class="psm-card">
+                <div class="psm-k-label">Perlu perhatian</div>
+                <div class="psm-k-value psm-red">@lowCount</div>
+                <div class="psm-k-sub">district dengan RFID &lt; 50%</div>
+                <div class="psm-bar"><span style="width:@Percent(lowCount, districtTotal);background:var(--psm-low)"></span></div>
+            </div>
+        </div>
+
+        @if (GetGroupHint() is { } groupHint)
+        {
+            <div class="psm-hint" role="note">ⓘ Pengelompokan Big Bang: @groupHint</div>
+        }
+
+        <div class="psm-tool">
+            <div class="psm-search">
+                <MudTextField T="string" Value="@SearchText" ValueChanged="OnSearchChanged"
+                              Placeholder="Cari district" Adornment="Adornment.Start"
+                              AdornmentIcon="@Icons.Material.Filled.Search" Immediate="true"
+                              DebounceInterval="250" Variant="Variant.Outlined" Margin="Margin.Dense"
+                              Clearable="true" aria-label="Cari district" />
+            </div>
+            <button type="button" class="psm-chip @(_filter == StatusFilter.All ? "on" : null)" @onclick="() => _filter = StatusFilter.All">Semua</button>
+            <button type="button" class="psm-chip @(_filter == StatusFilter.Full ? "on" : null)" @onclick="() => _filter = StatusFilter.Full"><i style="background:var(--psm-rfid)"></i>RFID penuh</button>
+            <button type="button" class="psm-chip @(_filter == StatusFilter.Partial ? "on" : null)" @onclick="() => _filter = StatusFilter.Partial"><i style="background:var(--psm-manual)"></i>Masih ada manual</button>
+            <button type="button" class="psm-chip @(_filter == StatusFilter.Low ? "on" : null)" @onclick="() => _filter = StatusFilter.Low"><i style="background:var(--psm-low)"></i>&lt; 50%</button>
+            <select class="psm-select" @bind="_sort" aria-label="Urutkan">
+                <option value="@SortMode.PercentAsc">Urut: RFID terendah</option>
+                <option value="@SortMode.PercentDesc">RFID tertinggi</option>
+                <option value="@SortMode.Name">Nama A–Z</option>
+                <option value="@SortMode.Dst">Jumlah DST</option>
+            </select>
+            <div class="psm-seg" role="group" aria-label="Tampilan">
+                <button type="button" class="@(_view == ViewMode.Heatmap ? "on" : null)" @onclick="() => _view = ViewMode.Heatmap">Heatmap</button>
+                <button type="button" class="@(_view == ViewMode.Cards ? "on" : null)" @onclick="() => _view = ViewMode.Cards">Kartu</button>
+            </div>
+        </div>
+
+        @if (visible.Count == 0)
+        {
+            <div class="psm-card psm-empty">
+                @(Districts.Count == 0
+                    ? $"Tidak ada aktivitas {WarehousePrefix} pada periode ini."
+                    : "Tidak ada district yang cocok dengan pencarian atau filter.")
+            </div>
+        }
+        else if (_view == ViewMode.Heatmap)
+        {
+            <div class="psm-tw">
+                <table class="psm-table">
+                    <thead>
+                        <tr>
+                            <th scope="col" class="psm-l">DISTRICT</th>
+                            <th scope="col">RFID INSTALLED</th>
                             @foreach (var warehouseId in WarehouseIds)
                             {
-                                var status = district.WarehouseStatuses.GetValueOrDefault(warehouseId, "-");
-                                <td class="@GetStatusClass(status)">
-                                    @if (status == "RFID")
-                                    {
-                                        @if (EnableRfidAchievement)
+                                <th scope="col">@warehouseId</th>
+                            }
+                            <th scope="col">DST</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var group in groups)
+                        {
+                            @if (group.Label.Length > 0)
+                            {
+                                <tr class="psm-group @group.Css" @key="group.Key">
+                                    <td colspan="@(WarehouseIds.Count + 3)">
+                                        <button type="button" class="psm-group-btn" aria-expanded="@(!_collapsed.Contains(group.Key))"
+                                                @onclick="() => ToggleGroup(group.Key)">
+                                            <span class="psm-caret @(_collapsed.Contains(group.Key) ? "closed" : null)">▾</span>
+                                            <b>@group.Label</b>
+                                            <span class="psm-group-meta">@group.Rows.Count district · @group.Dst DST</span>
+                                            <span class="psm-group-pct">@group.Percent.ToString("0.#")% RFID</span>
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                            @foreach (var district in _collapsed.Contains(group.Key) ? [] : group.Rows)
+                            {
+                            <tr @key="district.District" class="psm-row @group.Css" @onclick="() => Select(district)">
+                                <th scope="row" class="psm-l">@district.District</th>
+                                <td>
+                                    <span class="psm-mini"><b style="width:@Percent(district.RfidInstalled)"></b></span>
+                                    <span class="psm-pct @PercentClass(district)">@PercentText(district)</span>
+                                </td>
+                                @foreach (var warehouseId in WarehouseIds)
+                                {
+                                    var status = district.WarehouseStatuses.GetValueOrDefault(warehouseId, "-");
+                                    <td>
+                                        @if (status == "RFID" && EnableRfidAchievement)
                                         {
-                                            <MudButton Variant="Variant.Text" Color="Color.Success" Size="Size.Small"
-                                                       Class="pit-stop-rfid-button"
-                                                       OnClick="@(() => OpenRfidAchievementAsync(district.District, warehouseId))"
-                                                       aria-label="@($"Lihat achievement RFID {warehouseId} district {district.District}")">
-                                                <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" />
-                                                RFID
-                                            </MudButton>
+                                            <button type="button" class="psm-cell rfid psm-cell-btn"
+                                                    title="@($"{warehouseId}: RFID — klik untuk achievement")"
+                                                    aria-label="@($"Lihat achievement RFID {warehouseId} district {district.District}")"
+                                                    @onclick="() => OpenRfidAchievementAsync(district.District, warehouseId)"
+                                                    @onclick:stopPropagation="true"></button>
                                         }
                                         else
                                         {
-                                            <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" />
-                                            @status
+                                            <span class="psm-cell @CellClass(status)" title="@($"{warehouseId}: {StatusText(status)}")"></span>
                                         }
-                                    }
-                                    else
-                                    {
-                                        @status
-                                    }
-                                </td>
+                                    </td>
+                                }
+                                <td>@district.Dst</td>
+                            </tr>
                             }
-                            <td class="pit-stop-dst-column">@district.Dst</td>
-                        </tr>
-                    }
-                    <tr class="pit-stop-total-row">
-                        <th scope="row" class="pit-stop-district-column">TOTAL AVERAGE</th>
-                        <td class="pit-stop-percent-column">@($"{FilteredRfidInstalled:0.##}%")</td>
-                        @foreach (var warehouseId in WarehouseIds)
-                        {
-                            <td aria-label="@warehouseId tidak diringkas">—</td>
                         }
-                        <td class="pit-stop-dst-column">—</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-        <div class="pit-stop-legend">
-            <span><i class="pit-stop-legend-swatch pit-stop-status-rfid"></i>RFID terdeteksi</span>
-            <span><i class="pit-stop-legend-swatch pit-stop-status-manual"></i>Transaksi manual</span>
-            <span><i class="pit-stop-legend-swatch"></i>Tidak ada transaksi pada periode ini</span>
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th scope="row" class="psm-l">TOTAL AVERAGE</th>
+                            <td>@($"{FilteredRfidInstalled:0.##}%")</td>
+                            @foreach (var warehouseId in WarehouseIds)
+                            {
+                                <td aria-label="@warehouseId tidak diringkas"></td>
+                            }
+                            <td>@visible.Sum(district => district.Dst)</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="psm-grid">
+                @foreach (var group in groups)
+                {
+                @if (group.Label.Length > 0)
+                {
+                    <div class="psm-group-card @group.Css" @key="group.Key">
+                        <button type="button" class="psm-group-btn" aria-expanded="@(!_collapsed.Contains(group.Key))"
+                                @onclick="() => ToggleGroup(group.Key)">
+                            <span class="psm-caret @(_collapsed.Contains(group.Key) ? "closed" : null)">▾</span>
+                            <b>@group.Label</b>
+                            <span class="psm-group-meta">@group.Rows.Count district · @group.Dst DST</span>
+                            <span class="psm-group-pct">@group.Percent.ToString("0.#")% RFID</span>
+                        </button>
+                    </div>
+                }
+                @foreach (var district in _collapsed.Contains(group.Key) ? [] : group.Rows)
+                {
+                    <div class="psm-card psm-d" tabindex="0" role="button" @key="district.District"
+                         @onclick="() => Select(district)"
+                         @onkeydown="@(e => { if (e.Key == "Enter") Select(district); })">
+                        <div class="psm-d-top">
+                            <div>
+                                <div class="psm-d-name">@district.District</div>
+                                <div class="psm-d-meta">@district.RfidCount RFID · @district.ManualOnlyCount manual · DST @district.Dst</div>
+                            </div>
+                            <div class="psm-pct psm-pct-lg @PercentClass(district)">@PercentText(district)</div>
+                        </div>
+                        <div class="psm-bar">
+                            <span style="width:@Percent(district.RfidInstalled);background:var(--psm-rfid)"></span>
+                            <span style="width:@Percent(district.Dst == 0 ? 0 : 100 - district.RfidInstalled);background:var(--psm-manual)"></span>
+                        </div>
+                        <div class="psm-tiles">
+                            @foreach (var warehouseId in WarehouseIds)
+                            {
+                                var status = district.WarehouseStatuses.GetValueOrDefault(warehouseId, "-");
+                                if (status is "RFID" or "MANUAL")
+                                {
+                                    <span class="psm-tile @CellClass(status)" title="@($"{warehouseId}: {StatusText(status)}")">@warehouseId</span>
+                                }
+                            }
+                        </div>
+                    </div>
+                }
+                }
+            </div>
+        }
+
+        <div class="psm-legend">
+            <span><i class="rfid"></i>RFID terdeteksi</span>
+            <span><i class="manual"></i>Transaksi manual</span>
+            <span><i class="none"></i>Tidak ada transaksi pada periode ini</span>
         </div>
     }
-</MudPaper>
+</section>
+
+@if (_selected is { } selected)
+{
+    var rfidIds = selected.WarehouseStatuses.Where(s => s.Value == "RFID").Select(s => s.Key).OrderBy(id => id, StringComparer.OrdinalIgnoreCase).ToArray();
+    var manualIds = selected.WarehouseStatuses.Where(s => s.Value == "MANUAL").Select(s => s.Key).OrderBy(id => id, StringComparer.OrdinalIgnoreCase).ToArray();
+    <div class="psm-mask" @onclick="CloseDrawer"></div>
+    <aside class="psm-drawer" aria-label="@($"Detail district {selected.District}")">
+        <button type="button" class="psm-x" aria-label="Tutup" @onclick="CloseDrawer">✕</button>
+        <h3>@WarehouseName · @selected.District</h3>
+        <div class="psm-d-meta">@SelectedDays hari terakhir</div>
+        <div class="psm-drawer-kpis">
+            <div class="psm-card"><div class="psm-k-label">RFID</div><div class="psm-k-value psm-pct @PercentClass(selected)">@PercentText(selected)</div></div>
+            <div class="psm-card"><div class="psm-k-label">DST</div><div class="psm-k-value">@selected.Dst</div></div>
+        </div>
+        <div class="psm-sec">RFID terdeteksi (@rfidIds.Length)</div>
+        <div class="psm-tiles">
+            @foreach (var id in rfidIds)
+            {
+                if (EnableRfidAchievement)
+                {
+                    <button type="button" class="psm-tile rfid psm-tile-btn" title="Lihat achievement RFID"
+                            @onclick="() => OpenRfidAchievementAsync(selected.District, id)">@id</button>
+                }
+                else
+                {
+                    <span class="psm-tile rfid">@id</span>
+                }
+            }
+            @if (rfidIds.Length == 0) { <span class="psm-d-meta">—</span> }
+        </div>
+        <div class="psm-sec">Masih manual (@manualIds.Length)</div>
+        <div class="psm-tiles">
+            @foreach (var id in manualIds)
+            {
+                <span class="psm-tile manual">@id</span>
+            }
+            @if (manualIds.Length == 0) { <span class="psm-d-meta">—</span> }
+        </div>
+    </aside>
+}
 
 @code {
+    private enum StatusFilter { All, Full, Partial, Low }
+    private enum SortMode { PercentAsc, PercentDesc, Name, Dst }
+    private enum ViewMode { Heatmap, Cards }
+
+    private StatusFilter _filter = StatusFilter.All;
+    private SortMode _sort = SortMode.PercentAsc;
+    private ViewMode _view = ViewMode.Heatmap;
+    private PitStopDistrictRow? _selected;
+    private readonly HashSet<string> _collapsed = [];
+
+    private sealed record DistrictGroup(string Key, string Label, string Css, IReadOnlyList<PitStopDistrictRow> Rows)
+    {
+        public int Dst => Rows.Sum(row => row.Dst);
+        public decimal Percent => Dst == 0 ? 0 : (decimal)Rows.Sum(row => row.RfidCount) / Dst * 100;
+    }
+
+    [Parameter] public IReadOnlySet<string> ExistingSites { get; set; } = new HashSet<string>();
+    [Parameter] public IReadOnlySet<string> PlanSites { get; set; } = new HashSet<string>();
+    [Parameter] public int PlanYear { get; set; }
+    [Parameter] public string? GroupNote { get; set; }
+
+    /// <summary>Penjelasan bila pengelompokan Big Bang kosong atau ada site Big Bang yang tidak cocok dengan district.</summary>
+    private string? GetGroupHint()
+    {
+        if (GroupNote is not null)
+        {
+            return GroupNote;
+        }
+
+        var bigBangSites = ExistingSites.Concat(PlanSites).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (bigBangSites.Length == 0)
+        {
+            return "Project IFLASH di Big Bang belum punya Site Existing atau rencana " + PlanYear + ".";
+        }
+
+        var districts = Districts.Select(district => district.District.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var unmatched = bigBangSites.Where(site => !districts.Contains(site)).OrderBy(site => site).ToArray();
+        return unmatched.Length == 0
+            ? null
+            : $"{unmatched.Length} dari {bigBangSites.Length} site Big Bang tidak ada di daftar district mapping: {string.Join(", ", unmatched.Take(12))}{(unmatched.Length > 12 ? ", …" : "")}";
+    }
+
+    private void ToggleGroup(string key)
+    {
+        if (!_collapsed.Remove(key))
+        {
+            _collapsed.Add(key);
+        }
+    }
+
+    /// <summary>Kelompokkan district: Site Existing (sudah ada sebelum rencana), Plan tahun rencana, lalu lainnya. Tanpa data Big Bang tidak ada grup.</summary>
+    private IReadOnlyList<DistrictGroup> GetGroups(IReadOnlyList<PitStopDistrictRow> rows)
+    {
+        if (ExistingSites.Count == 0 && PlanSites.Count == 0)
+        {
+            return [new DistrictGroup("", "", "", rows)];
+        }
+
+        var existing = rows.Where(row => ExistingSites.Contains(row.District.Trim())).ToArray();
+        var plan = rows.Where(row => !ExistingSites.Contains(row.District.Trim()) && PlanSites.Contains(row.District.Trim())).ToArray();
+        var other = rows.Except(existing).Except(plan).ToArray();
+
+        return new[]
+        {
+            new DistrictGroup("existing", "SITE EXISTING", "ex", existing),
+            new DistrictGroup("plan", $"PLAN {PlanYear}", "pl", plan),
+            new DistrictGroup("other", "LAINNYA", "ot", other)
+        }.Where(group => group.Rows.Count > 0).ToArray();
+    }
+
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
     [Parameter, EditorRequired] public string WarehouseName { get; set; } = string.Empty;
     [Parameter, EditorRequired] public string WarehousePrefix { get; set; } = string.Empty;
@@ -192,6 +395,28 @@
     private Task OnDaysChanged(int days) => DaysChanged.InvokeAsync(days);
     private Task OnRetryAsync() => RetryRequested.InvokeAsync();
 
+    private void Select(PitStopDistrictRow district) => _selected = district;
+    private void CloseDrawer() => _selected = null;
+
+    private IReadOnlyList<PitStopDistrictRow> GetVisibleDistricts()
+    {
+        var rows = FilteredDistricts.Where(district => _filter switch
+        {
+            StatusFilter.Full => district.Dst > 0 && district.RfidCount == district.Dst,
+            StatusFilter.Partial => district.ManualOnlyCount > 0,
+            StatusFilter.Low => district.Dst > 0 && district.RfidInstalled < 50,
+            _ => true
+        });
+
+        return (_sort switch
+        {
+            SortMode.PercentDesc => rows.OrderByDescending(district => district.RfidInstalled),
+            SortMode.Name => rows.OrderBy(district => district.District, StringComparer.OrdinalIgnoreCase),
+            SortMode.Dst => rows.OrderByDescending(district => district.Dst),
+            _ => rows.OrderBy(district => district.RfidInstalled)
+        }).ThenBy(district => district.District, StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
     private async Task OpenRfidAchievementAsync(string district, string warehouseId)
     {
         var parameters = new DialogParameters
@@ -211,39 +436,29 @@
             $"Achievement RFID - {warehouseId}", parameters, options);
     }
 
-    private async Task OpenDistrictSummaryAsync(PitStopDistrictRow district)
-    {
-        var rfidWarehouseIds = district.WarehouseStatuses
-            .Where(status => status.Value == "RFID")
-            .Select(status => status.Key)
-            .OrderBy(warehouseId => warehouseId, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-        var manualWarehouseIds = district.WarehouseStatuses
-            .Where(status => status.Value == "MANUAL")
-            .Select(status => status.Key)
-            .OrderBy(warehouseId => warehouseId, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-        var parameters = new DialogParameters
-        {
-            ["RfidWarehouseIds"] = rfidWarehouseIds,
-            ["ManualWarehouseIds"] = manualWarehouseIds,
-            ["SelectedDays"] = SelectedDays
-        };
-        var options = new DialogOptions
-        {
-            CloseOnEscapeKey = true,
-            FullWidth = true,
-            MaxWidth = MaxWidth.Medium
-        };
+    private static string Percent(decimal value) =>
+        Math.Clamp(value, 0, 100).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "%";
 
-        await DialogService.ShowAsync<FuelTruckDistrictSummaryDialog>(
-            $"Resume FT - {district.District}", parameters, options);
-    }
+    private static string Percent(int part, int total) =>
+        total <= 0 ? "0%" : Percent((decimal)part / total * 100);
 
-    private static string GetStatusClass(string status) => status switch
+    private static string PercentText(PitStopDistrictRow district) =>
+        district.Dst == 0 ? "–" : $"{district.RfidInstalled:0.#}%";
+
+    private static string PercentClass(PitStopDistrictRow district) =>
+        district.Dst == 0 ? "" : district.RfidInstalled >= 80 ? "g" : district.RfidInstalled >= 50 ? "y" : "r";
+
+    private static string CellClass(string status) => status switch
     {
-        "RFID" => "pit-stop-status-rfid",
-        "MANUAL" => "pit-stop-status-manual",
-        _ => "pit-stop-status-empty"
+        "RFID" => "rfid",
+        "MANUAL" => "manual",
+        _ => "none"
+    };
+
+    private static string StatusText(string status) => status switch
+    {
+        "RFID" => "RFID",
+        "MANUAL" => "Manual",
+        _ => "Tidak ada transaksi"
     };
 }

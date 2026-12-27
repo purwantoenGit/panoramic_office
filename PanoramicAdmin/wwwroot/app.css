@@ -3748,14 +3748,69 @@ body, .mud-typography {
     background: #e9eef5;
 }
 
-.pit-stop-ft-tabs .mud-tabs-toolbar {
-    background: #183b70;
+/* Tab Pit Stop / Fuel Truck / RFID Tag: gaya pil (slider MudBlazor dipakai sebagai pil yang bergeser) */
+.smart-refueling-tabs.pit-stop-ft-tabs {
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.pit-stop-ft-tabs > .mud-tabs-tabbar {
+    width: max-content;
+    max-width: 100%;
+    padding: 5px;
+    margin-bottom: 14px;
+    border: 1px solid #e4e8f1 !important;
+    border-radius: 14px !important;
+    background: #fff;
+}
+
+.pit-stop-ft-tabs .mud-tabs-tabbar-inner {
+    min-height: 0;
+}
+
+.pit-stop-ft-tabs .mud-tabs-tabbar-wrapper {
+    gap: 4px;
+}
+
+.pit-stop-ft-tabs .mud-tab-slider {
+    top: 0;
+    bottom: 0;
+    height: auto;
+    z-index: 0;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #263c7f, #3a56a8);
+    box-shadow: 0 4px 12px rgb(38 60 127 / 35%);
+}
+
+.pit-stop-ft-tabs .mud-tab {
+    position: relative;
+    z-index: 1;
+    width: auto;
+    min-width: 0;
+    min-height: 38px;
+    padding: 6px 18px;
+    border-radius: 10px;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+    transition: color .2s, background-color .15s;
+}
+
+.pit-stop-ft-tabs .mud-tab:hover {
+    background: #eef2fb;
+}
+
+.pit-stop-ft-tabs .mud-tab.mud-tab-active,
+.pit-stop-ft-tabs .mud-tab.mud-tab-active:hover {
+    background: transparent;
 }
 
 .pit-stop-ft-tabs .mud-tab,
 .pit-stop-ft-tabs .mud-tab .mud-tab-label,
 .pit-stop-ft-tabs .mud-tab .mud-icon-root {
-    color: #fff !important;
+    color: #64748b !important;
 }
 
 .pit-stop-ft-tabs .mud-tab.mud-tab-active,
@@ -3764,12 +3819,29 @@ body, .mud-typography {
     color: #fff !important;
 }
 
-.pit-stop-ft-tabs .mud-tab:hover {
-    background: rgb(255 255 255 / 12%);
+.pit-stop-ft-tabs .mud-tab .mud-badge-root .mud-badge {
+    position: static;
+    transform: none;
+    margin-left: 8px;
+    background: #e8ecf7;
+    color: #263c7f;
+    min-width: 20px;
+    height: 18px;
+    font-size: 0.6875rem;
 }
 
-.pit-stop-ft-tabs .mud-tab-slider {
-    background: #fff;
+.pit-stop-ft-tabs .mud-tab.mud-tab-active .mud-badge {
+    background: rgb(255 255 255 / 22%);
+    color: #fff;
+}
+
+.pit-stop-ft-tabs .mud-tabs-panels {
+    animation: pit-stop-tab-in .35s ease;
+}
+
+@keyframes pit-stop-tab-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
 }
 
 .smart-refueling-roadmap-tabs .mud-tabs-toolbar {

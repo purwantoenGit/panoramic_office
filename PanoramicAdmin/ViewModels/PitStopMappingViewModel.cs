@@ -6,6 +6,7 @@ namespace PanoramicAdmin.ViewModels;
 
 public sealed class PitStopMappingViewModel(
     PitStopMappingService mappingService,
+    BigBangStore bigBangStore,
     ILogger<PitStopMappingViewModel> logger)
 {
     public IReadOnlyList<string> WarehouseIds { get; private set; } = [];
@@ -29,10 +30,49 @@ public sealed class PitStopMappingViewModel(
     public int FuelTruckTotalDst => FuelTruckDistricts.Sum(district => district.Dst);
     public decimal FuelTruckRfidInstalled => GetRfidPercentage(FuelTruckDistricts);
 
+    /// <summary>Site yang sudah ada sebelum rencana Big Bang tahun berjalan (kosong bila data Big Bang tidak terbaca).</summary>
+    public IReadOnlySet<string> ExistingSites { get; private set; } = new HashSet<string>();
+    /// <summary>Site yang punya rencana Big Bang tahun <see cref="BigBangStore.PlanYear"/>.</summary>
+    public IReadOnlySet<string> PlanSites { get; private set; } = new HashSet<string>();
+
     public async Task LoadAllAsync(int? days = null)
     {
         SetDays(days);
-        await Task.WhenAll(LoadPitStopAsync(), LoadFuelTruckAsync());
+        await Task.WhenAll(LoadPitStopAsync(), LoadFuelTruckAsync(), LoadBigBangAsync());
+    }
+
+    /// <summary>Penjelasan bila pengelompokan Big Bang tidak bisa dibuat (null bila berhasil).</summary>
+    public string? BigBangNote { get; private set; }
+
+    private async Task LoadBigBangAsync()
+    {
+        BigBangNote = null;
+        try
+        {
+            var rows = await bigBangStore.ListAsync(BigBangStore.PlanYear);
+            // Pit Stop dan FT Mapping ada di menu Smart Refueling, yang sama dengan project IFLASH;
+            // nama project di Master Project boleh memakai salah satunya.
+            var related = rows.Where(row =>
+                row.Name.Contains("iflash", StringComparison.OrdinalIgnoreCase)
+                || row.Name.Contains("smart refueling", StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (related.Length == 0)
+            {
+                BigBangNote = $"Project IFLASH tidak ditemukan di Big Bang Project (hanya project berkategori {BigBangStore.CategoryName}).";
+            }
+
+            ExistingSites = related.SelectMany(row => row.Existing).Select(item => item.SiteName.Trim())
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            PlanSites = related.SelectMany(row => row.Plans).Select(plan => plan.SiteName.Trim())
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+        catch (Exception exception)
+        {
+            // Pengelompokan bersifat tambahan; tabel tetap tampil tanpa grup.
+            logger.LogWarning(exception, "Big Bang data unavailable for Pit Stop mapping grouping.");
+            BigBangNote = "Data Big Bang tidak bisa dibaca (periksa log aplikasi dan skrip tabel Big Bang di database).";
+            ExistingSites = new HashSet<string>();
+            PlanSites = new HashSet<string>();
+        }
     }
 
     public async Task LoadPitStopAsync(int? days = null)
