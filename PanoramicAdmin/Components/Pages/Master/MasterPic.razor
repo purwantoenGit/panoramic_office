@@ -54,7 +54,7 @@
         <label class="search">
             <MudIcon Icon="@Icons.Material.Outlined.Search" />
             <input type="search" value="@ViewModel.SearchText" @oninput="OnSearch"
-                   placeholder="Cari nama, role, email, atau nomor WhatsApp…" aria-label="Cari PIC" />
+                   placeholder="Cari nama, division, role, email, atau nomor WhatsApp…" aria-label="Cari PIC" />
         </label>
         <div class="chips" role="group" aria-label="Filter role">
             <button type="button" class="@(_role is null ? "chip on" : "chip")" aria-pressed="@(_role is null)"
@@ -170,7 +170,7 @@
         <div class="scroll">
             <table>
                 <thead>
-                    <tr><th>Nama</th><th>Role</th><th>Email</th><th>WhatsApp</th><th class="end">Aksi</th></tr>
+                    <tr><th>Nama</th><th>Division</th><th>Role</th><th>Email</th><th>WhatsApp</th><th class="end">Aksi</th></tr>
                 </thead>
                 <tbody>
                     @foreach (var pic in Shown)
@@ -178,6 +178,7 @@
                         var confirming = ViewModel.PendingDeleteId == pic.Id;
                         <tr class="@(confirming ? "confirming" : string.Empty)" style="@($"--c:{ColorOf(pic.Role)}")" @key="pic.Id">
                             <td><div class="nm"><span class="av">@GetInitials(pic.Nama)</span>@pic.Nama</div></td>
+                            <td>@if (string.IsNullOrWhiteSpace(pic.Division)) { <span class="nil">Belum diisi</span> } else { @pic.Division }</td>
                             <td><span class="role">@(string.IsNullOrWhiteSpace(pic.Role) ? "Belum diisi" : pic.Role)</span></td>
                             <td>@if (string.IsNullOrWhiteSpace(pic.Email)) { <span class="nil">Belum diisi</span> } else { @pic.Email }</td>
                             <td>@if (string.IsNullOrWhiteSpace(pic.PhoneNumber)) { <span class="nil">Belum diisi</span> } else { @pic.PhoneNumber }</td>
@@ -308,7 +309,8 @@
     {
         var parameters = new DialogParameters<MasterPicDialog>
         {
-            { dialog => dialog.Roles, ViewModel.AvailableRoles.ToArray() }
+            { dialog => dialog.Roles, ViewModel.AvailableRoles.ToArray() },
+            { dialog => dialog.Divisions, ViewModel.AvailableDivisions.ToArray() }
         };
         var result = await ShowAsync(parameters);
         if (result is { Canceled: false, Data: MasterPicInput input })
@@ -322,7 +324,8 @@
         var parameters = new DialogParameters<MasterPicDialog>
         {
             { dialog => dialog.Pic, pic },
-            { dialog => dialog.Roles, ViewModel.AvailableRoles.ToArray() }
+            { dialog => dialog.Roles, ViewModel.AvailableRoles.ToArray() },
+            { dialog => dialog.Divisions, ViewModel.AvailableDivisions.ToArray() }
         };
         var result = await ShowAsync(parameters);
         if (result is { Canceled: false, Data: MasterPicInput input })

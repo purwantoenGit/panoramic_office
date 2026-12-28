@@ -47,6 +47,12 @@ BEGIN
         ADD [Email] nvarchar(254) NULL;
 END;
 
+IF COL_LENGTH(N'dbo.pano_master_pic', N'Division') IS NULL
+BEGIN
+    ALTER TABLE [dbo].[pano_master_pic]
+        ADD [Division] nvarchar(100) NULL;
+END;
+
 IF NOT EXISTS
 (
     SELECT 1

@@ -1,0 +1,81 @@
+@using PanoramicAdmin.Models
+
+<MudDialog ContentClass="pa-0">
+    <DialogContent>
+        <div class="dlg">
+            <header class="hd">
+                <span class="ic" aria-hidden="true"><MudIcon Icon="@Icons.Material.Outlined.Apartment" /></span>
+                <div>
+                    <h2>@(Item is null ? "Tambah Division" : "Edit Division")</h2>
+                    <p>@(Item is null ? "Daftarkan division baru" : Item.Name)</p>
+                </div>
+                <button type="button" class="x" aria-label="Tutup" @onclick="@(() => MudDialog.Cancel())">
+                    <MudIcon Icon="@Icons.Material.Filled.Close" />
+                </button>
+            </header>
+
+            <div class="bd">
+                <div class="fld">
+                    <span>Nama Division</span>
+                    <span class="in">
+                        <MudIcon Icon="@Icons.Material.Outlined.Apartment" />
+                        <input @bind="_name" @bind:event="oninput" maxlength="100" placeholder="Contoh: Engineering"
+                               aria-label="Nama Division" @onkeydown="OnKey" autofocus />
+                    </span>
+                </div>
+                <div class="fld">
+                    <span>Status</span>
+                    <div class="seg" role="group" aria-label="Status">
+                        <button type="button" class="@(_active ? "on" : string.Empty)" aria-pressed="@_active" @onclick="() => _active = true">Active</button>
+                        <button type="button" class="@(!_active ? "on off" : string.Empty)" aria-pressed="@(!_active)" @onclick="() => _active = false">Not Active</button>
+                    </div>
+                </div>
+
+                @if (_error is not null)
+                {
+                    <div class="err" role="alert"><MudIcon Icon="@Icons.Material.Outlined.ErrorOutline" />@_error</div>
+                }
+            </div>
+
+            <footer class="ft">
+                <button type="button" class="b" @onclick="@(() => MudDialog.Cancel())">Batal</button>
+                <button type="button" class="b p" @onclick="Save">@(Item is null ? "Simpan Division" : "Simpan Perubahan")</button>
+            </footer>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    /// <summary>Division yang diedit; null untuk division baru.</summary>
+    [Parameter] public Division? Item { get; set; }
+
+    private string _name = string.Empty;
+    private bool _active = true;
+    private string? _error;
+
+    protected override void OnInitialized()
+    {
+        _name = Item?.Name ?? string.Empty;
+        _active = Item?.IsActive ?? true;
+    }
+
+    private void OnKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter") Save();
+    }
+
+    private void Save()
+    {
+        var name = _name.Trim();
+        if (name.Length == 0)
+        {
+            _error = "Nama division wajib diisi.";
+            return;
+        }
+
+        MudDialog.Close(DialogResult.Ok(new DivisionInput(name, _active)));
+    }
+}

@@ -39,6 +39,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<AgendaItem> Agenda => Set<AgendaItem>();
     public DbSet<MeetingRoom> MeetingRooms => Set<MeetingRoom>();
     public DbSet<Organizer> Organizers => Set<Organizer>();
+    public DbSet<Division> Divisions => Set<Division>();
     public DbSet<Audience> Audiences => Set<Audience>();
     public DbSet<BigBangPlan> BigBangPlans => Set<BigBangPlan>();
     public DbSet<BigBangExisting> BigBangExistings => Set<BigBangExisting>();
@@ -84,6 +85,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(item => item.Origin).HasMaxLength(150).IsRequired();
             entity.HasIndex(item => new { item.Name, item.Origin })
                 .IsUnique().HasDatabaseName("UX_pano_master_organizer_Name_Origin");
+        });
+
+        modelBuilder.Entity<Division>(entity =>
+        {
+            entity.ToTable("pano_master_division", "dbo");
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Name).HasMaxLength(100).IsRequired();
+            entity.Property(item => item.IsActive).HasDefaultValue(true);
+            entity.HasIndex(item => item.Name).IsUnique().HasDatabaseName("UX_pano_master_division_Name");
         });
 
         modelBuilder.Entity<Audience>(entity =>
@@ -267,6 +277,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(pic => pic.Email)
                 .HasColumnName("Email")
                 .HasMaxLength(254);
+            entity.Property(pic => pic.Division)
+                .HasColumnName("Division")
+                .HasMaxLength(100);
             entity.HasIndex(pic => pic.PhoneNumber)
                 .IsUnique()
                 .HasFilter("[PhoneNumber] IS NOT NULL")

@@ -17,6 +17,7 @@ public sealed class MasterPicViewModel(
     public IReadOnlyList<MasterPicRow> Pics { get; private set; } = [];
     public IReadOnlyList<MasterPicRow> FilteredPics { get; private set; } = [];
     public IReadOnlyList<string> AvailableRoles { get; private set; } = [];
+    public IReadOnlyList<string> AvailableDivisions { get; private set; } = [];
     public string SearchText { get; private set; } = string.Empty;
     public string? DatabaseError { get; private set; }
     public int? PendingDeleteId { get; private set; }
@@ -42,13 +43,28 @@ public sealed class MasterPicViewModel(
                 .OrderBy(role => role.Roles)
                 .Select(role => role.Roles)
                 .ToListAsync();
+            try
+            {
+                AvailableDivisions = await db.Divisions.AsNoTracking()
+                    .Where(division => division.IsActive)
+                    .OrderBy(division => division.Name)
+                    .Select(division => division.Name)
+                    .ToListAsync();
+            }
+            catch (SqlException exception)
+            {
+                // Tabel Master Division belum dibuat: PIC tetap bisa dikelola tanpa pilihan division.
+                logger.LogWarning(exception, "Unable to load master divisions.");
+                AvailableDivisions = [];
+            }
+
             var pics = await db.MasterPics.AsNoTracking()
                 .OrderBy(pic => pic.Nama)
                 .ThenBy(pic => pic.Id)
                 .ToListAsync();
             Pics = pics.Select((pic, index) =>
                 new MasterPicRow(
-                    pic.Id, index + 1, pic.Nama, pic.Role, pic.PhoneNumber, pic.WhatsAppId, pic.Email)).ToList();
+                    pic.Id, index + 1, pic.Nama, pic.Role, pic.PhoneNumber, pic.WhatsAppId, pic.Email, pic.Division)).ToList();
             ApplyFilter();
         }
         catch (SqlException exception)
@@ -86,6 +102,7 @@ public sealed class MasterPicViewModel(
             .Where(pic =>
                 pic.Nama.Contains(SearchText, StringComparison.OrdinalIgnoreCase) ||
                 pic.Role.Contains(SearchText, StringComparison.OrdinalIgnoreCase) ||
+                (pic.Division?.Contains(SearchText, StringComparison.OrdinalIgnoreCase) ?? false) ||
                 (pic.PhoneNumber?.Contains(SearchText, StringComparison.OrdinalIgnoreCase) ?? false) ||
                 (pic.Email?.Contains(SearchText, StringComparison.OrdinalIgnoreCase) ?? false))
             .Select((pic, index) => pic with { No = index + 1 })
@@ -115,6 +132,13 @@ public sealed class MasterPicViewModel(
             return;
         }
 
+        var division = NormalizeDivision(input.Division);
+        if (division is not null && !AvailableDivisions.Contains(division, StringComparer.Ordinal))
+        {
+            snackbar.Add("Pilih division yang tersedia dari Master Division.", Severity.Warning);
+            return;
+        }
+
         IsSaving = true;
         NotifyStateChanged();
         try
@@ -139,7 +163,8 @@ public sealed class MasterPicViewModel(
                 Role = role,
                 PhoneNumber = phoneNumber,
                 WhatsAppId = whatsAppId,
-                Email = email
+                Email = email,
+                Division = division
             });
             await db.SaveChangesAsync();
             SearchText = string.Empty;
@@ -207,6 +232,14 @@ public sealed class MasterPicViewModel(
                 return;
             }
 
+            var division = NormalizeDivision(input.Division);
+            if (division is not null && division != pic.Division &&
+                !AvailableDivisions.Contains(division, StringComparer.Ordinal))
+            {
+                snackbar.Add("Pilih division yang tersedia dari Master Division.", Severity.Warning);
+                return;
+            }
+
             if (await HasDuplicateContactAsync(db, phoneNumber, whatsAppId, id))
             {
                 snackbar.Add("Nomor WhatsApp atau WA ID sudah digunakan PIC lain.", Severity.Warning);
@@ -218,6 +251,7 @@ public sealed class MasterPicViewModel(
             pic.PhoneNumber = phoneNumber;
             pic.WhatsAppId = whatsAppId;
             pic.Email = email;
+            pic.Division = division;
             await db.SaveChangesAsync();
             snackbar.Add("Perubahan PIC berhasil disimpan.", Severity.Success);
             await LoadAsync();
@@ -349,6 +383,12 @@ public sealed class MasterPicViewModel(
             (whatsAppId != null && pic.WhatsAppId == whatsAppId));
     }
 
+    private static string? NormalizeDivision(string? division)
+    {
+        var trimmed = division?.Trim();
+        return string.IsNullOrEmpty(trimmed) ? null : trimmed.Length > 100 ? trimmed[..100] : trimmed;
+    }
+
     private void NotifyStateChanged() => StateChanged?.Invoke();
 }
 
@@ -359,4 +399,5 @@ public sealed record MasterPicRow(
     string Role,
     string? PhoneNumber,
     string? WhatsAppId,
-    string? Email);
+    string? Email,
+    string? Division = null);

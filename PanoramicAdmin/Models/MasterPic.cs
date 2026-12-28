@@ -8,6 +8,7 @@ public class MasterPic
     public string? PhoneNumber { get; set; }
     public string? WhatsAppId { get; set; }
     public string? Email { get; set; }
+    public string? Division { get; set; }
 }
 
 public sealed record MasterPicInput(
@@ -15,7 +16,8 @@ public sealed record MasterPicInput(
     string Role,
     string? PhoneNumber = null,
     string? WhatsAppId = null,
-    string? Email = null);
+    string? Email = null,
+    string? Division = null);
 
 public static class MasterPicContact
 {

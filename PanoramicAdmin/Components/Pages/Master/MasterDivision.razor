@@ -1,0 +1,204 @@
+@page "/master-division"
+@using PanoramicAdmin.Components.Dialogs
+@using PanoramicAdmin.Models
+@using PanoramicAdmin.Services
+@inject DivisionStore Store
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Master Division | Panoramic Review</PageTitle>
+
+<div class="crumb">Master / Master Admin</div>
+<div class="head">
+    <div>
+        <h1>Master Division</h1>
+        <p>Kelola daftar division beserta status aktifnya.</p>
+    </div>
+    <button type="button" class="add" @onclick="() => OpenAsync(null)" disabled="@(_loading || _error is not null)">
+        <MudIcon Icon="@Icons.Material.Filled.Add" />Tambah Division
+    </button>
+</div>
+
+<div class="stats">
+    <div class="stat" style="--c:#263c7f">
+        <span class="i"><MudIcon Icon="@Icons.Material.Outlined.Apartment" /></span>
+        <div><b>@_items.Count</b><span>Total Division</span></div>
+    </div>
+    <div class="stat" style="--c:#15803d">
+        <span class="i"><MudIcon Icon="@Icons.Material.Outlined.CheckCircle" /></span>
+        <div><b>@_items.Count(item => item.IsActive)</b><span>Active</span></div>
+    </div>
+    <div class="stat" style="--c:#6a7590">
+        <span class="i"><MudIcon Icon="@Icons.Material.Outlined.Cancel" /></span>
+        <div><b>@_items.Count(item => !item.IsActive)</b><span>Not Active</span></div>
+    </div>
+</div>
+
+<section class="panel">
+    <div class="tools">
+        <label class="search">
+            <MudIcon Icon="@Icons.Material.Outlined.Search" />
+            <input type="search" value="@_search" @oninput="args => _search = args.Value?.ToString() ?? string.Empty"
+                   placeholder="Cari ID atau nama division…" aria-label="Cari division" />
+        </label>
+        <div class="chips" role="group" aria-label="Filter status">
+            <button type="button" class="@ChipCss(null)" aria-pressed="@(_filter is null)" @onclick="() => _filter = null">Semua<b>@_items.Count</b></button>
+            <button type="button" class="@ChipCss(true)" aria-pressed="@(_filter == true)" @onclick="() => _filter = true">Active<b>@_items.Count(item => item.IsActive)</b></button>
+            <button type="button" class="@ChipCss(false)" aria-pressed="@(_filter == false)" @onclick="() => _filter = false">Not Active<b>@_items.Count(item => !item.IsActive)</b></button>
+        </div>
+        <span class="count">@Filtered.Count dari @_items.Count division</span>
+    </div>
+
+    @if (_loading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        <div class="empty">Memuat daftar division…</div>
+    }
+    else if (_error is not null)
+    {
+        <div class="empty">
+            <MudIcon Icon="@Icons.Material.Outlined.CloudOff" />
+            <b>Data tidak dapat dimuat</b>
+            @_error
+            <button type="button" class="retry" @onclick="LoadAsync">Coba lagi</button>
+        </div>
+    }
+    else
+    {
+        <div class="scroll">
+            <table>
+                <thead>
+                    <tr><th>ID Division</th><th>Nama Division</th><th>Status</th><th class="end">Aksi</th></tr>
+                </thead>
+                <tbody>
+                    @if (Filtered.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="4">
+                                <div class="empty">
+                                    <MudIcon Icon="@Icons.Material.Outlined.SearchOff" />
+                                    <b>@(_items.Count == 0 ? "Belum ada Division" : "Division tidak ditemukan")</b>
+                                    @(_items.Count == 0 ? "Tekan Tambah Division untuk membuat yang pertama." : "Ubah kata kunci atau filter status.")
+                                </div>
+                            </td>
+                        </tr>
+                    }
+
+                    @foreach (var item in Filtered)
+                    {
+                        var confirming = _pendingDelete == item.Id;
+                        <tr class="@($"row{(confirming ? " confirming" : string.Empty)}")" @key="item.Id">
+                            <td class="no">@item.Id.ToString("D3")</td>
+                            <td class="nm">@item.Name</td>
+                            <td><span class="@(item.IsActive ? "pill on" : "pill")">@(item.IsActive ? "Active" : "Not Active")</span></td>
+                            <td>
+                                @if (confirming)
+                                {
+                                    <div class="acts keep confirm">
+                                        <span>Hapus "@item.Name"?</span>
+                                        <button type="button" class="y" @onclick="() => DeleteAsync(item.Id)">Ya, hapus</button>
+                                        <button type="button" @onclick="() => _pendingDelete = null">Batal</button>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="acts">
+                                        <button type="button" class="ib" title="Edit" aria-label="@($"Edit {item.Name}")"
+                                                @onclick="() => OpenAsync(item)"><MudIcon Icon="@Icons.Material.Outlined.Edit" /></button>
+                                        <button type="button" class="ib del" title="Hapus" aria-label="@($"Hapus {item.Name}")"
+                                                @onclick="() => _pendingDelete = item.Id"><MudIcon Icon="@Icons.Material.Outlined.Delete" /></button>
+                                    </div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@code {
+    private IReadOnlyList<Division> _items = [];
+    private bool _loading = true;
+    private string? _error;
+    private string _search = string.Empty;
+    private bool? _filter;
+    private int? _pendingDelete;
+
+    private IReadOnlyList<Division> Filtered
+    {
+        get
+        {
+            var query = _search.Trim();
+            return _items.Where(item =>
+                (_filter is null || item.IsActive == _filter) &&
+                (query.Length == 0 ||
+                 item.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                 item.Id.ToString("D3").Contains(query, StringComparison.OrdinalIgnoreCase))).ToList();
+        }
+    }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _items = await Store.ListAsync();
+        }
+        catch (Exception)
+        {
+            _error = "Database tidak dapat dihubungi. Periksa koneksi SQL Server dan pastikan tabel pano_master_division sudah dibuat.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private string ChipCss(bool? status) => _filter == status ? "chip on" : "chip";
+
+    private async Task OpenAsync(Division? item)
+    {
+        var parameters = new DialogParameters<DivisionDialog> { { dialog => dialog.Item, item } };
+        var options = new DialogOptions { MaxWidth = MaxWidth.ExtraSmall, FullWidth = true, CloseOnEscapeKey = true };
+        var reference = await DialogService.ShowAsync<DivisionDialog>(string.Empty, parameters, options);
+        var result = await reference.Result;
+        if (result is not { Canceled: false, Data: DivisionInput input }) return;
+
+        try
+        {
+            if (await Store.SaveAsync(item?.Id ?? 0, input))
+            {
+                Snackbar.Add(item is null ? "Division ditambahkan." : "Perubahan disimpan.", Severity.Success);
+                await LoadAsync();
+            }
+            else
+            {
+                Snackbar.Add($"Division \"{input.Name}\" sudah terdaftar.", Severity.Warning);
+            }
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Division gagal disimpan. Coba lagi.", Severity.Error);
+        }
+    }
+
+    private async Task DeleteAsync(int id)
+    {
+        try
+        {
+            await Store.DeleteAsync(id);
+            _pendingDelete = null;
+            Snackbar.Add("Division dihapus.", Severity.Success);
+            await LoadAsync();
+        }
+        catch (Exception)
+        {
+            Snackbar.Add("Division gagal dihapus. Coba lagi.", Severity.Error);
+        }
+    }
+}

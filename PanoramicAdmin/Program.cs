@@ -62,6 +62,7 @@ builder.Services.AddTransient<AgendaStore>();
 builder.Services.AddScoped<AgendaEditor>();
 builder.Services.AddTransient<MeetingRoomStore>();
 builder.Services.AddTransient<OrganizerStore>();
+builder.Services.AddTransient<DivisionStore>();
 builder.Services.AddTransient<AudienceStore>();
 builder.Services.AddTransient<PlanToSiteStore>();
 builder.Services.AddTransient<BigBangStore>();

@@ -25,6 +25,24 @@
                     </label>
                 </div>
                 <div>
+                    <div class="lbl">Division (opsional)</div>
+                    @if (_divisions.Count == 0)
+                    {
+                        <div class="hint">Belum ada division aktif di Master Division.</div>
+                    }
+                    else
+                    {
+                        <div class="rl" role="group" aria-label="Division">
+                            @foreach (var name in _divisions)
+                            {
+                                var division = name;
+                                <button type="button" class="@(_division == division ? "on" : string.Empty)" aria-pressed="@(_division == division)"
+                                        @onclick="() => _division = _division == division ? string.Empty : division">@division</button>
+                            }
+                        </div>
+                    }
+                </div>
+                <div>
                     <div class="lbl">Role</div>
                     @if (Roles.Count == 0)
                     {
@@ -90,11 +108,17 @@
 
     [Parameter] public IReadOnlyList<string> Roles { get; set; } = [];
 
+    /// <summary>Division aktif dari Master Division.</summary>
+    [Parameter] public IReadOnlyList<string> Divisions { get; set; } = [];
+
+    private IReadOnlyList<string> _divisions = [];
+
     private string _nama = string.Empty;
     private string _role = string.Empty;
     private string _phoneNumber = string.Empty;
     private string _whatsAppId = string.Empty;
     private string _email = string.Empty;
+    private string _division = string.Empty;
     private string? _validationMessage;
 
     private string Initials => string.Concat(_nama
@@ -108,7 +132,13 @@
             _phoneNumber = Pic.PhoneNumber ?? string.Empty;
             _whatsAppId = Pic.WhatsAppId ?? string.Empty;
             _email = Pic.Email ?? string.Empty;
+            _division = Pic.Division ?? string.Empty;
         }
+
+        // Division PIC yang sudah nonaktif tetap ditampilkan agar tidak hilang saat disimpan.
+        _divisions = !string.IsNullOrEmpty(_division) && !Divisions.Contains(_division, StringComparer.Ordinal)
+            ? [.. Divisions, _division]
+            : Divisions;
 
         _role = Pic is not null && Roles.Contains(Pic.Role, StringComparer.Ordinal)
             ? Pic.Role
@@ -166,7 +196,7 @@
             return;
         }
 
-        MudDialog.Close(DialogResult.Ok(new MasterPicInput(nama, role, phoneNumber, whatsAppId, email)));
+        MudDialog.Close(DialogResult.Ok(new MasterPicInput(nama, role, phoneNumber, whatsAppId, email, _division.Trim())));
     }
 
     private void Cancel() => MudDialog.Cancel();
