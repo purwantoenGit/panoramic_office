@@ -1,0 +1,173 @@
+@using PanoramicAdmin.Models
+@using PanoramicAdmin.ViewModels
+
+<MudDialog ContentClass="pa-0">
+    <DialogContent>
+        <div class="dlg">
+            <header class="hd">
+                <span class="av" aria-hidden="true">@(Initials.Length == 0 ? "?" : Initials)</span>
+                <div>
+                    <h2>@(Pic is null ? "Tambah PIC" : "Edit PIC")</h2>
+                    <p>@(Pic is null ? "Daftarkan person in charge baru" : Pic.Nama)</p>
+                </div>
+                <button type="button" class="x" aria-label="Tutup" @onclick="Cancel">
+                    <MudIcon Icon="@Icons.Material.Filled.Close" />
+                </button>
+            </header>
+
+            <div class="bd">
+                <div>
+                    <div class="lbl">Nama</div>
+                    <label class="f">
+                        <MudIcon Icon="@Icons.Material.Outlined.Person" />
+                        <input @bind="_nama" @bind:event="oninput" maxlength="150" placeholder="Nama lengkap"
+                               aria-label="Nama" @onkeydown="OnKey" autofocus />
+                    </label>
+                </div>
+                <div>
+                    <div class="lbl">Role</div>
+                    @if (Roles.Count == 0)
+                    {
+                        <div class="hint">Belum ada role di Master Roles.</div>
+                    }
+                    else
+                    {
+                        <div class="rl" role="group" aria-label="Role">
+                            @foreach (var role in Roles)
+                            {
+                                var name = role;
+                                <button type="button" class="@(_role == name ? "on" : string.Empty)" aria-pressed="@(_role == name)"
+                                        @onclick="() => _role = name">@name</button>
+                            }
+                        </div>
+                    }
+                </div>
+                <div>
+                    <div class="lbl">Email (opsional)</div>
+                    <label class="f">
+                        <MudIcon Icon="@Icons.Material.Outlined.Email" />
+                        <input @bind="_email" @bind:event="oninput" placeholder="nama@perusahaan.com" aria-label="Email" @onkeydown="OnKey" />
+                    </label>
+                    <div class="hint">Dipakai untuk mengirim Action Plan melalui email.</div>
+                </div>
+                <div>
+                    <div class="lbl">Nomor WhatsApp</div>
+                    <label class="f">
+                        <MudIcon Icon="@Icons.Material.Outlined.Chat" />
+                        <input @bind="_phoneNumber" @bind:event="oninput" placeholder="+6281234567890" aria-label="Nomor WhatsApp" @onkeydown="OnKey" />
+                    </label>
+                    <div class="hint">Nomor internasional; awali dengan kode negara.</div>
+                </div>
+                <div>
+                    <div class="lbl">WA ID (opsional)</div>
+                    <label class="f">
+                        <MudIcon Icon="@Icons.Material.Outlined.AlternateEmail" />
+                        <input @bind="_whatsAppId" @bind:event="oninput" placeholder="6281234567890@lid" aria-label="WA ID" @onkeydown="OnKey" />
+                    </label>
+                    <div class="hint">Fallback jika nomor tidak dapat dipetakan.</div>
+                </div>
+
+                @if (_validationMessage is not null)
+                {
+                    <div class="err" role="alert"><MudIcon Icon="@Icons.Material.Outlined.ErrorOutline" />@_validationMessage</div>
+                }
+            </div>
+
+            <footer class="ft">
+                <button type="button" class="b" @onclick="Cancel">Batal</button>
+                <button type="button" class="b p" @onclick="Save">@(Pic is null ? "Simpan PIC" : "Simpan Perubahan")</button>
+            </footer>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    /// <summary>PIC yang diedit; null untuk PIC baru.</summary>
+    [Parameter] public MasterPicRow? Pic { get; set; }
+
+    [Parameter] public IReadOnlyList<string> Roles { get; set; } = [];
+
+    private string _nama = string.Empty;
+    private string _role = string.Empty;
+    private string _phoneNumber = string.Empty;
+    private string _whatsAppId = string.Empty;
+    private string _email = string.Empty;
+    private string? _validationMessage;
+
+    private string Initials => string.Concat(_nama
+        .Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(3).Select(word => char.ToUpperInvariant(word[0])));
+
+    protected override void OnInitialized()
+    {
+        if (Pic is not null)
+        {
+            _nama = Pic.Nama;
+            _phoneNumber = Pic.PhoneNumber ?? string.Empty;
+            _whatsAppId = Pic.WhatsAppId ?? string.Empty;
+            _email = Pic.Email ?? string.Empty;
+        }
+
+        _role = Pic is not null && Roles.Contains(Pic.Role, StringComparer.Ordinal)
+            ? Pic.Role
+            : Roles.FirstOrDefault() ?? string.Empty;
+    }
+
+    private void OnKey(KeyboardEventArgs args)
+    {
+        if (args.Key == "Enter") Save();
+    }
+
+    private void Save()
+    {
+        var nama = _nama.Trim();
+        var role = _role.Trim();
+        if (string.IsNullOrWhiteSpace(nama))
+        {
+            _validationMessage = "Nama wajib diisi.";
+            return;
+        }
+
+        if (nama.Length > 150)
+        {
+            _validationMessage = "Nama maksimal 150 karakter.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(role))
+        {
+            _validationMessage = "Role wajib dipilih.";
+            return;
+        }
+
+        if (!Roles.Contains(role, StringComparer.Ordinal))
+        {
+            _validationMessage = "Pilih role yang tersedia dari Master Roles.";
+            return;
+        }
+
+        if (!MasterPicContact.TryNormalizePhoneNumber(_phoneNumber, out var phoneNumber))
+        {
+            _validationMessage = "Nomor WhatsApp harus berupa nomor internasional, contoh +6281234567890.";
+            return;
+        }
+
+        if (!MasterPicContact.TryNormalizeWhatsAppId(_whatsAppId, out var whatsAppId))
+        {
+            _validationMessage = "WA ID harus berbentuk nomor@c.us, nomor@s.whatsapp.net, atau nomor@lid.";
+            return;
+        }
+
+        if (!MasterPicContact.TryNormalizeEmail(_email, out var email))
+        {
+            _validationMessage = "Alamat email PIC tidak valid.";
+            return;
+        }
+
+        MudDialog.Close(DialogResult.Ok(new MasterPicInput(nama, role, phoneNumber, whatsAppId, email)));
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+}

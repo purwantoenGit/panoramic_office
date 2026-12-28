@@ -1,0 +1,269 @@
+@page "/plan-to-site"
+@using PanoramicAdmin.Components.Dialogs
+@using PanoramicAdmin.Models
+@using PanoramicAdmin.Services
+@inject PlanToSiteStore Store
+@inject IDialogService DialogService
+
+<PageTitle>Plan to Site | Panoramic Review</PageTitle>
+
+<div class="crumb">Agenda</div>
+<div class="head">
+    <div>
+        <h1>Plan to Site</h1>
+        <p>Tugaskan PIC dinas ke site sesuai rencana Big Bang Project @BigBangStore.PlanYear. Klik site untuk mengatur PIC.</p>
+    </div>
+</div>
+
+<div class="stats">
+    <button type="button" class="@StatCss("all")" style="--c:#263c7f" @onclick='() => SetStat("all")'>
+        <i><MudIcon Icon="@Icons.Material.Outlined.Factory" /></i><div><b>@_sites.Count</b><span>Total site</span></div>
+    </button>
+    <button type="button" class="@StatCss("has")" style="--c:#15803d" @onclick='() => SetStat("has")'>
+        <i><MudIcon Icon="@Icons.Material.Outlined.CheckCircle" /></i><div><b>@WithPic</b><span>Sudah ada PIC</span></div>
+    </button>
+    <button type="button" class="@StatCss("no")" style="--c:#c2410c" @onclick='() => SetStat("no")'>
+        <i><MudIcon Icon="@Icons.Material.Outlined.WarningAmber" /></i><div><b>@(_sites.Count - WithPic)</b><span>Belum ada PIC</span></div>
+    </button>
+    <div class="stat static" style="--c:#7c3aed">
+        <i><MudIcon Icon="@Icons.Material.Outlined.Groups" /></i><div><b>@_assignments.Select(a => a.PicId).Distinct().Count()</b><span>PIC bertugas</span></div>
+    </div>
+</div>
+
+<section class="panel">
+    <div class="tools">
+        <label class="search">
+            <MudIcon Icon="@Icons.Material.Outlined.Search" />
+            <input type="search" value="@_search" @oninput="OnSearch" placeholder="Cari project, site, atau PIC…"
+                   aria-label="Cari project, site, atau PIC" />
+        </label>
+        <div class="seg" role="group" aria-label="Filter quarter">
+            @foreach (var option in new[] { 0, 1, 2, 3, 4 })
+            {
+                var value = option;
+                <button type="button" class="@(_quarter == value ? "on" : string.Empty)" aria-pressed="@(_quarter == value)"
+                        @onclick="() => _quarter = value">@(value == 0 ? "Semua" : $"Q{value}")</button>
+            }
+        </div>
+        <div class="legend" aria-label="Keterangan status">
+            <span style="--c:#3455c7">Plan</span><span style="--c:#0e7490">Progress</span>
+            <span style="--c:#15803d">Done</span><span style="--c:#dc2626">Overdue</span>
+        </div>
+    </div>
+
+    @if (_loading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        <div class="empty">Memuat plan…</div>
+    }
+    else if (_error is not null)
+    {
+        <div class="empty">
+            <MudIcon Icon="@Icons.Material.Outlined.CloudOff" />
+            <b>Data tidak dapat dimuat</b>
+            @_error
+            <button type="button" class="retry" @onclick="LoadAsync">Coba lagi</button>
+        </div>
+    }
+    else if (Projects.Count == 0)
+    {
+        <div class="empty">
+            <MudIcon Icon="@Icons.Material.Outlined.SearchOff" />
+            <b>@(_sites.Count == 0 ? "Belum ada site di Big Bang Project" : "Tidak ada site yang cocok")</b>
+            @(_sites.Count == 0 ? "Rencanakan site lebih dulu di Big Bang Project." : "Ubah kata kunci atau filter.")
+        </div>
+    }
+    else
+    {
+        <div class="scroll">
+            <div class="grid">
+                <div class="hrow">
+                    <div class="pc">Project</div>
+                    <div class="ex hx">Site Existing</div>
+                    <div>
+                        <div class="months">
+                            @for (var quarter = 1; quarter <= 4; quarter++)
+                            {
+                                <div class="qh">Q@(quarter)</div>
+                            }
+                        </div>
+                        <div class="months">
+                            @for (var month = 0; month < 12; month++)
+                            {
+                                <div class="@(month == _nowMonth ? "m now" : "m")">@Months[month]</div>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                @foreach (var project in Projects)
+                {
+                    var total = _sites.Where(site => site.ProjectId == project.Id).ToList();
+                    var covered = total.Count(site => AssignedTo(site).Count > 0);
+                    <div class="prow" @key="project.Id">
+                        <div class="pc">
+                            <span class="logo">@Initials(project.Name)</span>
+                            <div><b>@project.Name</b><small>@covered/@total.Count site punya PIC</small></div>
+                        </div>
+                        <div class="ex">
+                            @{ var existing = ExistingOf(project.Id); }
+                            @if (existing.Count == 0)
+                            {
+                                <span class="dash">–</span>
+                            }
+                            else
+                            {
+                                <div class="sum">
+                                    @foreach (var group in existing.GroupBy(item => item.Status).OrderBy(group => StatusOrder(group.Key)))
+                                    {
+                                        <span class="@($"cnt {group.Key.ToLowerInvariant()}")">@group.Count() @group.Key</span>
+                                    }
+                                </div>
+                                <div class="chs">
+                                    @foreach (var item in existing)
+                                    {
+                                        <span class="@($"ch {item.Status.ToLowerInvariant()}")" title="@($"{item.SiteName} · {item.Status}")">@item.SiteName</span>
+                                    }
+                                </div>
+                            }
+                        </div>
+                        <div class="lane">
+                            @for (var quarter = 1; quarter <= 4; quarter++)
+                            {
+                                var q = quarter;
+                                <div class="q" style="@($"grid-column:{(q - 1) * 3 + 1}/span 3")">
+                                    @foreach (var site in SitesOf(project.Id, q))
+                                    {
+                                        var people = AssignedTo(site);
+                                        <button type="button" class="@($"site {site.Status.ToLowerInvariant()}")"
+                                                @onclick="() => OpenAsync(site)">
+                                            <div class="nm">@site.SiteName<small>@site.Status · @(people.Count == 0 ? "belum ada PIC" : $"{people.Count} PIC")</small></div>
+                                            @if (people.Count == 0)
+                                            {
+                                                <span class="add" title="Tambah PIC">+</span>
+                                            }
+                                            else
+                                            {
+                                                <div class="stack">
+                                                    @foreach (var person in people.Take(3))
+                                                    {
+                                                        <span class="av" style="@($"--a:{PlanToSiteDialog.ColorOf(person.PicId)}")" title="@person.PicName">@PlanToSiteDialog.Initials(person.PicName)</span>
+                                                    }
+                                                    @if (people.Count > 3)
+                                                    {
+                                                        <span class="av" style="--a:#6a7590">+@(people.Count - 3)</span>
+                                                    }
+                                                </div>
+                                            }
+                                        </button>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</section>
+
+@code {
+    private static readonly string[] Months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+    private readonly int _nowMonth = DateTime.Today.Year == BigBangStore.PlanYear ? DateTime.Today.Month - 1 : -1;
+    private IReadOnlyList<PlanSiteOption> _sites = [];
+    private IReadOnlyList<PlanToSiteRow> _assignments = [];
+    private IReadOnlyList<ExistingSiteInfo> _existing = [];
+    private IReadOnlyList<MasterPic> _pics = [];
+    private bool _loading = true;
+    private string? _error;
+    private string _search = string.Empty;
+    private string _stat = "all";
+    private int _quarter;
+
+    private int WithPic => _sites.Count(site => AssignedTo(site).Count > 0);
+
+    private IReadOnlyList<(int Id, string Name)> Projects => _sites
+        .Where(Visible)
+        .Select(site => (Id: site.ProjectId, Name: site.ProjectName))
+        .Distinct().OrderBy(project => project.Name, StringComparer.OrdinalIgnoreCase).ToList();
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _sites = await Store.ListSiteOptionsAsync();
+            _assignments = await Store.ListAsync();
+            _existing = await Store.ListExistingAsync();
+            _pics = await Store.ListPicsAsync();
+        }
+        catch (Exception)
+        {
+            _error = "Database tidak dapat dihubungi atau tabel pano_plan_to_site belum dibuat. Periksa koneksi dan skrip Create_PlanToSite.sql.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private bool Visible(PlanSiteOption site)
+    {
+        if (_quarter != 0 && site.Quarter != _quarter) return false;
+        var people = AssignedTo(site);
+        if (_stat == "has" && people.Count == 0) return false;
+        if (_stat == "no" && people.Count > 0) return false;
+        var query = _search.Trim();
+        return query.Length == 0 ||
+            site.ProjectName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            site.SiteName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            people.Any(person => person.PicName.Contains(query, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private void OnSearch(ChangeEventArgs args) => _search = args.Value?.ToString() ?? string.Empty;
+
+    private void SetStat(string key) => _stat = _stat == key ? "all" : key;
+
+    private string StatCss(string key) => _stat == key ? "stat on" : "stat";
+
+    private List<ExistingSiteInfo> ExistingOf(int projectId) => _existing
+        .Where(item => item.ProjectId == projectId)
+        .OrderBy(item => StatusOrder(item.Status)).ThenBy(item => item.SiteName, StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
+    private static int StatusOrder(string status) => status switch
+    {
+        "Overdue" => 0, "Progress" => 1, "Plan" => 2, _ => 3
+    };
+
+    private IEnumerable<PlanSiteOption> SitesOf(int projectId, int quarter) =>
+        _sites.Where(site => site.ProjectId == projectId && site.Quarter == quarter && Visible(site));
+
+    private IReadOnlyList<PlanToSiteRow> AssignedTo(PlanSiteOption site) => _assignments
+        .Where(item => item.ProjectId == site.ProjectId && string.Equals(item.SiteName, site.SiteName, StringComparison.OrdinalIgnoreCase))
+        .ToList();
+
+    private static string Initials(string name) => PlanToSiteDialog.Initials(name);
+
+    private async Task OpenAsync(PlanSiteOption site)
+    {
+        var parameters = new DialogParameters<PlanToSiteDialog>
+        {
+            { dialog => dialog.ProjectId, site.ProjectId },
+            { dialog => dialog.ProjectName, site.ProjectName },
+            { dialog => dialog.SiteName, site.SiteName },
+            { dialog => dialog.Quarter, site.Quarter },
+            { dialog => dialog.Status, site.Status },
+            { dialog => dialog.Pics, _pics },
+            { dialog => dialog.Assigned, AssignedTo(site) }
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true };
+        var reference = await DialogService.ShowAsync<PlanToSiteDialog>(string.Empty, parameters, options);
+        var result = await reference.Result;
+        if (result is { Canceled: false, Data: true }) await LoadAsync();
+    }
+}

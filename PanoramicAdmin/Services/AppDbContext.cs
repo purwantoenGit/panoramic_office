@@ -43,6 +43,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<BigBangPlan> BigBangPlans => Set<BigBangPlan>();
     public DbSet<BigBangExisting> BigBangExistings => Set<BigBangExisting>();
     public DbSet<BigBangSplit> BigBangSplits => Set<BigBangSplit>();
+    public DbSet<PlanToSite> PlanToSites => Set<PlanToSite>();
     public DbSet<AgendaSeries> AgendaSeries => Set<AgendaSeries>();
     public DbSet<AgendaException> AgendaExceptions => Set<AgendaException>();
 
@@ -93,6 +94,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(item => item.Origin).HasMaxLength(150).IsRequired();
             entity.HasIndex(item => new { item.Name, item.Origin })
                 .IsUnique().HasDatabaseName("UX_pano_master_audience_Name_Origin");
+        });
+
+        modelBuilder.Entity<PlanToSite>(entity =>
+        {
+            entity.ToTable("pano_plan_to_site", "dbo");
+            entity.Property(item => item.SiteName).HasMaxLength(100).IsRequired();
+            entity.Property(item => item.StartDate).HasColumnType("date");
+            entity.Property(item => item.EndDate).HasColumnType("date");
+            entity.Property(item => item.Note).HasMaxLength(300);
+            entity.HasIndex(item => item.StartDate).HasDatabaseName("IX_pano_plan_to_site_StartDate");
+            entity.HasOne(item => item.Pic).WithMany().HasForeignKey(item => item.PicId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(item => item.Project).WithMany().HasForeignKey(item => item.ProjectId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<AgendaSeries>(entity =>

@@ -1,0 +1,207 @@
+@using System.Globalization
+@using PanoramicAdmin.Models
+@using PanoramicAdmin.Services
+@inject PlanToSiteStore Store
+@inject ISnackbar Snackbar
+
+<MudDialog ContentClass="pa-0">
+    <DialogContent>
+        <div class="dlg">
+            <header class="hd">
+                <div>
+                    <h2>@SiteName</h2>
+                    <p>@ProjectName · Q@(Quarter) @BigBangStore.PlanYear</p>
+                    <span class="badge">@Status</span>
+                </div>
+                <button type="button" class="x" aria-label="Tutup" @onclick="Close">
+                    <MudIcon Icon="@Icons.Material.Filled.Close" />
+                </button>
+            </header>
+
+            <div class="bd">
+                <div>
+                    <div class="lbl"><span>PIC ditugaskan</span><span>@_assigned.Count</span></div>
+                    @if (_assigned.Count == 0)
+                    {
+                        <div class="none">Belum ada PIC. Pilih dari daftar di bawah.</div>
+                    }
+                    else
+                    {
+                        @foreach (var item in _assigned)
+                        {
+                            var id = item.Id;
+                            <div class="asg" @key="id">
+                                <span class="av" style="@($"--a:{ColorOf(item.PicId)}")">@Initials(item.PicName)</span>
+                                <div>@item.PicName<small>@DateRange(item)@(string.IsNullOrWhiteSpace(item.Note) ? string.Empty : " · " + item.Note)</small></div>
+                                <button type="button" title="Hapus" aria-label="@($"Hapus {item.PicName}")"
+                                        @onclick="() => RemoveAsync(id)"><MudIcon Icon="@Icons.Material.Outlined.Delete" /></button>
+                            </div>
+                        }
+                    }
+                </div>
+
+                <div>
+                    <div class="lbl"><span>Tambah PIC</span><span>@_picIds.Count dipilih</span></div>
+                    <label class="f mb">
+                        <MudIcon Icon="@Icons.Material.Outlined.Search" />
+                        <input @bind="_picSearch" @bind:event="oninput" placeholder="Cari PIC…" aria-label="Cari PIC" />
+                    </label>
+                    @if (Available.Count == 0)
+                    {
+                        <div class="none">@(Pics.Count == 0 ? "Belum ada Master PIC." : _picSearch.Length > 0 ? "PIC tidak ditemukan." : "Semua PIC sudah ditugaskan.")</div>
+                    }
+                    else
+                    {
+                        <div class="picgrid" role="group" aria-label="Pilih PIC">
+                            @foreach (var pic in Available)
+                            {
+                                var id = pic.Id;
+                                <button type="button" class="@(_picIds.Contains(id) ? "pic on" : "pic")" aria-pressed="@_picIds.Contains(id)"
+                                        @onclick="() => TogglePic(id)" @key="id">
+                                    <span class="av" style="@($"--a:{ColorOf(id)}")">@Initials(pic.Nama)</span>
+                                    <span class="pn"><b>@pic.Nama</b><small>@pic.Role</small></span>
+                                    <span class="ck"><MudIcon Icon="@Icons.Material.Filled.Check" /></span>
+                                </button>
+                            }
+                        </div>
+                    }
+                </div>
+
+                <div class="r2">
+                    <div>
+                        <div class="lbl">Mulai</div>
+                        <label class="f"><input type="date" @bind="_start" aria-label="Tanggal mulai" /></label>
+                    </div>
+                    <div>
+                        <div class="lbl">Selesai</div>
+                        <label class="f"><input type="date" @bind="_end" aria-label="Tanggal selesai" /></label>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="lbl">Keterangan</div>
+                    <label class="f">
+                        <input @bind="_note" @bind:event="oninput" maxlength="300" placeholder="Contoh: Instalasi dan training"
+                               aria-label="Keterangan" />
+                    </label>
+                </div>
+
+                @if (_error is not null)
+                {
+                    <div class="err" role="alert"><MudIcon Icon="@Icons.Material.Outlined.ErrorOutline" />@_error</div>
+                }
+            </div>
+
+            <footer class="ft">
+                <button type="button" class="b" @onclick="Close">Tutup</button>
+                <button type="button" class="b p" @onclick="AddAsync" disabled="@(_busy || _picIds.Count == 0)">
+                    Tugaskan @(_picIds.Count == 0 ? string.Empty : _picIds.Count.ToString()) PIC
+                </button>
+            </footer>
+        </div>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    private static readonly CultureInfo Id = CultureInfo.GetCultureInfo("id-ID");
+    private static readonly string[] Palette = ["#263c7f", "#0e7490", "#7c3aed", "#c2410c", "#15803d", "#be185d"];
+
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter] public int ProjectId { get; set; }
+    [Parameter] public string ProjectName { get; set; } = string.Empty;
+    [Parameter] public string SiteName { get; set; } = string.Empty;
+    [Parameter] public int Quarter { get; set; }
+    [Parameter] public string Status { get; set; } = string.Empty;
+    [Parameter] public IReadOnlyList<MasterPic> Pics { get; set; } = [];
+
+    /// <summary>Penugasan yang sudah ada untuk site ini.</summary>
+    [Parameter] public IReadOnlyList<PlanToSiteRow> Assigned { get; set; } = [];
+
+    private List<PlanToSiteRow> _assigned = [];
+    private readonly HashSet<int> _picIds = [];
+    private DateTime _start;
+    private DateTime _end;
+    private string _note = string.Empty;
+    private string _picSearch = string.Empty;
+    private string? _error;
+    private bool _busy;
+    private bool _changed;
+
+    private IReadOnlyList<MasterPic> Available => Pics
+        .Where(pic => _assigned.All(item => item.PicId != pic.Id) &&
+                      (_picSearch.Length == 0 || pic.Nama.Contains(_picSearch.Trim(), StringComparison.OrdinalIgnoreCase)))
+        .ToList();
+
+    public static string ColorOf(int picId) => Palette[picId % Palette.Length];
+
+    public static string Initials(string name)
+    {
+        var letters = string.Concat(name
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(word => char.ToUpperInvariant(word[0])));
+        return letters.Length == 0 ? "?" : letters;
+    }
+
+    protected override void OnInitialized()
+    {
+        _assigned = Assigned.ToList();
+        _start = new DateTime(BigBangStore.PlanYear, (Quarter - 1) * 3 + 1, 1);
+        _end = BigBangPlan.QuarterEnd(BigBangStore.PlanYear, Quarter);
+    }
+
+    private void Close() => MudDialog.Close(DialogResult.Ok(_changed));
+
+    private void TogglePic(int id)
+    {
+        if (!_picIds.Remove(id)) _picIds.Add(id);
+    }
+
+    private async Task AddAsync()
+    {
+        if (_end < _start)
+        {
+            _error = "Tanggal selesai tidak boleh sebelum tanggal mulai.";
+            return;
+        }
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            var count = _picIds.Count;
+            await Store.SaveAsync(new PlanToSiteInput(_picIds.ToList(), ProjectId, SiteName, _start, _end, _note));
+            _picIds.Clear();
+            _changed = true;
+            // Muat ulang agar id penugasan terisi untuk tombol hapus.
+            _assigned = (await Store.ListForSiteAsync(ProjectId, SiteName)).ToList();
+            Snackbar.Add($"{count} PIC ditugaskan ke {SiteName}.", Severity.Success);
+        }
+        catch (Exception)
+        {
+            _error = "PIC gagal disimpan. Coba lagi.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task RemoveAsync(int id)
+    {
+        try
+        {
+            await Store.DeleteAsync(id);
+            _assigned.RemoveAll(item => item.Id == id);
+            _changed = true;
+        }
+        catch (Exception)
+        {
+            _error = "PIC gagal dihapus. Coba lagi.";
+        }
+    }
+
+    private static string DateRange(PlanToSiteRow item) => item.StartDate.Date == item.EndDate.Date
+        ? item.StartDate.ToString("d MMM yyyy", Id)
+        : $"{item.StartDate.ToString("d MMM", Id)} – {item.EndDate.ToString("d MMM yyyy", Id)}";
+}

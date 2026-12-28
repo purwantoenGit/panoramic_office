@@ -5,154 +5,228 @@
 @using PanoramicAdmin.ViewModels
 @inject IDialogService DialogService
 @inject MasterPicViewModel ViewModel
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
 
 <PageTitle>Master PIC | Panoramic Office</PageTitle>
 
-<div class="page-heading">
+<div class="crumb">Master</div>
+<div class="head">
     <div>
-        <MudText Typo="Typo.h4" Class="page-title">Master PIC</MudText>
-        <MudText Typo="Typo.body2" Class="page-subtitle">
-            Kelola person in charge beserta kontak email dan WhatsApp.
-        </MudText>
+        <h1>Master PIC</h1>
+        <p>Kelola person in charge beserta kontak email dan WhatsApp.</p>
     </div>
-    <MudButton Variant="Variant.Filled" Color="Color.Primary"
-               StartIcon="@Icons.Material.Filled.Add" OnClick="OpenAddDialogAsync"
-               Disabled="@(ViewModel.IsLoading || ViewModel.IsSaving || ViewModel.DatabaseError is not null || ViewModel.AvailableRoles.Count == 0)">
-        Tambah PIC
-    </MudButton>
+    <button type="button" class="addb" @onclick="OpenAddDialogAsync"
+            disabled="@(ViewModel.IsLoading || ViewModel.IsSaving || ViewModel.DatabaseError is not null || ViewModel.AvailableRoles.Count == 0)">
+        <MudIcon Icon="@Icons.Material.Filled.Add" />Tambah PIC
+    </button>
 </div>
 
 @if (!ViewModel.IsLoading && ViewModel.DatabaseError is null && ViewModel.AvailableRoles.Count == 0)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mb-4">
-        Belum ada role. Tambahkan role terlebih dahulu di
-        <MudLink Href="/master-roles">Master Roles</MudLink>
-        sebelum menambah atau mengedit PIC.
-    </MudAlert>
+    <div class="warn">
+        <MudIcon Icon="@Icons.Material.Outlined.WarningAmber" />
+        <span>Belum ada role. Tambahkan role terlebih dahulu di <MudLink Href="/master-roles">Master Roles</MudLink> sebelum menambah atau mengedit PIC.</span>
+    </div>
 }
 
-<MudPaper Class="section-card project-list-card" Elevation="0">
-    <div class="section-heading project-list-heading">
-        <div>
-            <MudText Typo="Typo.h6" Class="section-title">Daftar PIC</MudText>
-            <MudText Typo="Typo.body2" Class="section-subtitle">
-                @ViewModel.FilteredPics.Count dari @ViewModel.Pics.Count PIC ditampilkan
-            </MudText>
+<div class="stats">
+    <div class="stat" style="--c:#263c7f">
+        <i><MudIcon Icon="@Icons.Material.Outlined.Groups" /></i>
+        <div><b>@All.Count</b><span>Total PIC</span></div>
+    </div>
+    <div class="stat" style="--c:#0e7490">
+        <i><MudIcon Icon="@Icons.Material.Outlined.Badge" /></i>
+        <div><b>@All.Select(pic => pic.Role).Distinct().Count()</b><span>Role</span></div>
+    </div>
+    <div class="stat" style="--c:#7c3aed">
+        <i><MudIcon Icon="@Icons.Material.Outlined.Email" /></i>
+        <div><b>@WithEmail/@All.Count</b><span>Email terisi</span><div class="bar"><u style="@($"width:{Percent(WithEmail)}%")"></u></div></div>
+    </div>
+    <div class="stat" style="--c:#15803d">
+        <i><MudIcon Icon="@Icons.Material.Outlined.Chat" /></i>
+        <div><b>@WithPhone/@All.Count</b><span>WhatsApp terisi</span><div class="bar"><u style="@($"width:{Percent(WithPhone)}%")"></u></div></div>
+    </div>
+</div>
+
+<section class="panel">
+    <div class="tools">
+        <label class="search">
+            <MudIcon Icon="@Icons.Material.Outlined.Search" />
+            <input type="search" value="@ViewModel.SearchText" @oninput="OnSearch"
+                   placeholder="Cari nama, role, email, atau nomor WhatsApp…" aria-label="Cari PIC" />
+        </label>
+        <div class="chips" role="group" aria-label="Filter role">
+            <button type="button" class="@(_role is null ? "chip on" : "chip")" aria-pressed="@(_role is null)"
+                    @onclick="() => _role = null">Semua<b>@All.Count</b></button>
+            @foreach (var role in Roles)
+            {
+                var name = role.Role;
+                <button type="button" class="@(_role == name ? "chip on" : "chip")" aria-pressed="@(_role == name)"
+                        @onclick="() => _role = name">@name<b>@role.Count</b></button>
+            }
         </div>
-        <MudTextField T="string" Value="@ViewModel.SearchText" ValueChanged="OnSearchChanged"
-                      Placeholder="Cari nama, role, email, atau nomor WhatsApp"
-                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
-                      Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense"
-                      Clearable="true" Class="search-field" aria-label="Cari nama atau role PIC" />
+        <div class="seg" role="group" aria-label="Tampilan">
+            <button type="button" class="@(_cards ? "on" : string.Empty)" aria-pressed="@_cards" @onclick="() => _cards = true">
+                <MudIcon Icon="@Icons.Material.Outlined.GridView" />Kartu
+            </button>
+            <button type="button" class="@(!_cards ? "on" : string.Empty)" aria-pressed="@(!_cards)" @onclick="() => _cards = false">
+                <MudIcon Icon="@Icons.Material.Outlined.TableRows" />Tabel
+            </button>
+        </div>
     </div>
 
     @if (ViewModel.IsLoading)
     {
         <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-        <MudText Class="pa-6" Align="Align.Center" Color="Color.Secondary">
-            Memuat data PIC...
-        </MudText>
+        <div class="empty">Memuat data PIC…</div>
     }
     else if (ViewModel.DatabaseError is not null)
     {
-        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="ma-4">
-            <div class="d-flex align-center justify-space-between flex-wrap gap-2">
-                <span>@ViewModel.DatabaseError</span>
-                <MudButton Variant="Variant.Outlined" Color="Color.Error"
-                           OnClick="ViewModel.LoadAsync" Disabled="@ViewModel.IsSaving">
-                    Coba lagi
-                </MudButton>
-            </div>
-        </MudAlert>
+        <div class="empty">
+            <MudIcon Icon="@Icons.Material.Outlined.CloudOff" />
+            <b>Data tidak dapat dimuat</b>
+            @ViewModel.DatabaseError
+            <button type="button" class="retry" @onclick="ViewModel.LoadAsync" disabled="@ViewModel.IsSaving">Coba lagi</button>
+        </div>
     }
-    else if (ViewModel.FilteredPics.Count == 0)
+    else if (Shown.Count == 0)
     {
-        <MudText Class="pa-6" Align="Align.Center" Color="Color.Secondary">
-            @(ViewModel.Pics.Count == 0
-                ? "Belum ada PIC."
-                : "Tidak ada PIC yang cocok dengan pencarian.")
-        </MudText>
+        <div class="empty">
+            <MudIcon Icon="@Icons.Material.Outlined.SearchOff" />
+            <b>@(ViewModel.Pics.Count == 0 ? "Belum ada PIC" : "PIC tidak ditemukan")</b>
+            @(ViewModel.Pics.Count == 0 ? "Tekan Tambah PIC untuk membuat yang pertama." : "Ubah kata kunci atau filter role.")
+        </div>
+    }
+    else if (_cards)
+    {
+        <div class="cards">
+            @for (var i = 0; i < Shown.Count; i++)
+            {
+                var pic = Shown[i];
+                var done = (string.IsNullOrWhiteSpace(pic.Email) ? 0 : 1) + (string.IsNullOrWhiteSpace(pic.PhoneNumber) ? 0 : 1);
+                <div class="card" style="@($"--c:{ColorOf(pic.Role)};animation-delay:{Math.Min(i, 12) * 25}ms")" @key="pic.Id">
+                    <div class="top">
+                        <span class="av">@GetInitials(pic.Nama)</span>
+                        <div class="who">
+                            <b>@pic.Nama</b>
+                            <span class="role">@(string.IsNullOrWhiteSpace(pic.Role) ? "Belum diisi" : pic.Role)</span>
+                        </div>
+                        <div class="menu">
+                            <button type="button" class="ib" title="Edit" aria-label="@($"Edit {pic.Nama}")"
+                                    @onclick="() => OpenEditDialogAsync(pic)"
+                                    disabled="@(ViewModel.IsSaving || ViewModel.PendingDeleteId is not null)"><MudIcon Icon="@Icons.Material.Outlined.Edit" /></button>
+                            <button type="button" class="ib del" title="Hapus" aria-label="@($"Hapus {pic.Nama}")"
+                                    @onclick="() => ViewModel.RequestDelete(pic.Id)"
+                                    disabled="@(ViewModel.IsSaving || ViewModel.PendingDeleteId is not null)"><MudIcon Icon="@Icons.Material.Outlined.Delete" /></button>
+                        </div>
+                    </div>
+                    <div class="ct">
+                        @if (string.IsNullOrWhiteSpace(pic.Email))
+                        {
+                            <button type="button" class="row miss" @onclick="() => OpenEditDialogAsync(pic)">
+                                <MudIcon Icon="@Icons.Material.Outlined.Email" /><span class="t">Email belum diisi</span><em>Isi</em>
+                            </button>
+                        }
+                        else
+                        {
+                            <button type="button" class="row" title="Salin email" @onclick="() => CopyAsync(pic.Email!)">
+                                <MudIcon Icon="@Icons.Material.Outlined.Email" /><span class="t">@pic.Email</span><em>Salin</em>
+                            </button>
+                        }
+                        @if (string.IsNullOrWhiteSpace(pic.PhoneNumber))
+                        {
+                            <button type="button" class="row miss" @onclick="() => OpenEditDialogAsync(pic)">
+                                <MudIcon Icon="@Icons.Material.Outlined.Chat" /><span class="t">WhatsApp belum diisi</span><em>Isi</em>
+                            </button>
+                        }
+                        else
+                        {
+                            <a class="row" href="@WhatsAppLink(pic.PhoneNumber)" target="_blank" rel="noopener noreferrer" title="Buka WhatsApp">
+                                <MudIcon Icon="@Icons.Material.Outlined.Chat" /><span class="t">@pic.PhoneNumber</span><em>Buka WA</em>
+                            </a>
+                        }
+                    </div>
+                    <div class="foot">
+                        <div class="dots"><i class="on"></i><i class="@(string.IsNullOrWhiteSpace(pic.Email) ? string.Empty : "on")"></i><i class="@(string.IsNullOrWhiteSpace(pic.PhoneNumber) ? string.Empty : "on")"></i></div>
+                        @(done == 2 ? "Kontak lengkap" : $"{done}/2 kontak")
+                    </div>
+                    @if (ViewModel.PendingDeleteId == pic.Id)
+                    {
+                        <div class="confirm">
+                            <div>Hapus <b>@pic.Nama</b>?</div>
+                            <div>
+                                <button type="button" class="y" @onclick="() => ViewModel.DeleteAsync(pic.Id)" disabled="@ViewModel.IsSaving">Ya, hapus</button>
+                                <button type="button" @onclick="ViewModel.CancelDelete" disabled="@ViewModel.IsSaving">Batal</button>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
     }
     else
     {
-        <MudTable Items="@ViewModel.FilteredPics" Hover="true" Dense="true"
-                  Breakpoint="Breakpoint.Sm" Class="project-table">
-            <HeaderContent>
-                <MudTh>No</MudTh>
-                <MudTh>Inisial</MudTh>
-                <MudTh>Nama</MudTh>
-                <MudTh>ROLE</MudTh>
-                <MudTh>Email</MudTh>
-                <MudTh>Nomor WhatsApp</MudTh>
-                <MudTh Class="project-actions-header">Edit</MudTh>
-                <MudTh Class="project-actions-header">Delete</MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd DataLabel="No">
-                    <span class="project-number">@context.No.ToString("D2")</span>
-                </MudTd>
-                <MudTd DataLabel="Inisial">
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Filled"
-                             Class="master-pic-initials-chip">
-                        @GetInitials(context.Nama)
-                    </MudChip>
-                </MudTd>
-                <MudTd DataLabel="Nama">
-                    <div class="project-name-cell">
-                        <MudAvatar Color="Color.Primary" Size="Size.Small" Class="project-icon">
-                            <MudIcon Icon="@Icons.Material.Filled.Person" />
-                        </MudAvatar>
-                        <MudText Typo="Typo.body2" Class="project-name">@context.Nama</MudText>
-                    </div>
-                </MudTd>
-                <MudTd DataLabel="Role">
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Filled"
-                             Class="@GetRoleChipClass(context.Role)">
-                        @(string.IsNullOrWhiteSpace(context.Role) ? "Belum diisi" : context.Role)
-                    </MudChip>
-                </MudTd>
-                <MudTd DataLabel="Email">
-                    @(context.Email ?? "Belum diisi")
-                </MudTd>
-                <MudTd DataLabel="Nomor WhatsApp">
-                    @(context.PhoneNumber ?? "Belum diisi")
-                </MudTd>
-                <MudTd DataLabel="Edit" Class="project-actions-cell">
-                    <MudIconButton Icon="@Icons.Material.Filled.Edit"
-                                   Color="Color.Primary" Size="Size.Small"
-                                   OnClick="@(() => OpenEditDialogAsync(context))"
-                                   Disabled="@(ViewModel.IsSaving || ViewModel.PendingDeleteId is not null)"
-                                   aria-label="@($"Edit {context.Nama}")" />
-                </MudTd>
-                <MudTd DataLabel="Delete" Class="project-actions-cell">
-                    @if (ViewModel.PendingDeleteId == context.Id)
+        <div class="scroll">
+            <table>
+                <thead>
+                    <tr><th>Nama</th><th>Role</th><th>Email</th><th>WhatsApp</th><th class="end">Aksi</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var pic in Shown)
                     {
-                        <div class="project-actions">
-                            <MudIconButton Icon="@Icons.Material.Filled.Check"
-                                           Color="Color.Error" Size="Size.Small"
-                                           OnClick="@(() => ViewModel.DeleteAsync(context.Id))"
-                                           Disabled="@ViewModel.IsSaving" aria-label="Konfirmasi hapus" />
-                            <MudIconButton Icon="@Icons.Material.Filled.Close"
-                                           Color="Color.Default" Size="Size.Small"
-                                           OnClick="ViewModel.CancelDelete" Disabled="@ViewModel.IsSaving"
-                                           aria-label="Batal menghapus" />
-                        </div>
+                        var confirming = ViewModel.PendingDeleteId == pic.Id;
+                        <tr class="@(confirming ? "confirming" : string.Empty)" style="@($"--c:{ColorOf(pic.Role)}")" @key="pic.Id">
+                            <td><div class="nm"><span class="av">@GetInitials(pic.Nama)</span>@pic.Nama</div></td>
+                            <td><span class="role">@(string.IsNullOrWhiteSpace(pic.Role) ? "Belum diisi" : pic.Role)</span></td>
+                            <td>@if (string.IsNullOrWhiteSpace(pic.Email)) { <span class="nil">Belum diisi</span> } else { @pic.Email }</td>
+                            <td>@if (string.IsNullOrWhiteSpace(pic.PhoneNumber)) { <span class="nil">Belum diisi</span> } else { @pic.PhoneNumber }</td>
+                            <td class="end">
+                                @if (confirming)
+                                {
+                                    <div class="cf">
+                                        <span>Hapus?</span>
+                                        <button type="button" class="y" @onclick="() => ViewModel.DeleteAsync(pic.Id)" disabled="@ViewModel.IsSaving">Ya</button>
+                                        <button type="button" @onclick="ViewModel.CancelDelete" disabled="@ViewModel.IsSaving">Batal</button>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <button type="button" class="ib" title="Edit" aria-label="@($"Edit {pic.Nama}")"
+                                            @onclick="() => OpenEditDialogAsync(pic)"
+                                            disabled="@(ViewModel.IsSaving || ViewModel.PendingDeleteId is not null)"><MudIcon Icon="@Icons.Material.Outlined.Edit" /></button>
+                                    <button type="button" class="ib del" title="Hapus" aria-label="@($"Hapus {pic.Nama}")"
+                                            @onclick="() => ViewModel.RequestDelete(pic.Id)"
+                                            disabled="@(ViewModel.IsSaving || ViewModel.PendingDeleteId is not null)"><MudIcon Icon="@Icons.Material.Outlined.Delete" /></button>
+                                }
+                            </td>
+                        </tr>
                     }
-                    else
-                    {
-                        <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline"
-                                       Color="Color.Error" Size="Size.Small"
-                                       OnClick="@(() => ViewModel.RequestDelete(context.Id))"
-                                       Disabled="@(ViewModel.IsSaving || ViewModel.PendingDeleteId is not null)"
-                                       aria-label="@($"Hapus {context.Nama}")" />
-                    }
-                </MudTd>
-            </RowTemplate>
-        </MudTable>
+                </tbody>
+            </table>
+        </div>
     }
-</MudPaper>
+</section>
 
 @code {
+    private string? _role;
+    private bool _cards = true;
+
+    private IReadOnlyList<MasterPicRow> All => ViewModel.Pics;
+    private int WithEmail => All.Count(pic => !string.IsNullOrWhiteSpace(pic.Email));
+    private int WithPhone => All.Count(pic => !string.IsNullOrWhiteSpace(pic.PhoneNumber));
+
+    private IReadOnlyList<(string Role, int Count)> Roles => All
+        .Where(pic => !string.IsNullOrWhiteSpace(pic.Role))
+        .GroupBy(pic => pic.Role)
+        .Select(group => (group.Key, group.Count()))
+        .OrderBy(item => item.Item1, StringComparer.CurrentCultureIgnoreCase)
+        .ToList();
+
+    private IReadOnlyList<MasterPicRow> Shown => _role is null
+        ? ViewModel.FilteredPics
+        : ViewModel.FilteredPics.Where(pic => pic.Role == _role).ToList();
+
     protected override async Task OnInitializedAsync()
     {
         ViewModel.StateChanged += OnViewModelStateChanged;
@@ -160,7 +234,39 @@
     }
 
     private void OnViewModelStateChanged() => _ = InvokeAsync(StateHasChanged);
-    private void OnSearchChanged(string? text) => ViewModel.Search(text);
+    private void OnSearch(ChangeEventArgs args) => ViewModel.Search(args.Value?.ToString());
+
+    private int Percent(int count) => All.Count == 0 ? 0 : count * 100 / All.Count;
+
+    private static readonly string[] Palette =
+        ["#263c7f", "#0e7490", "#7c3aed", "#c2410c", "#15803d", "#be185d", "#b45309", "#0369a1"];
+
+    private string ColorOf(string role)
+    {
+        var index = -1;
+        for (var i = 0; i < ViewModel.AvailableRoles.Count; i++)
+        {
+            if (string.Equals(ViewModel.AvailableRoles[i], role, StringComparison.Ordinal)) { index = i; break; }
+        }
+
+        return index < 0 ? "#6a7590" : Palette[index % Palette.Length];
+    }
+
+    private static string WhatsAppLink(string phone) =>
+        $"https://wa.me/{new string(phone.Where(char.IsAsciiDigit).ToArray())}";
+
+    private async Task CopyAsync(string text)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", text);
+            Snackbar.Add("Email disalin.", Severity.Success);
+        }
+        catch (JSException)
+        {
+            Snackbar.Add("Email tidak dapat disalin.", Severity.Warning);
+        }
+    }
 
     private static string GetInitials(string? name)
     {
@@ -198,37 +304,13 @@
         return new string(initials, 0, count);
     }
 
-    private string GetRoleChipClass(string role)
-    {
-        var index = -1;
-        for (var roleIndex = 0; roleIndex < ViewModel.AvailableRoles.Count; roleIndex++)
-        {
-            if (string.Equals(ViewModel.AvailableRoles[roleIndex], role, StringComparison.Ordinal))
-            {
-                index = roleIndex;
-                break;
-            }
-        }
-
-        return index < 0
-            ? "master-pic-role-chip role-color-unassigned"
-            : $"master-pic-role-chip role-color-{index % 8}";
-    }
-
     private async Task OpenAddDialogAsync()
     {
-        var options = new DialogOptions
+        var parameters = new DialogParameters<MasterPicDialog>
         {
-            CloseOnEscapeKey = true,
-            FullWidth = true,
-            MaxWidth = MaxWidth.Small
+            { dialog => dialog.Roles, ViewModel.AvailableRoles.ToArray() }
         };
-        var parameters = new DialogParameters
-        {
-            ["Roles"] = ViewModel.AvailableRoles.ToArray()
-        };
-        var dialog = await DialogService.ShowAsync<AddMasterPicDialog>("Tambah PIC", parameters, options);
-        var result = await dialog.Result;
+        var result = await ShowAsync(parameters);
         if (result is { Canceled: false, Data: MasterPicInput input })
         {
             await ViewModel.CreateAsync(input);
@@ -237,23 +319,23 @@
 
     private async Task OpenEditDialogAsync(MasterPicRow pic)
     {
-        var options = new DialogOptions
+        var parameters = new DialogParameters<MasterPicDialog>
         {
-            CloseOnEscapeKey = true,
-            FullWidth = true,
-            MaxWidth = MaxWidth.Small
+            { dialog => dialog.Pic, pic },
+            { dialog => dialog.Roles, ViewModel.AvailableRoles.ToArray() }
         };
-        var parameters = new DialogParameters
-        {
-            ["Pic"] = pic,
-            ["Roles"] = ViewModel.AvailableRoles.ToArray()
-        };
-        var dialog = await DialogService.ShowAsync<EditMasterPicDialog>("Edit Master PIC", parameters, options);
-        var result = await dialog.Result;
+        var result = await ShowAsync(parameters);
         if (result is { Canceled: false, Data: MasterPicInput input })
         {
             await ViewModel.UpdateAsync(pic.Id, input);
         }
+    }
+
+    private async Task<DialogResult?> ShowAsync(DialogParameters<MasterPicDialog> parameters)
+    {
+        var options = new DialogOptions { CloseOnEscapeKey = true, FullWidth = true, MaxWidth = MaxWidth.ExtraSmall };
+        var dialog = await DialogService.ShowAsync<MasterPicDialog>(string.Empty, parameters, options);
+        return await dialog.Result;
     }
 
     public void Dispose() => ViewModel.StateChanged -= OnViewModelStateChanged;
