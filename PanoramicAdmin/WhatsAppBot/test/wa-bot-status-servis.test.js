@@ -147,6 +147,27 @@ test('marks a unit already in a bay without a Washing reading as not washed', ()
     assert.ok(message.includes('✅ WS IN: 05:15 (BAYS 1 LUAR)'));
 });
 
+test('shows the date for readings that pass midnight into the next day', () => {
+    const view = buildStatusServisView({
+        district: 'SMMS',
+        date: '2026-12-13',
+        units: [{
+            equipNo: 'DT7001',
+            planStartTime: '20:00:00',
+            washingAt: '2026-12-13T21:00:00.000Z',
+            wsInAt: '2026-12-13T22:30:00.000Z',
+            rfuInAt: '2026-12-14T01:10:00.000Z',
+            rfuOutAt: '2026-12-14T02:20:00.000Z'
+        }]
+    });
+
+    const [unit] = view.units;
+    assert.equal(unit.washing, '21:00');
+    assert.equal(unit.rfuIn, '14/12 01:10');
+    assert.equal(unit.rfuOut, '14/12 02:20');
+    assert.equal(unit.status, 'selesai');
+});
+
 test('empties RFU IN and RFU OUT read before WS IN, or without any WS IN', () => {
     const [message] = formatStatusServisMessages({
         district: 'SMMS',

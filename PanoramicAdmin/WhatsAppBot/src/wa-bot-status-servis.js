@@ -240,6 +240,12 @@ function formatClock(value) {
     return match ? `${match[1]}:${match[2]}` : null;
 }
 
+/** Jam; bila tanggal pembacaan berbeda dari `day` (YYYY-MM-DD) tampil "14/12 02:15". */
+function formatClockOn(value, day) {
+    const match = /^(\d{4}-\d{2}-\d{2})/.exec(String(value ?? '').trim());
+    return match && day && match[1] !== day ? formatDateClock(value) : formatClock(value);
+}
+
 /** Tanggal dan jam ("14/12 21:00") dari nilai tanggal-jam; null bila tidak ada jam. */
 function formatDateClock(value) {
     const match = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(String(value ?? '').trim());
@@ -261,8 +267,9 @@ function onOrAfter(value, reference) {
 function buildStatusServisView(result) {
     const units = (Array.isArray(result.units) ? result.units : []).map((unit) => {
         // Unit plan servis kemarin: setiap jam tahapan disertai tanggal ("14/12 21:00").
+        // Unit hari ini: tanggal hanya ditambahkan bila pembacaan lewat 00:00 (hari berikutnya).
         const carryover = unit.isCarryover === true;
-        const stageTime = carryover ? formatDateClock : formatClock;
+        const stageTime = carryover ? formatDateClock : (value) => formatClockOn(value, result.date);
         const washing = stageTime(unit.washingAt);
         const tyre = stageTime(unit.tyreAt);
         const wsIn = stageTime(unit.wsInAt);
