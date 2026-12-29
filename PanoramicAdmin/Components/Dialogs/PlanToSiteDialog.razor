@@ -42,11 +42,11 @@
                         {
                             var id = item.Id;
                             <div class="asg" @key="id">
-                                <span class="av" style="@($"--a:{ColorOf(item.PicId)}")">@Initials(item.PicName)</span>
-                                <div>@item.PicName<small>@DateRange(item)@(string.IsNullOrWhiteSpace(item.Note) ? string.Empty : " · " + item.Note)</small></div>
-                                <button type="button" class="ed @(_editingId == id ? "on" : string.Empty)" title="Edit tanggal" aria-label="@($"Edit {item.PicName}")"
+                                <span class="av" style="@($"--a:{ColorOf(item.PicId)}")">@Initials(FullName(item))</span>
+                                <div>@FullName(item)<small>@DateRange(item)@(string.IsNullOrWhiteSpace(item.Note) ? string.Empty : " · " + item.Note)</small></div>
+                                <button type="button" class="ed @(_editingId == id ? "on" : string.Empty)" title="Edit tanggal" aria-label="@($"Edit {FullName(item)}")"
                                         @onclick="() => StartEdit(item)"><MudIcon Icon="@Icons.Material.Outlined.Edit" /></button>
-                                <button type="button" title="Hapus" aria-label="@($"Hapus {item.PicName}")"
+                                <button type="button" title="Hapus" aria-label="@($"Hapus {FullName(item)}")"
                                         @onclick="() => RemoveAsync(id)"><MudIcon Icon="@Icons.Material.Outlined.Delete" /></button>
                             </div>
                         }
@@ -73,8 +73,8 @@
                                 var id = pic.Id;
                                 <button type="button" class="@(_picIds.Contains(id) ? "pic on" : "pic")" aria-pressed="@_picIds.Contains(id)"
                                         @onclick="() => TogglePic(id)" @key="id">
-                                    <span class="av" style="@($"--a:{ColorOf(id)}")">@Initials(string.IsNullOrWhiteSpace(pic.Nickname) ? pic.Nama : pic.Nickname)</span>
-                                    <span class="pn"><b>@(string.IsNullOrWhiteSpace(pic.Nickname) ? pic.Nama : pic.Nickname)</b><small>@pic.Role</small></span>
+                                    <span class="av" style="@($"--a:{ColorOf(id)}")">@Initials(pic.Nama)</span>
+                                    <span class="pn"><b>@pic.Nama</b><small>@pic.Role</small></span>
                                     <span class="ck"><MudIcon Icon="@Icons.Material.Filled.Check" /></span>
                                 </button>
                             }
@@ -167,7 +167,9 @@
     private bool _changed;
     private int? _editingId;
 
-    private string EditingName => _assigned.FirstOrDefault(item => item.Id == _editingId)?.PicName ?? string.Empty;
+    private string EditingName => _assigned.Where(item => item.Id == _editingId).Select(FullName).FirstOrDefault() ?? string.Empty;
+
+    private string FullName(PlanToSiteRow item) => Pics.FirstOrDefault(pic => pic.Id == item.PicId)?.Nama ?? item.PicName;
 
     private void StartEdit(PlanToSiteRow item)
     {
@@ -226,7 +228,7 @@
     private IReadOnlyList<MasterPic> Available => Pics
         .Where(pic => !string.Equals(pic.Role?.Trim(), "Audience", StringComparison.OrdinalIgnoreCase) &&
                       _assigned.All(item => item.PicId != pic.Id) &&
-                      (_picSearch.Length == 0 || pic.Nama.Contains(_picSearch.Trim(), StringComparison.OrdinalIgnoreCase)))
+                      (_picSearch.Length == 0 || (pic.Nama.Contains(_picSearch.Trim(), StringComparison.OrdinalIgnoreCase) || (pic.Nickname ?? string.Empty).Contains(_picSearch.Trim(), StringComparison.OrdinalIgnoreCase))))
         .ToList();
 
     public static string ColorOf(int picId) => Palette[picId % Palette.Length];

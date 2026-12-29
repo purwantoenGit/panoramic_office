@@ -280,6 +280,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(pic => pic.Division)
                 .HasColumnName("Division")
                 .HasMaxLength(100);
+            entity.Property(pic => pic.Nickname)
+                .HasColumnName("Nickname")
+                .HasMaxLength(100);
+            entity.Ignore(pic => pic.DisplayName);
             entity.HasIndex(pic => pic.PhoneNumber)
                 .IsUnique()
                 .HasFilter("[PhoneNumber] IS NOT NULL")

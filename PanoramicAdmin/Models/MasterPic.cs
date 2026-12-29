@@ -9,6 +9,9 @@ public class MasterPic
     public string? WhatsAppId { get; set; }
     public string? Email { get; set; }
     public string? Division { get; set; }
+    public string? Nickname { get; set; }
+
+    public string DisplayName => string.IsNullOrWhiteSpace(Nickname) ? Nama : Nickname;
 }
 
 public sealed record MasterPicInput(
@@ -17,7 +20,8 @@ public sealed record MasterPicInput(
     string? PhoneNumber = null,
     string? WhatsAppId = null,
     string? Email = null,
-    string? Division = null);
+    string? Division = null,
+    string? Nickname = null);
 
 public static class MasterPicContact
 {

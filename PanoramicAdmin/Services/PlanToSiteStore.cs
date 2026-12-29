@@ -11,7 +11,7 @@ public sealed class PlanToSiteStore(IDbContextFactory<AppDbContext> dbContextFac
         await using var db = await dbContextFactory.CreateDbContextAsync();
         return await db.PlanToSites.AsNoTracking()
             .OrderByDescending(item => item.StartDate).ThenBy(item => item.Pic!.Nama).ThenBy(item => item.Id)
-            .Select(item => new PlanToSiteRow(item.Id, item.PicId, (item.Pic!.Nickname ?? item.Pic.Nama), item.Pic.Role, item.ProjectId,
+            .Select(item => new PlanToSiteRow(item.Id, item.PicId, (string.IsNullOrWhiteSpace(item.Pic!.Nickname) ? item.Pic.Nama : item.Pic.Nickname), item.Pic.Role, item.ProjectId,
                 item.Project!.Name, item.SiteName, item.StartDate, item.EndDate, item.Note))
             .ToListAsync();
     }
@@ -31,8 +31,7 @@ public sealed class PlanToSiteStore(IDbContextFactory<AppDbContext> dbContextFac
             .Select(plan => new { plan.ProjectId, ProjectName = plan.Project!.Name, plan.SiteName, plan.Quarter, plan.Status })
             .ToListAsync();
         return plans
-            .GroupBy(plan => (plan.ProjectId, plan.SiteName), new SiteKeyComparer())
-            .Select(group => group.OrderBy(plan => plan.Quarter).First())
+            .DistinctBy(plan => (plan.ProjectId, plan.SiteName, plan.Quarter))
             .OrderBy(plan => plan.ProjectName).ThenBy(plan => plan.Quarter).ThenBy(plan => plan.SiteName)
             .Select(plan => new PlanSiteOption(plan.ProjectId, plan.ProjectName, plan.SiteName, plan.Quarter, plan.Status))
             .ToList();
@@ -43,12 +42,13 @@ public sealed class PlanToSiteStore(IDbContextFactory<AppDbContext> dbContextFac
     {
         await using var db = await dbContextFactory.CreateDbContextAsync();
         var rows = await db.BigBangExistings.AsNoTracking()
-            .Select(item => new ExistingSiteInfo(item.ProjectId, item.SiteName, item.Status))
+            .Where(item => item.Project != null && !string.IsNullOrWhiteSpace(item.SiteName))
+            .Select(item => new ExistingSiteInfo(item.ProjectId, item.Project!.Name, item.SiteName, item.Status))
             .ToListAsync();
         return rows
             .GroupBy(item => (item.ProjectId, item.SiteName), new SiteKeyComparer())
             .Select(group => group.First())
-            .OrderBy(item => item.SiteName, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(item => item.ProjectName).ThenBy(item => item.SiteName, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
 
@@ -80,7 +80,7 @@ public sealed class PlanToSiteStore(IDbContextFactory<AppDbContext> dbContextFac
         return await db.PlanToSites.AsNoTracking()
             .Where(item => item.ProjectId == projectId && item.SiteName == siteName)
             .OrderBy(item => item.Pic!.Nama).ThenBy(item => item.Id)
-            .Select(item => new PlanToSiteRow(item.Id, item.PicId, (item.Pic!.Nickname ?? item.Pic.Nama), item.Pic.Role, item.ProjectId,
+            .Select(item => new PlanToSiteRow(item.Id, item.PicId, (string.IsNullOrWhiteSpace(item.Pic!.Nickname) ? item.Pic.Nama : item.Pic.Nickname), item.Pic.Role, item.ProjectId,
                 item.Project!.Name, item.SiteName, item.StartDate, item.EndDate, item.Note))
             .ToListAsync();
     }
@@ -139,7 +139,7 @@ public sealed class PlanToSiteStore(IDbContextFactory<AppDbContext> dbContextFac
                            item.EndDate.Date >= start)
             .OrderBy(item => item.StartDate)
             .Select(item => new PlanToSiteConflict(
-                (item.Pic!.Nickname ?? item.Pic.Nama),
+                (string.IsNullOrWhiteSpace(item.Pic!.Nickname) ? item.Pic.Nama : item.Pic.Nickname),
                 item.Project!.Name,
                 item.SiteName,
                 item.StartDate,
