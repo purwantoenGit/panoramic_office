@@ -2,6 +2,7 @@
 @using PanoramicAdmin.Components.Dialogs
 @using PanoramicAdmin.Models
 @using PanoramicAdmin.Services
+@using System.Globalization
 @inject PlanToSiteStore Store
 @inject IDialogService DialogService
 
@@ -15,40 +16,112 @@
     </div>
 </div>
 
-<div class="stats">
-    <button type="button" class="@StatCss("all")" style="--c:#263c7f" @onclick='() => SetStat("all")'>
-        <i><MudIcon Icon="@Icons.Material.Outlined.Factory" /></i><div><b>@_sites.Count</b><span>Total site</span></div>
-    </button>
-    <button type="button" class="@StatCss("has")" style="--c:#15803d" @onclick='() => SetStat("has")'>
-        <i><MudIcon Icon="@Icons.Material.Outlined.CheckCircle" /></i><div><b>@WithPic</b><span>Sudah ada PIC</span></div>
-    </button>
-    <button type="button" class="@StatCss("no")" style="--c:#c2410c" @onclick='() => SetStat("no")'>
-        <i><MudIcon Icon="@Icons.Material.Outlined.WarningAmber" /></i><div><b>@(_sites.Count - WithPic)</b><span>Belum ada PIC</span></div>
-    </button>
-    <div class="stat static" style="--c:#7c3aed">
-        <i><MudIcon Icon="@Icons.Material.Outlined.Groups" /></i><div><b>@_assignments.Select(a => a.PicId).Distinct().Count()</b><span>PIC bertugas</span></div>
-    </div>
-</div>
-
 <section class="panel">
     <div class="tools">
-        <label class="search">
-            <MudIcon Icon="@Icons.Material.Outlined.Search" />
-            <input type="search" value="@_search" @oninput="OnSearch" placeholder="Cari project, site, atau PIC…"
-                   aria-label="Cari project, site, atau PIC" />
-        </label>
-        <div class="seg" role="group" aria-label="Filter quarter">
-            @foreach (var option in new[] { 0, 1, 2, 3, 4 })
-            {
-                var value = option;
-                <button type="button" class="@(_quarter == value ? "on" : string.Empty)" aria-pressed="@(_quarter == value)"
-                        @onclick="() => _quarter = value">@(value == 0 ? "Semua" : $"Q{value}")</button>
-            }
+        <div class="filter-heading">
+            <div class="filter-title">
+                <span class="filter-title-icon"><MudIcon Icon="@Icons.Material.Outlined.Tune" /></span>
+                <div><b>Filter rencana</b><small>Gabungkan beberapa pilihan untuk mempersempit tampilan</small></div>
+            </div>
+            <label class="search">
+                <MudIcon Icon="@Icons.Material.Outlined.Search" />
+                <input type="search" value="@_search" @oninput="OnSearch" placeholder="Cari project, site, atau PIC…"
+                       aria-label="Cari project, site, atau PIC" />
+            </label>
+            <div class="legend" aria-label="Keterangan status">
+                <span style="--c:#3455c7">Plan</span><span style="--c:#0e7490">Progress</span>
+                <span style="--c:#15803d">Done</span><span style="--c:#dc2626">Overdue</span>
+            </div>
         </div>
-        <div class="legend" aria-label="Keterangan status">
-            <span style="--c:#3455c7">Plan</span><span style="--c:#0e7490">Progress</span>
-            <span style="--c:#15803d">Done</span><span style="--c:#dc2626">Overdue</span>
+        <div class="filter-selects">
+            <MudSelect T="int" Label="Product / Project" SelectedValues="@_projectFilters"
+                       SelectedValuesChanged="OnProjectFiltersChanged" MultiSelection="true" SelectAll="true"
+                       SelectAllText="Pilih semua" Clearable="true" Variant="Variant.Outlined"
+                       Margin="Margin.Dense" Dense="true" Class="table-filter"
+                       Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Outlined.FolderOpen"
+                       PopoverClass="plan-filter-popover" aria-label="Filter product atau project">
+                @foreach (var project in ProjectOptions)
+                {
+                    <MudSelectItem T="int" Value="@project.Id"><span class="filter-option"><MudIcon Icon="@Icons.Material.Outlined.BusinessCenter" />@project.Name</span></MudSelectItem>
+                }
+            </MudSelect>
+            <MudSelect T="string" Label="Site" SelectedValues="@_siteFilters"
+                       SelectedValuesChanged="OnSiteFiltersChanged" MultiSelection="true" SelectAll="true"
+                       SelectAllText="Pilih semua" Clearable="true" Variant="Variant.Outlined"
+                       Margin="Margin.Dense" Dense="true" Class="table-filter"
+                       Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Outlined.LocationOn"
+                       PopoverClass="plan-filter-popover" aria-label="Filter site">
+                @foreach (var site in SiteOptions)
+                {
+                    <MudSelectItem T="string" Value="@site"><span class="filter-option"><MudIcon Icon="@Icons.Material.Outlined.Place" />@site</span></MudSelectItem>
+                }
+            </MudSelect>
+            <MudSelect T="int" Label="PIC" SelectedValues="@_picFilters"
+                       SelectedValuesChanged="OnPicFiltersChanged" MultiSelection="true" SelectAll="true"
+                       SelectAllText="Pilih semua" Clearable="true" Variant="Variant.Outlined"
+                       Margin="Margin.Dense" Dense="true" Class="table-filter"
+                       Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Outlined.Person"
+                       PopoverClass="plan-filter-popover" aria-label="Filter PIC">
+                @foreach (var pic in PicOptions)
+                {
+                    var displayName = string.IsNullOrWhiteSpace(pic.Nickname) ? pic.Nama : pic.Nickname;
+                    <MudSelectItem T="int" Value="@pic.Id"><span class="filter-option"><span class="option-avatar">@Initials(displayName)</span><span>@displayName</span></span></MudSelectItem>
+                }
+            </MudSelect>
+            <MudSelect T="int" Label="Quarter" SelectedValues="@_quarterFilters"
+                       SelectedValuesChanged="OnQuarterFiltersChanged" MultiSelection="true" SelectAll="true"
+                       SelectAllText="Pilih semua" Clearable="true" Variant="Variant.Outlined"
+                       Margin="Margin.Dense" Dense="true" Class="table-filter"
+                       Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Outlined.CalendarViewMonth"
+                       PopoverClass="plan-filter-popover" aria-label="Filter quarter">
+                @for (var quarter = 1; quarter <= 4; quarter++)
+                {
+                    var value = quarter;
+                    <MudSelectItem T="int" Value="@value"><span class="quarter-option">Q@value</span></MudSelectItem>
+                }
+            </MudSelect>
+            <MudSelect T="string" Label="Status" SelectedValues="@_statusFilters"
+                       SelectedValuesChanged="OnStatusFiltersChanged" MultiSelection="true" SelectAll="true"
+                       SelectAllText="Pilih semua" Clearable="true" Variant="Variant.Outlined"
+                       Margin="Margin.Dense" Dense="true" Class="table-filter"
+                       Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Outlined.PieChartOutline"
+                       PopoverClass="plan-filter-popover" aria-label="Filter status">
+                @foreach (var status in StatusOptions)
+                {
+                    <MudSelectItem T="string" Value="@status"><span class="status-option @status.ToLowerInvariant()"><i></i>@status</span></MudSelectItem>
+                }
+            </MudSelect>
         </div>
+        @if (HasAdvancedFilters)
+        {
+            <div class="active-filters" aria-label="Filter aktif">
+                <span class="active-label"><MudIcon Icon="@Icons.Material.Outlined.FilterList" /> @ActiveFilterCount terpilih</span>
+                @foreach (var project in ProjectOptions.Where(item => _projectFilters.Contains(item.Id)))
+                {
+                    <button type="button" class="filter-chip" @onclick="() => _projectFilters.Remove(project.Id)">Project: @project.Name <span>×</span></button>
+                }
+                @foreach (var site in _siteFilters.OrderBy(item => item))
+                {
+                    <button type="button" class="filter-chip" @onclick="() => _siteFilters.Remove(site)">Site: @site <span>×</span></button>
+                }
+                @foreach (var pic in PicOptions.Where(item => _picFilters.Contains(item.Id)))
+                {
+                    var displayName = string.IsNullOrWhiteSpace(pic.Nickname) ? pic.Nama : pic.Nickname;
+                    <button type="button" class="filter-chip" @onclick="() => _picFilters.Remove(pic.Id)">PIC: @displayName <span>×</span></button>
+                }
+                @foreach (var quarter in _quarterFilters.Order())
+                {
+                    <button type="button" class="filter-chip" @onclick="() => _quarterFilters.Remove(quarter)">Quarter: Q@quarter <span>×</span></button>
+                }
+                @foreach (var status in _statusFilters.OrderBy(item => item))
+                {
+                    <button type="button" class="filter-chip" @onclick="() => _statusFilters.Remove(status)">Status: @status <span>×</span></button>
+                }
+                <button type="button" class="clear-filters" @onclick="ClearFilters">
+                    <MudIcon Icon="@Icons.Material.Outlined.FilterAltOff" /> Hapus semua
+                </button>
+            </div>
+        }
     </div>
 
     @if (_loading)
@@ -80,6 +153,7 @@
                 <div class="hrow">
                     <div class="pc">Project</div>
                     <div class="ex hx">Site Existing</div>
+                    <div class="ex hx">Rekap PIC</div>
                     <div>
                         <div class="months">
                             @for (var quarter = 1; quarter <= 4; quarter++)
@@ -122,9 +196,25 @@
                                 <div class="chs">
                                     @foreach (var item in existing)
                                     {
-                                        <span class="@($"ch {item.Status.ToLowerInvariant()}")" title="@($"{item.SiteName} · {item.Status}")">@item.SiteName</span>
+                                        <button type="button" class="@($"ch {item.Status.ToLowerInvariant()}")" title="@($"{item.SiteName} · {item.Status} — klik untuk tugaskan PIC")" @onclick="() => OpenExistingAsync(item)">@item.SiteName</button>
                                     }
                                 </div>
+                            }
+                        </div>
+                        <div class="ex rk">
+                            @{ var recap = RecapOf(project.Id); }
+                            @if (recap.Count == 0)
+                            {
+                                <span class="dash">–</span>
+                            }
+                            else
+                            {
+                                @foreach (var item in recap)
+                                {
+                                    <div class="rkr" title="@($"{item.Name}: {item.Trips}x ke site, {item.Days} hari")">
+                                        <b>@item.Name</b><span>@item.Trips×</span><span>@item.Days hari</span>
+                                    </div>
+                                }
                             }
                         </div>
                         <div class="lane">
@@ -135,25 +225,23 @@
                                     @foreach (var site in SitesOf(project.Id, q))
                                     {
                                         var people = AssignedTo(site);
-                                        <button type="button" class="@($"site {site.Status.ToLowerInvariant()}")"
+                                        <button type="button" class="@($"site {site.Status.ToLowerInvariant()}")" style="@SiteStyle(people, q)" title="@SiteTitle(site, people)"
                                                 @onclick="() => OpenAsync(site)">
-                                            <div class="nm">@site.SiteName<small>@site.Status · @(people.Count == 0 ? "belum ada PIC" : $"{people.Count} PIC")</small></div>
-                                            @if (people.Count == 0)
+                                            <div class="top">
+                                                <div class="nm">@site.SiteName<small>@site.Status · @(people.Count == 0 ? "belum ada PIC" : $"{people.Count} PIC")</small></div>
+                                                @if (people.Count == 0)
+                                                {
+                                                    <span class="add" title="Tambah PIC">+</span>
+                                                }
+                                            </div>
+                                            @if (people.Count > 0)
                                             {
-                                                <span class="add" title="Tambah PIC">+</span>
-                                            }
-                                            else
-                                            {
-                                                <div class="stack">
-                                                    @foreach (var person in people.Take(3))
+                                                <ul class="ppl">
+                                                    @foreach (var person in people.OrderBy(item => item.StartDate).ThenBy(item => item.PicName))
                                                     {
-                                                        <span class="av" style="@($"--a:{PlanToSiteDialog.ColorOf(person.PicId)}")" title="@person.PicName">@PlanToSiteDialog.Initials(person.PicName)</span>
+                                                        <li title="@($"{person.PicName} · {DateRange(person)}")"><b>@person.PicName</b><span>@DateRange(person)</span></li>
                                                     }
-                                                    @if (people.Count > 3)
-                                                    {
-                                                        <span class="av" style="--a:#6a7590">+@(people.Count - 3)</span>
-                                                    }
-                                                </div>
+                                                </ul>
                                             }
                                         </button>
                                     }
@@ -178,15 +266,46 @@
     private bool _loading = true;
     private string? _error;
     private string _search = string.Empty;
-    private string _stat = "all";
-    private int _quarter;
-
-    private int WithPic => _sites.Count(site => AssignedTo(site).Count > 0);
+    private HashSet<int> _projectFilters = [];
+    private HashSet<string> _siteFilters = new(StringComparer.OrdinalIgnoreCase);
+    private HashSet<int> _picFilters = [];
+    private HashSet<int> _quarterFilters = [];
+    private HashSet<string> _statusFilters = new(StringComparer.OrdinalIgnoreCase);
 
     private IReadOnlyList<(int Id, string Name)> Projects => _sites
         .Where(Visible)
         .Select(site => (Id: site.ProjectId, Name: site.ProjectName))
         .Distinct().OrderBy(project => project.Name, StringComparer.OrdinalIgnoreCase).ToList();
+
+    private IReadOnlyList<(int Id, string Name)> ProjectOptions => _sites
+        .Select(site => (site.ProjectId, site.ProjectName))
+        .Distinct()
+        .OrderBy(project => project.ProjectName, StringComparer.OrdinalIgnoreCase)
+        .Select(project => (Id: project.ProjectId, Name: project.ProjectName))
+        .ToList();
+
+    private IReadOnlyList<string> SiteOptions => _sites
+        .Select(site => site.SiteName)
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .OrderBy(site => site, StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
+    private IReadOnlyList<MasterPic> PicOptions => _pics
+        .Where(pic => !string.Equals(pic.Role?.Trim(), "Audience", StringComparison.OrdinalIgnoreCase))
+        .OrderBy(pic => pic.Nama, StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
+    private IReadOnlyList<string> StatusOptions => _sites
+        .Select(site => site.Status)
+        .Where(status => !string.IsNullOrWhiteSpace(status))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .OrderBy(StatusOrder)
+        .ToList();
+
+    private bool HasAdvancedFilters => _projectFilters.Count > 0 || _siteFilters.Count > 0 ||
+        _picFilters.Count > 0 || _quarterFilters.Count > 0 || _statusFilters.Count > 0;
+    private int ActiveFilterCount => _projectFilters.Count + _siteFilters.Count + _picFilters.Count +
+        _quarterFilters.Count + _statusFilters.Count;
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
@@ -196,8 +315,9 @@
         _error = null;
         try
         {
-            _sites = await Store.ListSiteOptionsAsync();
+            var plan = await Store.ListSiteOptionsAsync();
             _assignments = await Store.ListAsync();
+            _sites = plan.Concat(CustomSites(plan, _assignments)).ToList();
             _existing = await Store.ListExistingAsync();
             _pics = await Store.ListPicsAsync();
         }
@@ -211,12 +331,17 @@
         }
     }
 
-    private bool Visible(PlanSiteOption site)
+    private bool Visible(PlanSiteOption site) => InScope(site);
+
+    // Kartu ringkasan dihitung dari cakupan filter ini agar mengikuti tabel.
+    private bool InScope(PlanSiteOption site)
     {
-        if (_quarter != 0 && site.Quarter != _quarter) return false;
+        if (_projectFilters.Count > 0 && !_projectFilters.Contains(site.ProjectId)) return false;
+        if (_siteFilters.Count > 0 && !_siteFilters.Contains(site.SiteName)) return false;
+        if (_quarterFilters.Count > 0 && !_quarterFilters.Contains(site.Quarter)) return false;
+        if (_statusFilters.Count > 0 && !_statusFilters.Contains(site.Status)) return false;
         var people = AssignedTo(site);
-        if (_stat == "has" && people.Count == 0) return false;
-        if (_stat == "no" && people.Count > 0) return false;
+        if (_picFilters.Count > 0 && !people.Any(person => _picFilters.Contains(person.PicId))) return false;
         var query = _search.Trim();
         return query.Length == 0 ||
             site.ProjectName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
@@ -226,9 +351,26 @@
 
     private void OnSearch(ChangeEventArgs args) => _search = args.Value?.ToString() ?? string.Empty;
 
-    private void SetStat(string key) => _stat = _stat == key ? "all" : key;
+    private void OnProjectFiltersChanged(IReadOnlyCollection<int> values) => _projectFilters = values.ToHashSet();
 
-    private string StatCss(string key) => _stat == key ? "stat on" : "stat";
+    private void OnSiteFiltersChanged(IReadOnlyCollection<string> values) =>
+        _siteFilters = values.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    private void OnPicFiltersChanged(IReadOnlyCollection<int> values) => _picFilters = values.ToHashSet();
+
+    private void OnQuarterFiltersChanged(IReadOnlyCollection<int> values) => _quarterFilters = values.ToHashSet();
+
+    private void OnStatusFiltersChanged(IReadOnlyCollection<string> values) =>
+        _statusFilters = values.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    private void ClearFilters()
+    {
+        _projectFilters.Clear();
+        _siteFilters.Clear();
+        _picFilters.Clear();
+        _quarterFilters.Clear();
+        _statusFilters.Clear();
+    }
 
     private List<ExistingSiteInfo> ExistingOf(int projectId) => _existing
         .Where(item => item.ProjectId == projectId)
@@ -247,7 +389,81 @@
         .Where(item => item.ProjectId == site.ProjectId && string.Equals(item.SiteName, site.SiteName, StringComparison.OrdinalIgnoreCase))
         .ToList();
 
+    /// <summary>Per PIC di project ini: jumlah kunjungan ke site dan total hari (tanggal mulai sampai selesai, inklusif).</summary>
+    private List<(string Name, int Trips, int Days)> RecapOf(int projectId) => _assignments
+        .Where(item => item.ProjectId == projectId && item.StartDate.Year == BigBangStore.PlanYear)
+        .GroupBy(item => item.PicId)
+        .Select(group => (Name: group.First().PicName, Trips: group.Count(),
+            Days: group.Sum(item => (int)(item.EndDate.Date - item.StartDate.Date).TotalDays + 1)))
+        .OrderByDescending(item => item.Days).ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
     private static string Initials(string name) => PlanToSiteDialog.Initials(name);
+
+    private static string SiteTitle(PlanSiteOption site, IReadOnlyCollection<PlanToSiteRow> people) => people.Count == 0
+        ? site.SiteName
+        : $"{site.SiteName} · " + string.Join(", ", people.Select(person => $"{person.PicName} ({DateRange(person)})"));
+
+    /// <summary>Site tambahan: penugasan ke site yang tidak ada di rencana Big Bang Project; kuartal mengikuti tanggal mulai.</summary>
+    private static IEnumerable<PlanSiteOption> CustomSites(IReadOnlyList<PlanSiteOption> plan, IReadOnlyList<PlanToSiteRow> assignments) => assignments
+        .Where(row => row.StartDate.Year == BigBangStore.PlanYear &&
+                      !plan.Any(site => site.ProjectId == row.ProjectId && string.Equals(site.SiteName, row.SiteName, StringComparison.OrdinalIgnoreCase)))
+        .GroupBy(row => (row.ProjectId, Name: row.SiteName.ToUpperInvariant()))
+        .Select(group => new PlanSiteOption(group.Key.ProjectId, group.First().ProjectName, group.First().SiteName,
+            (group.Min(row => row.StartDate).Month - 1) / 3 + 1, "Tambahan", true));
+
+    private async Task OpenExistingAsync(ExistingSiteInfo item)
+    {
+        var projectName = _sites.FirstOrDefault(site => site.ProjectId == item.ProjectId)?.ProjectName ?? string.Empty;
+        var quarter = DateTime.Today.Year == BigBangStore.PlanYear ? (DateTime.Today.Month - 1) / 3 + 1 : 1;
+        var assigned = _assignments
+            .Where(row => row.ProjectId == item.ProjectId && string.Equals(row.SiteName, item.SiteName, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        var parameters = new DialogParameters<PlanToSiteDialog>
+        {
+            { dialog => dialog.ProjectId, item.ProjectId },
+            { dialog => dialog.ProjectName, projectName },
+            { dialog => dialog.SiteName, item.SiteName },
+            { dialog => dialog.Quarter, quarter },
+            { dialog => dialog.Status, item.Status },
+            { dialog => dialog.Pics, _pics },
+            { dialog => dialog.Assigned, assigned }
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true };
+        var reference = await DialogService.ShowAsync<PlanToSiteDialog>(string.Empty, parameters, options);
+        var result = await reference.Result;
+        if (result is { Canceled: false, Data: true }) await LoadAsync();
+    }
+
+    private static string SiteStyle(IReadOnlyCollection<PlanToSiteRow> people, int quarter)
+    {
+        if (people.Count == 0) return string.Empty;
+        var qStart = new DateTime(BigBangStore.PlanYear, (quarter - 1) * 3 + 1, 1);
+        var qEnd = BigBangPlan.QuarterEnd(BigBangStore.PlanYear, quarter).Date;
+        var start = people.Min(item => item.StartDate).Date;
+        var end = people.Max(item => item.EndDate).Date;
+        if (start < qStart) start = qStart;
+        if (end > qEnd) end = qEnd;
+        if (end < start) return string.Empty;
+        // Lebar mengikuti bulan penuh (bukan tanggal): dari bulan mulai sampai bulan selesai.
+        var first = start.Month - qStart.Month;
+        var last = end.Month - qStart.Month;
+        var left = Math.Round(first / 3.0 * 100, 2);
+        var width = Math.Round((last - first + 1) / 3.0 * 100, 2);
+        var inv = CultureInfo.InvariantCulture;
+        return string.Create(inv, $"margin-left:{left}%;width:{width}%;overflow:hidden;");
+    }
+
+    /// <summary>Rentang tanggal ke site, mis. "12–15 Mar" atau "28 Mar–2 Apr"; satu hari ditulis "12 Mar".</summary>
+    private static string DateRange(PlanToSiteRow row)
+    {
+        var start = row.StartDate;
+        var end = row.EndDate;
+        if (start.Date == end.Date) return $"{start.Day} {Months[start.Month - 1]}";
+        return start.Month == end.Month && start.Year == end.Year
+            ? $"{start.Day}–{end.Day} {Months[end.Month - 1]}"
+            : $"{start.Day} {Months[start.Month - 1]}–{end.Day} {Months[end.Month - 1]}";
+    }
 
     private async Task OpenAsync(PlanSiteOption site)
     {

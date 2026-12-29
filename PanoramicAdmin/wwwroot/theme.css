@@ -176,6 +176,23 @@ button.pr-card-open::after { content: ""; position: absolute; inset: 0; z-index:
 .pf-calendar .mud-day { border-radius: 11px; font-weight: 600; }
 .pf-calendar .mud-day.mud-selected { box-shadow: 0 8px 16px -8px #263c7f; }
 
+/* Multi-select Plan to Site: popup dirender di luar scope halaman */
+.plan-filter-popover { margin-top: 8px; overflow: hidden; border: 1px solid #dfe5f2; border-radius: 17px !important; box-shadow: 0 26px 60px -20px rgba(22, 39, 80, .38) !important; }
+.plan-filter-popover .mud-list { max-height: 320px; padding: 8px; }
+.plan-filter-popover .mud-list-item { min-height: 40px; margin-bottom: 2px; padding: 7px 10px; border-radius: 11px; transition: background .14s, transform .14s; }
+.plan-filter-popover .mud-list-item:hover { background: #f1f5ff !important; transform: translateX(2px); }
+.plan-filter-popover .mud-selected-item { background: #e8eefc !important; color: #263c7f !important; font-weight: 700; }
+.plan-filter-popover .mud-list-item .mud-checkbox { color: #3455c7; }
+.plan-filter-popover .filter-option { display: inline-flex; align-items: center; gap: 9px; min-width: 0; }
+.plan-filter-popover .filter-option .mud-icon-root { width: 17px; height: 17px; color: #3455c7; }
+.plan-filter-popover .option-avatar { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: linear-gradient(135deg, #3455c7, #263c7f); color: #fff; font-size: .62rem; font-weight: 800; }
+.plan-filter-popover .quarter-option { display: inline-flex; align-items: center; justify-content: center; min-width: 42px; height: 24px; border-radius: 8px; background: #eef2fd; color: #263c7f; font-weight: 800; }
+.plan-filter-popover .status-option { display: inline-flex; align-items: center; gap: 8px; }
+.plan-filter-popover .status-option i { width: 8px; height: 8px; border-radius: 50%; background: #3455c7; box-shadow: 0 0 0 4px #3455c71a; }
+.plan-filter-popover .status-option.progress i { background: #0e7490; box-shadow: 0 0 0 4px #0e74901a; }
+.plan-filter-popover .status-option.done i { background: #15803d; box-shadow: 0 0 0 4px #15803d1a; }
+.plan-filter-popover .status-option.overdue i { background: #dc2626; box-shadow: 0 0 0 4px #dc26261a; }
+
 /* Warna jenis agenda (Daily Agenda) */
 .pr-layout { --agenda-nr: #c2410c; --agenda-r: #263c7f; --agenda-nr-badge: #c2410c; --agenda-r-badge: #263c7f; }
 .pr-layout.pr-dark { --agenda-nr: #ff9a56; --agenda-r: #a9bbff; --agenda-r-badge: #4a67c4; }

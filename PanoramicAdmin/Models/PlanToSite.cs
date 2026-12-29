@@ -1,5 +1,26 @@
 namespace PanoramicAdmin.Models;
 
+public sealed record PlanToSiteConflict(string PicName, string ProjectName, string SiteName, DateTime StartDate, DateTime EndDate)
+{
+    public override string ToString() =>
+        $"{PicName} sudah ditugaskan di site {SiteName}, project {ProjectName}, pada {FormatRange()}.";
+
+    private string FormatRange()
+    {
+        if (StartDate.Date == EndDate.Date)
+            return StartDate.ToString("dd MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("id-ID"));
+
+        var culture = System.Globalization.CultureInfo.GetCultureInfo("id-ID");
+        return $"{StartDate.ToString("dd MMMM yyyy", culture)} sampai {EndDate.ToString("dd MMMM yyyy", culture)}";
+    }
+}
+
+public sealed class PlanToSiteConflictException(IReadOnlyList<PlanToSiteConflict> conflicts)
+    : Exception(string.Join(" ", conflicts.Select(conflict => conflict.ToString())))
+{
+    public IReadOnlyList<PlanToSiteConflict> Conflicts { get; } = conflicts;
+}
+
 /// <summary>Penugasan satu PIC (Master PIC) untuk dinas ke site pada rentang tanggal (tabel dbo.pano_plan_to_site).</summary>
 public sealed class PlanToSite
 {
@@ -15,7 +36,7 @@ public sealed class PlanToSite
 }
 
 /// <summary>Site rencana dari Big Bang Project yang bisa dipilih sebagai tujuan dinas.</summary>
-public sealed record PlanSiteOption(int ProjectId, string ProjectName, string SiteName, int Quarter, string Status);
+public sealed record PlanSiteOption(int ProjectId, string ProjectName, string SiteName, int Quarter, string Status, bool IsCustom = false);
 
 /// <summary>Site existing dari Big Bang Project (sudah ada sebelum rencana tahun berjalan); hanya informasi.</summary>
 public sealed record ExistingSiteInfo(int ProjectId, string SiteName, string Status);
