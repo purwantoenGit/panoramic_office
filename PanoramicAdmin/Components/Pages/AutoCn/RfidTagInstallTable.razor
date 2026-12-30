@@ -1,6 +1,9 @@
 @using PanoramicAdmin.Models
 @using PanoramicAdmin.ViewModels
+@using System.Text
 @inject RfidTagInstallViewModel ViewModel
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
 
 @if (!ViewModel.IsLoading && ViewModel.LoadError is null && ViewModel.Districts.Count > 0)
 {
@@ -14,62 +17,100 @@
         <div class="rt-kpi">
             <div class="rt-kl">Total Unit</div>
             <div class="rt-kv">@summary.TotalUnits.ToString("N0")</div>
-            <div class="rt-ks">Auto (System)</div>
+            <div class="rt-ks">@(ShowManualCounts ? "Auto (System)" : "Aktif di SAP")</div>
         </div>
+        @if (ShowManualCounts)
+        {
+            <div class="rt-kpi">
+                <div class="rt-kl">Manual (Claim Site)</div>
+                <div class="rt-kv rt-gt">@summary.ManualUnits.ToString("N0")</div>
+                <div class="rt-ks">@FormatPercent(summary.ManualUnits, summary.TotalUnits) dari total unit</div>
+                <div class="rt-bar"><span class="rt-g" style="width:@Pct(summary.ManualUnits, summary.TotalUnits)"></span></div>
+            </div>
+        }
+        else
+        {
+            <div class="rt-kpi">
+                <div class="rt-kl">Belum Terdeteksi</div>
+                <div class="rt-kv rt-rt">@Math.Max(0, summary.TotalUnits - summary.AutoUnits).ToString("N0")</div>
+                <div class="rt-ks">@FormatPercent(Math.Max(0, summary.TotalUnits - summary.AutoUnits), summary.TotalUnits) dari total unit</div>
+                <div class="rt-bar"><span class="rt-r" style="width:@Pct(Math.Max(0, summary.TotalUnits - summary.AutoUnits), summary.TotalUnits)"></span></div>
+            </div>
+        }
         <div class="rt-kpi">
-            <div class="rt-kl">Manual (Claim Site)</div>
-            <div class="rt-kv rt-gt">@summary.ManualUnits.ToString("N0")</div>
-            <div class="rt-ks">@FormatPercent(summary.ManualUnits, summary.TotalUnits) dari total unit</div>
-            <div class="rt-bar"><span class="rt-g" style="width:@Pct(summary.ManualUnits, summary.TotalUnits)"></span></div>
-        </div>
-        <div class="rt-kpi">
-            <div class="rt-kl">Auto CN 30 Hari</div>
+            <div class="rt-kl">Auto CN @ViewModel.SelectedDays Hari</div>
             <div class="rt-kv">@summary.AutoUnits.ToString("N0")</div>
             <div class="rt-ks">@FormatPercent(summary.AutoUnits, summary.TotalUnits) dari total unit</div>
             <div class="rt-bar"><span class="rt-n" style="width:@Pct(summary.AutoUnits, summary.TotalUnits)"></span></div>
-        </div>
-        <div class="rt-kpi">
-            <div class="rt-kl">Sel Lengkap</div>
-            <div class="rt-kv rt-gt">@summary.GreenCells</div>
-            <div class="rt-ks">Manual ≥ unit sistem</div>
-            <div class="rt-bar"><span class="rt-g" style="width:@Pct(summary.GreenCells, summary.CellCount)"></span></div>
-        </div>
-        <div class="rt-kpi">
-            <div class="rt-kl">Sel Belum Lengkap</div>
-            <div class="rt-kv rt-rt">@(summary.OrangeCells + summary.RedCells)</div>
-            <div class="rt-ks">@summary.OrangeCells sebagian · @summary.RedCells belum diklaim</div>
-            <div class="rt-bar"><span class="rt-r" style="width:@Pct(summary.OrangeCells + summary.RedCells, summary.CellCount)"></span></div>
         </div>
     </div>
 }
 
 <MudPaper Class="section-card project-list-card" Elevation="0">
-    <div class="section-heading project-list-heading">
-        <div>
-            <MudText Typo="Typo.h6" Class="section-title">Data Peralatan</MudText>
-            <MudText Typo="Typo.body2" Class="section-subtitle">
-                @ViewModel.Districts.Count district · @ViewModel.EquipClassGroups.Sum(group => group.EgiColumns.Count) EGI columns
-            </MudText>
-        </div>
-        <div class="rfid-filter-controls">
-            <MudSelect T="string" Label="District"
-                       SelectedValues="@ViewModel.SelectedDistricts"
-                       SelectedValuesChanged="OnDistrictsChanged"
-                       MultiSelection="true" SelectAll="true" Clearable="true"
-                       SelectAllText="Pilih semua" Variant="Variant.Outlined"
-                       Margin="Margin.Dense" Class="search-field"
-                       aria-label="Filter berdasarkan district">
-                @foreach (var district in ViewModel.DistrictOptions)
-                {
-                    <MudSelectItem T="string" Value="@district">@district</MudSelectItem>
-                }
-            </MudSelect>
+    <div class="rt-filterbar">
+      <div class="rt-filterrow">
+        <div class="rt-search @(ViewModel.IsLoading ? "rt-search-busy" : null)">
             <MudTextField T="string" Value="@ViewModel.SearchText" ValueChanged="OnSearchChanged"
-                          Placeholder="Cari unit no, district, atau EGI"
+                          Placeholder="Cari unit no, district, atau EGI…"
                           Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
                           Immediate="true" DebounceInterval="300" Variant="Variant.Outlined"
-                          Margin="Margin.Dense" Clearable="true" Class="search-field"
+                          Margin="Margin.Dense" Clearable="true"
                           aria-label="Cari unit no, district, atau EGI" />
+            @if (ViewModel.IsLoading)
+            {
+                <span class="rt-search-spin" aria-hidden="true"></span>
+            }
+        </div>
+
+        <div class="rt-period">
+            <span class="rt-districts-label">Periode transaksi</span>
+            <div class="rt-seg" role="group" aria-label="Periode transaksi">
+                @foreach (var days in RfidTagInstallViewModel.DayOptions)
+                {
+                    var value = days;
+                    <button type="button" class="@(ViewModel.SelectedDays == value ? "on" : null)"
+                            aria-pressed="@(ViewModel.SelectedDays == value)"
+                            disabled="@ViewModel.IsLoading"
+                            @onclick="() => OnDaysChangedAsync(value)">@value hari</button>
+                }
+            </div>
+            @if (!ShowManualCounts)
+            {
+                <button type="button" class="rt-download" disabled="@(ViewModel.IsLoading || _downloading)"
+                        @onclick="DownloadUndetectedAsync">
+                    <MudIcon Icon="@Icons.Material.Filled.Download" Size="Size.Small" />
+                    @(_downloading ? "Menyiapkan…" : "Unduh unit belum terdeteksi")
+                </button>
+            }
+        </div>
+      </div>
+
+        <div class="rt-districts" role="group" aria-label="Filter berdasarkan district">
+            <span class="rt-districts-label">District</span>
+            <button type="button" class="rt-dchip rt-dchip-all @(ViewModel.SelectedDistricts.Count == 0 ? "on" : null)"
+                    aria-pressed="@(ViewModel.SelectedDistricts.Count == 0)"
+                    @onclick="ClearDistricts">
+                Semua <span class="rt-dcount">@ViewModel.DistrictOptions.Count</span>
+            </button>
+            @foreach (var district in ViewModel.DistrictOptions)
+            {
+                var selected = ViewModel.SelectedDistricts.Contains(district);
+                <button type="button" class="rt-dchip @(selected ? "on" : null)"
+                        aria-pressed="@selected"
+                        @onclick="() => ToggleDistrict(district)">
+                    @if (selected)
+                    {
+                        <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" Class="rt-dcheck" />
+                    }
+                    @district
+                </button>
+            }
+            @if (ViewModel.SelectedDistricts.Count > 0 || !string.IsNullOrEmpty(ViewModel.SearchText))
+            {
+                <button type="button" class="rt-reset" @onclick="ResetFilters">
+                    <MudIcon Icon="@Icons.Material.Filled.RestartAlt" Size="Size.Small" /> Reset filter
+                </button>
+            }
         </div>
     </div>
 
@@ -104,25 +145,34 @@
             <button type="button" class="rt-chip @(_status == StatusFilter.All ? "on" : null)" @onclick="() => _status = StatusFilter.All">Semua</button>
             <button type="button" class="rt-chip @(_status == StatusFilter.Green ? "on" : null)" @onclick="() => _status = StatusFilter.Green"><i class="rt-dot rt-g"></i>Lengkap</button>
             <button type="button" class="rt-chip @(_status == StatusFilter.Orange ? "on" : null)" @onclick="() => _status = StatusFilter.Orange"><i class="rt-dot rt-o"></i>Sebagian</button>
-            <button type="button" class="rt-chip @(_status == StatusFilter.Red ? "on" : null)" @onclick="() => _status = StatusFilter.Red"><i class="rt-dot rt-r"></i>Belum diklaim</button>
+            <button type="button" class="rt-chip @(_status == StatusFilter.Red ? "on" : null)" @onclick="() => _status = StatusFilter.Red"><i class="rt-dot rt-r"></i>@(ShowManualCounts ? "Belum diklaim" : "Belum terdeteksi")</button>
             @if (_highlightKey is not null)
             {
                 <button type="button" class="rt-chip on" @onclick="() => _highlightKey = null">Sorot kolom: @_highlightKey.Replace("|", " ") ✕</button>
             }
-            <span class="rt-hint">Klik header EGI untuk menyorot kolom@(ShowManualCounts ? " · klik sel untuk mengubah jumlah" : "")</span>
+            <span class="rt-hint">Klik header EGI untuk menyorot kolom · klik sel untuk @(ShowManualCounts ? "mengubah jumlah" : "melihat daftar unit")</span>
         </div>
         <div class="project-table-wrap">
             <div class="rfid-count-legend" aria-label="Keterangan angka hitungan">
-                <span class="rfid-count-legend-example">@(ShowManualCounts ? "(32) 31 / 32" : "(32) 32")</span>
-                <span><strong>Dalam kurung:</strong> Unit Aktif Auto CN 30 Days Transaksi ke belakang</span>
                 @if (ShowManualCounts)
                 {
+                    <span class="rfid-count-legend-example">(32) 31 / 32</span>
+                    <span><strong>Dalam kurung:</strong> Unit Aktif Auto CN @ViewModel.SelectedDays Days Transaksi ke belakang</span>
                     <span><strong>Angka pertama:</strong> Manual (Claim Site)</span>
                     <span><strong>Angka kedua:</strong> Auto (System)</span>
                 }
                 else
                 {
-                    <span><strong>Di luar kurung:</strong> Auto (System)</span>
+                    <span class="rt-cell rt-cell-part rt-cell-legend">
+                        <span class="rt-cell-num"><b>2</b><small>/5</small></span>
+                        <span class="rt-cell-bar"><i style="width:40%"></i></span>
+                    </span>
+                    <span><strong>Angka besar:</strong> unit terdeteksi Auto CN (transaksi RFID @ViewModel.SelectedDays hari terakhir)</span>
+                    <span><strong>Setelah /:</strong> unit aktif di SAP</span>
+                    <span class="rt-legend-colors"><strong>Warna:</strong>
+                        <i class="rt-dot rt-g"></i> 100%
+                        <i class="rt-dot rt-o"></i> sebagian
+                        <i class="rt-dot rt-r"></i> 0%</span>
                 }
             </div>
             <table class="rfid-pivot-table">
@@ -168,21 +218,37 @@
                                         district.District, equipClass.Code, egi);
                                     var isRatioEmpty = unitCount == 0 && manualCount.GetValueOrDefault() == 0;
                                     var isCellEmpty = (ShowManualCounts ? isRatioEmpty : unitCount == 0) && rfidInputCount == 0;
-                                    var cellStatus = GetManualCountStatusClass(unitCount, manualCount);
+                                    var cellStatus = GetCellStatus(unitCount, manualCount, rfidInputCount);
                                     var dimmed = _status != StatusFilter.All && !MatchesFilter(cellStatus);
                                     <td class="rfid-pivot-count-cell @(_highlightKey == $"{equipClass.Code}|{egi}" ? "rt-col-hl" : null) @(dimmed ? "rt-dim" : null)"
                                         title="@(ShowManualCounts
                                             ? $"{equipClass.Code} {egi} · {district.District}: manual {manualCount.GetValueOrDefault()} dari {unitCount} unit sistem"
-                                            : $"{equipClass.Code} {egi} · {district.District}: {unitCount} unit sistem")">
+                                            : unitCount == 0
+                                                ? $"{equipClass.Code} {egi} · {district.District}: tidak ada unit aktif SAP"
+                                                : $"{equipClass.Code} {egi} · {district.District}: {rfidInputCount} dari {unitCount} unit aktif SAP terdeteksi Auto CN ({Pct(rfidInputCount, unitCount)})" + (unitCount > rfidInputCount ? $", {unitCount - rfidInputCount} belum terdeteksi" : ""))">
                                         @if (!ShowManualCounts)
                                         {
-                                            <span class="rfid-pivot-cell-value rfid-pivot-cell-readonly @(isRatioEmpty ? "rfid-pivot-cell-empty" : cellStatus)">
-                                                @if (!isCellEmpty)
-                                                {
-                                                    <span class="rfid-registration-count">(@rfidInputCount)</span>
-                                                }
-                                                <span>@FormatCount(unitCount)</span>
-                                            </span>
+                                            @if (unitCount == 0)
+                                            {
+                                                <span class="rt-cell rt-cell-empty">-</span>
+                                            }
+                                            else
+                                            {
+                                                var cellDistrict = district.District;
+                                                var cellClass = equipClass.Code;
+                                                var cellEgi = egi;
+                                                var cellUnits = unitCount;
+                                                var cellAuto = rfidInputCount;
+                                                <button type="button"
+                                                        class="rt-cell rt-cell-btn @CellClass(cellStatus) @(IsDrawerCell(cellDistrict, cellClass, cellEgi) ? "rt-cell-sel" : null)"
+                                                        aria-label="@($"Lihat daftar unit {cellDistrict} {cellClass} {cellEgi}")"
+                                                        @onclick="() => OpenDrawerAsync(new DrawerCell(cellDistrict, cellClass, cellEgi, cellUnits, cellAuto))">
+                                                    <span class="rt-cell-num">
+                                                        <b>@rfidInputCount</b><small>/@unitCount</small>
+                                                    </span>
+                                                    <span class="rt-cell-bar"><i style="width:@Pct(rfidInputCount, unitCount)"></i></span>
+                                                </button>
+                                            }
                                         }
                                         else if (ViewModel.IsEditing(cellKey))
                                         {
@@ -242,8 +308,206 @@
     }
 </MudPaper>
 
+@if (_drawer is { } cell)
+{
+    var units = ViewModel.GetUnits(cell.District, cell.EquipClass, cell.Egi);
+    var missing = units.Where(unit => !unit.IsDetected)
+        .OrderBy(unit => unit.LastAny is null ? 1 : 0)
+        .ThenByDescending(unit => unit.LastAny)
+        .ThenBy(unit => unit.UnitNo, StringComparer.OrdinalIgnoreCase)
+        .ToArray();
+    var detected = units.Where(unit => unit.IsDetected)
+        .OrderByDescending(unit => unit.LastRfid)
+        .ThenBy(unit => unit.UnitNo, StringComparer.OrdinalIgnoreCase)
+        .ToArray();
+    var percent = cell.UnitCount == 0 ? 0 : Math.Min(100, (int)Math.Round(100.0 * cell.AutoCount / cell.UnitCount));
+
+    <div class="rt-scrim" @onclick="CloseDrawer"></div>
+    <aside class="rt-drawer" aria-label="@($"Daftar unit {cell.District} {cell.EquipClass} {cell.Egi}")">
+        <div class="rt-d-head">
+            <button type="button" class="rt-d-x" aria-label="Tutup" @onclick="CloseDrawer">✕</button>
+            <h3>@cell.District · @cell.EquipClass · @cell.Egi</h3>
+            <div class="rt-d-meta">Transaksi RFID @ViewModel.SelectedDays hari terakhir</div>
+            <div class="rt-d-sum">
+                <div class="rt-d-big">@cell.AutoCount<small> / @cell.UnitCount unit</small></div>
+                <div class="rt-d-pbar"><i style="width:@(percent)%"></i></div>
+                <strong>@percent%</strong>
+            </div>
+        </div>
+
+        <div class="rt-d-body">
+            @if (ViewModel.IsUnitDetailsLoading)
+            {
+                <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+                <MudText Class="pa-4" Align="Align.Center" Color="Color.Secondary">Memuat daftar unit…</MudText>
+            }
+            else if (ViewModel.UnitDetailsError is not null)
+            {
+                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
+                    <div class="d-flex align-center justify-space-between flex-wrap gap-2">
+                        <span>@ViewModel.UnitDetailsError</span>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Error"
+                                   OnClick="() => OpenDrawerAsync(cell)">Coba lagi</MudButton>
+                    </div>
+                </MudAlert>
+            }
+            else
+            {
+                <div class="rt-d-grp">
+                    <h4>Belum terdeteksi <span class="rt-d-pill">@missing.Length</span></h4>
+                    @if (missing.Length == 0)
+                    {
+                        <div class="rt-d-allok">Semua unit aktif sudah terdeteksi Auto CN.</div>
+                    }
+                    else
+                    {
+                        <div class="rt-d-units">
+                            @foreach (var unit in missing)
+                            {
+                                <div class="rt-d-unit rt-d-miss">
+                                    <span class="rt-d-no">@unit.UnitNo</span>
+                                    <span class="rt-d-when">@(unit.LastAny is null ? "-" : Ago(unit.LastAny.Value))</span>
+                                    <span class="rt-d-why">
+                                        @if (unit.LastAny is null)
+                                        {
+                                            <span class="rt-d-tag rt-d-tag-none">Tanpa transaksi</span>
+                                            <text>Tidak ada transaksi pada periode ini</text>
+                                        }
+                                        else
+                                        {
+                                            <span class="rt-d-tag rt-d-tag-other">@(string.IsNullOrWhiteSpace(unit.OtherInputType) ? "Non-RFID" : unit.OtherInputType)</span>
+                                            <text>Masih bertransaksi tanpa RFID</text>
+                                        }
+                                    </span>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+
+                <div class="rt-d-grp">
+                    <button type="button" class="rt-d-toggle" aria-expanded="@_showDetected"
+                            @onclick="() => _showDetected = !_showDetected">
+                        <span>Sudah terdeteksi <span class="rt-d-pill rt-d-pill-ok">@detected.Length</span></span>
+                        <span>@(_showDetected ? "sembunyikan ▴" : "tampilkan ▾")</span>
+                    </button>
+                    @if (_showDetected)
+                    {
+                        <div class="rt-d-units">
+                            @foreach (var unit in detected)
+                            {
+                                <div class="rt-d-unit">
+                                    <span class="rt-d-no">@unit.UnitNo</span>
+                                    <span class="rt-d-when">@Ago(unit.LastRfid!.Value)</span>
+                                    <span class="rt-d-why"><span class="rt-d-tag rt-d-tag-ok">RFID</span>Transaksi RFID terakhir</span>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="rt-d-foot">
+            <button type="button" class="rt-download" disabled="@(missing.Length == 0)"
+                    @onclick="() => CopyUnitsAsync(missing)">
+                <MudIcon Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" />
+                Salin nomor unit belum terdeteksi
+            </button>
+        </div>
+    </aside>
+}
+
 @code {
     [Parameter] public bool ShowManualCounts { get; set; } = true;
+
+    private sealed record DrawerCell(string District, string EquipClass, string Egi, int UnitCount, int AutoCount);
+
+    private DrawerCell? _drawer;
+    private bool _showDetected;
+    private bool _downloading;
+
+    private bool IsDrawerCell(string district, string equipClass, string egi) =>
+        _drawer is { } cell && cell.District == district && cell.EquipClass == equipClass && cell.Egi == egi;
+
+    private async Task OpenDrawerAsync(DrawerCell cell)
+    {
+        _drawer = cell;
+        _showDetected = false;
+        await ViewModel.EnsureUnitDetailsAsync();
+    }
+
+    private void CloseDrawer() => _drawer = null;
+
+    private async Task OnDaysChangedAsync(int days)
+    {
+        _drawer = null;
+        await ViewModel.SetDaysAsync(days);
+    }
+
+    private static string Ago(DateTime value)
+    {
+        var days = (int)Math.Floor((DateTime.Now - value).TotalDays);
+        return days <= 0 ? "hari ini" : $"{days} hari lalu";
+    }
+
+    private async Task CopyUnitsAsync(IEnumerable<RfidUnitDetail> units)
+    {
+        var text = string.Join("\n", units.Select(unit => unit.UnitNo));
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", text);
+            Snackbar.Add("Nomor unit disalin.", Severity.Success);
+        }
+        catch (JSException)
+        {
+            Snackbar.Add("Nomor unit tidak dapat disalin.", Severity.Warning);
+        }
+    }
+
+    private async Task DownloadUndetectedAsync()
+    {
+        _downloading = true;
+        try
+        {
+            await ViewModel.EnsureUnitDetailsAsync();
+            if (ViewModel.UnitDetailsError is not null)
+            {
+                Snackbar.Add(ViewModel.UnitDetailsError, Severity.Error);
+                return;
+            }
+
+            var units = ViewModel.GetUndetectedDisplayed();
+            if (units.Count == 0)
+            {
+                Snackbar.Add("Tidak ada unit yang belum terdeteksi.", Severity.Info);
+                return;
+            }
+
+            var csv = new StringBuilder("sep=;\r\n");
+            csv.AppendLine("District;Equip Class;EGI;Unit No;Transaksi Terakhir;Tipe Input Lain");
+            foreach (var unit in units)
+            {
+                csv.AppendLine(string.Join(';',
+                    Csv(unit.District), Csv(unit.EquipClass), Csv(unit.Egi), Csv(unit.UnitNo),
+                    Csv(unit.LastAny?.ToString("yyyy-MM-dd HH:mm") ?? "Tanpa transaksi"),
+                    Csv(unit.OtherInputType ?? string.Empty)));
+            }
+
+            var fileName = $"unit-belum-terdeteksi-auto-cn-{ViewModel.SelectedDays}hari-{DateTime.Now:yyyyMMdd}.csv";
+            await JS.InvokeVoidAsync("fileDownload.saveText", fileName, csv.ToString(), "text/csv");
+            Snackbar.Add($"{units.Count} unit belum terdeteksi diunduh.", Severity.Success);
+        }
+        finally
+        {
+            _downloading = false;
+        }
+    }
+
+    private static string Csv(string value) =>
+        value.IndexOfAny([';', '"', '\n', '\r']) >= 0
+            ? $"\"{value.Replace("\"", "\"\"")}\""
+            : value;
 
     protected override Task OnInitializedAsync() => ViewModel.LoadAsync();
 
@@ -277,7 +541,8 @@
                 var unitCount = district.Counts.GetValueOrDefault(new RfidPivotKey(equipClass.Code, egi));
                 var manualCount = ViewModel.GetManualCount(
                     new RfidManualUnitKey(district.District, equipClass.Code, egi));
-                if (MatchesFilter(GetManualCountStatusClass(unitCount, manualCount)))
+                var autoCount = ViewModel.GetRfidInputCount(district.District, equipClass.Code, egi);
+                if (MatchesFilter(GetCellStatus(unitCount, manualCount, autoCount)))
                 {
                     return true;
                 }
@@ -307,7 +572,7 @@
                     var manualCount = ViewModel.GetManualCount(
                         new RfidManualUnitKey(district.District, equipClass.Code, egi)).GetValueOrDefault();
                     var autoCount = ViewModel.GetRfidInputCount(district.District, equipClass.Code, egi);
-                    if (unitCount == 0 && manualCount == 0)
+                    if (unitCount == 0 && (ShowManualCounts ? manualCount == 0 : true))
                     {
                         continue;
                     }
@@ -316,7 +581,7 @@
                     total += unitCount;
                     manual += manualCount;
                     auto += autoCount;
-                    switch (GetManualCountStatusClass(unitCount, manualCount))
+                    switch (GetCellStatus(unitCount, manualCount, autoCount))
                     {
                         case "rfid-pivot-cell-status-green": green++; break;
                         case "rfid-pivot-cell-status-orange": orange++; break;
@@ -332,11 +597,43 @@
     private static string FormatPercent(int value, int total) =>
         total == 0 ? "0%" : $"{(double)value / total * 100:0.#}%";
 
-    private void OnDistrictsChanged(IReadOnlyCollection<string> districts) =>
-        ViewModel.SetSelectedDistricts(districts);
+    private void ToggleDistrict(string district)
+    {
+        var selected = ViewModel.SelectedDistricts.ToList();
+        if (!selected.Remove(district))
+        {
+            selected.Add(district);
+        }
+
+        ViewModel.SetSelectedDistricts(selected);
+    }
+
+    private void ClearDistricts() => ViewModel.SetSelectedDistricts([]);
+
+    private Task ResetFilters()
+    {
+        ViewModel.SetSelectedDistricts([]);
+        return string.IsNullOrEmpty(ViewModel.SearchText)
+            ? Task.CompletedTask
+            : ViewModel.LoadAsync();
+    }
 
     private static string FormatCount(int? count) =>
         count is null or 0 ? "-" : count.Value.ToString();
+
+    // Mode manual: status dari klaim site. Mode baca saja: status dari unit terdeteksi Auto CN.
+    private string GetCellStatus(int unitCount, int? manualCount, int autoCount) =>
+        ShowManualCounts
+            ? GetManualCountStatusClass(unitCount, manualCount)
+            : GetManualCountStatusClass(unitCount, autoCount);
+
+    private static string CellClass(string statusClass) => statusClass switch
+    {
+        "rfid-pivot-cell-status-green" => "rt-cell-full",
+        "rfid-pivot-cell-status-orange" => "rt-cell-part",
+        "rfid-pivot-cell-status-red" => "rt-cell-none",
+        _ => string.Empty
+    };
 
     private static string GetManualCountStatusClass(int sourceCount, int? manualCount)
     {

@@ -48,6 +48,78 @@ public sealed class RfidTagInstallViewModel(
     private readonly HashSet<RfidManualUnitKey> _savingCells = [];
     private bool _rfidInputCountsLoaded;
 
+    public static IReadOnlyList<int> DayOptions { get; } = [7, 14, 30];
+    public int SelectedDays { get; private set; } = 30;
+
+    public Task SetDaysAsync(int days)
+    {
+        if (days == SelectedDays || !DayOptions.Contains(days))
+        {
+            return Task.CompletedTask;
+        }
+
+        SelectedDays = days;
+        _rfidInputCountsLoaded = false;
+        _unitDetailsLoaded = false;
+        return LoadAsync(SearchText);
+    }
+
+    // Daftar unit per sel (terdeteksi / belum terdeteksi Auto CN). Dimuat saat dibutuhkan.
+    private IReadOnlyList<RfidUnitDetail> _unitDetails = [];
+    private bool _unitDetailsLoaded;
+    public bool IsUnitDetailsLoading { get; private set; }
+    public string? UnitDetailsError { get; private set; }
+
+    public async Task EnsureUnitDetailsAsync()
+    {
+        if (_unitDetailsLoaded || IsUnitDetailsLoading)
+        {
+            return;
+        }
+
+        IsUnitDetailsLoading = true;
+        UnitDetailsError = null;
+        try
+        {
+            _unitDetails = await equipmentService.GetUnitDetailsAsync(SelectedDays);
+            _unitDetailsLoaded = true;
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Failed to read RFID unit details from RfidDb.");
+            UnitDetailsError = "Daftar unit gagal dimuat. Periksa koneksi RfidDb.";
+            _unitDetails = [];
+        }
+        finally
+        {
+            IsUnitDetailsLoading = false;
+        }
+    }
+
+    public IReadOnlyList<RfidUnitDetail> GetUnits(string district, string equipClass, string egi)
+    {
+        var key = new RfidManualUnitKey(district, equipClass, egi);
+        return _unitDetails
+            .Where(unit => new RfidManualUnitKey(unit.District, unit.EquipClass, unit.Egi) == key)
+            .ToArray();
+    }
+
+    /// <summary>Unit belum terdeteksi pada district dan kolom EGI yang sedang tampil.</summary>
+    public IReadOnlyList<RfidUnitDetail> GetUndetectedDisplayed()
+    {
+        var districts = Districts
+            .Select(row => row.District.Trim().ToUpperInvariant())
+            .ToHashSet(StringComparer.Ordinal);
+        var columns = EquipClassGroups
+            .SelectMany(group => group.EgiColumns.Select(egi => (group.Code, Egi: egi.Trim().ToUpperInvariant())))
+            .ToHashSet();
+        return _unitDetails
+            .Where(unit => !unit.IsDetected
+                && districts.Contains(unit.District.Trim().ToUpperInvariant())
+                && columns.Contains((unit.EquipClass.Trim().ToUpperInvariant(), unit.Egi.Trim().ToUpperInvariant())))
+            .ToArray();
+    }
+
     public async Task LoadAsync(string? searchText = null)
     {
         SearchText = searchText ?? string.Empty;
@@ -60,7 +132,7 @@ public sealed class RfidTagInstallViewModel(
             ManualCounts = await manualUnitService.GetCountsAsync();
             if (!_rfidInputCountsLoaded)
             {
-                RfidInputCounts = await equipmentService.GetRfidInputCountsAsync();
+                RfidInputCounts = await equipmentService.GetRfidInputCountsAsync(SelectedDays);
                 _rfidInputCountsLoaded = true;
             }
 
