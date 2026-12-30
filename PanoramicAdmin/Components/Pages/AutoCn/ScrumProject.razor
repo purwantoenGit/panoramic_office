@@ -14,7 +14,11 @@
 <MudTabs Elevation="0" Color="Color.Primary" Rounded="true" Border="true"
          Class="smart-refueling-tabs scrum-monitoring-tabs"
          @bind-ActivePanelIndex="_activePanelIndex">
-<MudTabPanel Text="Sprint Monitoring">
+    <MudTabPanel Text="Product Backlog Item" Icon="@Icons.Material.Outlined.Inventory2">
+        <ProductBacklogItemContent Initiative="@Initiative"
+                                    NavigateToSprint="NavigateToSprintAsync" />
+    </MudTabPanel>
+<MudTabPanel Text="Sprint Monitoring" Icon="@Icons.Material.Outlined.Speed">
 <div class="page-heading scrum-page-heading">
     <div class="scrum-page-title">
         <MudText Typo="Typo.overline" Class="scrum-eyebrow">DIGITAL INITIATIVE / @InitiativeLabel</MudText>
@@ -404,10 +408,6 @@ else
 
 }
     </MudTabPanel>
-    <MudTabPanel Text="Product Backlog Item">
-        <ProductBacklogItemContent Initiative="@Initiative"
-                                    NavigateToSprint="NavigateToSprintAsync" />
-    </MudTabPanel>
     </MudTabs>
 
     @code {
@@ -415,7 +415,9 @@ else
     private int? _loadedProductBacklogItemId;
     private string? _loadedInitiative;
     private bool _hasLoadedProductBacklogItem;
-    private int _activePanelIndex;
+    private const int PbiPanelIndex = 0;
+    private const int SprintPanelIndex = 1;
+    private int _activePanelIndex = PbiPanelIndex;
 
     [SupplyParameterFromQuery(Name = "productBacklogItemId")]
     public int? ProductBacklogItemId { get; set; }
@@ -444,7 +446,8 @@ else
             return;
         }
 
-        _activePanelIndex = 0;
+        // Tab pertama = Product Backlog Item (default); tautan dengan productBacklogItemId langsung ke Sprint Monitoring.
+        _activePanelIndex = ProductBacklogItemId.HasValue ? SprintPanelIndex : PbiPanelIndex;
         _hasLoadedProductBacklogItem = true;
         _loadedProductBacklogItemId = ProductBacklogItemId;
         _loadedInitiative = Initiative;
@@ -453,7 +456,7 @@ else
 
     private async Task NavigateToSprintAsync(int productBacklogItemId)
     {
-        _activePanelIndex = 0;
+        _activePanelIndex = SprintPanelIndex;
         if (ProductBacklogItemId == productBacklogItemId)
         {
             await ViewModel.LoadAsync(productBacklogItemId: productBacklogItemId, initiative: Initiative);

@@ -93,7 +93,10 @@ public sealed class ScrumProductBacklogViewModel(
                         item.TargetSprint,
                         item.DefinitionOfDone,
                         null,
-                        Array.Empty<ScrumProductBacklogItemImageRow>()))
+                        Array.Empty<ScrumProductBacklogItemImageRow>(),
+                        null,
+                        item.CreatedAt,
+                        null))
                     .ToListAsync();
             var imagesByPbi = (await db.ScrumProductBacklogItemImages.AsNoTracking()
                     .Where(image => image.ProductBacklogItem!.Initiative == Initiative)
@@ -113,12 +116,59 @@ public sealed class ScrumProductBacklogViewModel(
                             image.Id,
                             $"/uploads/pbi/{group.Key}/{image.FileName}"))
                         .ToList());
+            // PIC PBI diturunkan dari PIC task pada sprint milik PBI tersebut, ditampilkan sebagai nickname.
+            var nicknameByName = (await db.MasterPics.AsNoTracking()
+                    .Select(pic => new { pic.Nama, pic.Nickname })
+                    .ToListAsync())
+                .GroupBy(pic => pic.Nama.Trim(), StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.Select(pic => pic.Nickname).FirstOrDefault(nick => !string.IsNullOrWhiteSpace(nick)),
+                    StringComparer.OrdinalIgnoreCase);
+            string ToShortName(string owner) =>
+                nicknameByName.TryGetValue(owner, out var nickname) && !string.IsNullOrWhiteSpace(nickname)
+                    ? nickname.Trim()
+                    : owner.Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
+            var picsByPbi = (await db.ScrumTasks.AsNoTracking()
+                    .Where(task => task.Owner != null && task.Owner != "" &&
+                        task.Sprint!.Initiative == Initiative &&
+                        task.Sprint.ProductBacklogItemId.HasValue)
+                    .Select(task => new
+                    {
+                        ProductBacklogItemId = task.Sprint!.ProductBacklogItemId!.Value,
+                        task.Owner
+                    })
+                    .Distinct()
+                    .ToListAsync())
+                .GroupBy(task => task.ProductBacklogItemId)
+                .ToDictionary(
+                    group => group.Key,
+                    group => (IReadOnlyList<string>)group
+                        .Select(task => task.Owner!.Trim())
+                        .Where(name => name.Length > 0)
+                        .Select(ToShortName)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                        .ToList());
+            // Tanggal mulai PBI = tanggal mulai sprint pertamanya.
+            var startByPbi = (await db.ScrumSprints.AsNoTracking()
+                    .Where(sprint => sprint.Initiative == Initiative && sprint.ProductBacklogItemId.HasValue)
+                    .Select(sprint => new
+                    {
+                        ProductBacklogItemId = sprint.ProductBacklogItemId.GetValueOrDefault(),
+                        sprint.StartDate
+                    })
+                    .ToListAsync())
+                .GroupBy(sprint => sprint.ProductBacklogItemId)
+                .ToDictionary(group => group.Key, group => group.Min(sprint => sprint.StartDate));
             Items = items.Select(item => item with
             {
+                StartDate = startByPbi.TryGetValue(item.Id, out var startDate) ? startDate : null,
                 SprintCompletionPercent = sprintProgressByPbi.TryGetValue(item.Id, out var percentage)
                     ? percentage
                     : null,
-                Images = imagesByPbi.GetValueOrDefault(item.Id, [])
+                Images = imagesByPbi.GetValueOrDefault(item.Id, []),
+                Pics = picsByPbi.GetValueOrDefault(item.Id, [])
             }).ToList();
         }
         catch (Exception exception)
@@ -215,6 +265,7 @@ public sealed class ScrumProductBacklogViewModel(
                         AcceptanceCriteria = acceptanceCriteria,
                         Priority = input.Priority,
                         Status = "Belum dimulai",
+                        CreatedAt = DateTime.Now,
                         TargetSprint = input.TargetSprint,
                         DefinitionOfDone = definitionOfDone
                     };

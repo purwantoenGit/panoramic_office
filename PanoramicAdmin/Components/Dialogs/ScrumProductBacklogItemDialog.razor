@@ -2,77 +2,189 @@
 @using Microsoft.AspNetCore.Components.Forms
 @using PanoramicAdmin.Services
 @inject ILogger<ScrumProductBacklogItemDialog> Logger
-<MudDialog>
-    <TitleContent>
-        <MudText Typo="Typo.h6">@DialogTitle</MudText>
-    </TitleContent>
+<MudDialog Class="rounded-xl overflow-hidden" ContentClass="pa-0">
     <DialogContent>
-        <MudGrid Spacing="2">
-            <MudItem xs="12">
-                <MudTextField T="string" @bind-Value="_module" Label="Module"
-                              Variant="Variant.Outlined" Margin="Margin.Dense" Required="true"
-                              MaxLength="100" Lines="3" Class="pbi-multiline-field" />
-            </MudItem>
-            <MudItem xs="12">
-                <MudTextField T="string" @bind-Value="_summary" Label="Summary"
-                              Variant="Variant.Outlined" Margin="Margin.Dense" Required="true"
-                              MaxLength="250" Lines="3" Class="pbi-multiline-field" />
-            </MudItem>
-            <MudItem xs="12">
-                <MudTextField T="string" @bind-Value="_acceptanceCriteria" Label="Acceptance Criteria (AC)"
-                              Variant="Variant.Outlined" Margin="Margin.Dense" Required="true"
-                              Lines="3" Class="pbi-multiline-field" />
-            </MudItem>
-            <MudItem xs="12" sm="6">
-                <MudSelect T="string" @bind-Value="_priority" Label="Priority"
-                           Variant="Variant.Outlined" Margin="Margin.Dense" Required="true">
-                    @foreach (var priority in ScrumProductBacklogCatalog.Priorities)
-                    {
-                        <MudSelectItem T="string" Value="@priority">@priority</MudSelectItem>
-                    }
-                </MudSelect>
-            </MudItem>
-            <MudItem xs="12">
-                <MudNumericField T="int?" @bind-Value="_targetSprint" Label="Target Sprint"
-                                 Variant="Variant.Outlined" Margin="Margin.Dense" Min="1" Step="1"
-                                 Clearable="true" HelperText="1 Sprint = 2 Minggu" />
-            </MudItem>
-            <MudItem xs="12">
-                <MudTextField T="string" @bind-Value="_definitionOfDone" Label="Definition of Done (DoD)"
-                              Variant="Variant.Outlined" Margin="Margin.Dense" Required="true" Lines="3" />
-            </MudItem>
-            <MudItem xs="12">
-                <MudText Typo="Typo.subtitle2" Class="pbi-image-upload-title">Gambar pelengkap</MudText>
-                <InputFile OnChange="OnImagesSelected" multiple
-                           accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                           class="pbi-image-input" disabled="@_isReadingImages" />
-                <MudText Typo="Typo.caption" Color="Color.Secondary">
-                    Pilih maksimal 10 gambar JPG, PNG, atau WebP. Ukuran maksimal 5 MB per gambar.
-                </MudText>
-                @if (_imageSelectionError is not null)
-                {
-                    <MudText Typo="Typo.caption" Color="Color.Error">@_imageSelectionError</MudText>
-                }
-                @if (_selectedImages.Count > 0)
-                {
-                    <MudText Typo="Typo.caption" Class="pbi-selected-images">
-                        @foreach (var image in _selectedImages)
+        <div class="pbd-root">
+            <div class="pbd-hd">
+                <div class="pbd-hd-ic">
+                    <MudIcon Icon="@(IsEdit ? Icons.Material.Outlined.Edit : Icons.Material.Outlined.PostAdd)" />
+                </div>
+                <div>
+                    <h2>@DialogTitle</h2>
+                    <p>Lengkapi detail PBI. Kolom bertanda <span class="pbd-star">*</span> wajib diisi.</p>
+                </div>
+                <span class="pbd-code">@(InitialValue?.Code ?? "PBI baru")</span>
+                <button type="button" class="pbd-x" aria-label="Tutup" @onclick="Cancel" disabled="@_isReadingImages">
+                    <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
+                </button>
+            </div>
+
+            <div class="pbd-bd">
+                <div class="pbd-main">
+                    <div class="pbd-f @(ShowError(_module) ? "err" : "")">
+                        <label for="pbd-module">
+                            <MudIcon Icon="@Icons.Material.Outlined.GridView" Size="Size.Small" />
+                            Module <span class="pbd-star">*</span>
+                            <span class="pbd-cnt @(_module.Length >= 90 ? "warn" : "")">@_module.Length/100</span>
+                        </label>
+                        <input id="pbd-module" type="text" maxlength="100" placeholder="mis. Fuel Tracking"
+                               @ref="_moduleRef" @bind="_module" @bind:event="oninput" />
+                        <div class="pbd-em"><MudIcon Icon="@Icons.Material.Outlined.ErrorOutline" Size="Size.Small" />Module wajib diisi</div>
+                    </div>
+
+                    <div class="pbd-f @(ShowError(_summary) ? "err" : "")">
+                        <label for="pbd-summary">
+                            <MudIcon Icon="@Icons.Material.Outlined.Notes" Size="Size.Small" />
+                            Summary <span class="pbd-star">*</span>
+                            <span class="pbd-cnt @(_summary.Length >= 225 ? "warn" : "")">@_summary.Length/250</span>
+                        </label>
+                        <textarea id="pbd-summary" maxlength="250" placeholder="Sebagai … saya ingin … agar …"
+                                  @ref="_summaryRef" @bind="_summary" @bind:event="oninput"></textarea>
+                        <div class="pbd-em"><MudIcon Icon="@Icons.Material.Outlined.ErrorOutline" Size="Size.Small" />Summary wajib diisi</div>
+                    </div>
+
+                    <div class="pbd-f @(ShowError(_acceptanceCriteria) ? "err" : "")">
+                        <label for="pbd-ac">
+                            <MudIcon Icon="@Icons.Material.Outlined.Checklist" Size="Size.Small" />
+                            Acceptance Criteria (AC) <span class="pbd-star">*</span>
+                            <span class="pbd-hint">@CriteriaCount kriteria · satu baris = satu kriteria</span>
+                        </label>
+                        <textarea id="pbd-ac" placeholder="Tulis kriteria penerimaan, satu per baris"
+                                  @ref="_acRef" @bind="_acceptanceCriteria" @bind:event="oninput"></textarea>
+                        <div class="pbd-em"><MudIcon Icon="@Icons.Material.Outlined.ErrorOutline" Size="Size.Small" />Acceptance Criteria wajib diisi</div>
+                    </div>
+
+                    <div class="pbd-f @(ShowError(_definitionOfDone) ? "err" : "")">
+                        <label for="pbd-dod">
+                            <MudIcon Icon="@Icons.Material.Outlined.TaskAlt" Size="Size.Small" />
+                            Definition of Done (DoD) <span class="pbd-star">*</span>
+                        </label>
+                        <textarea id="pbd-dod" placeholder="Kapan PBI ini dianggap selesai?"
+                                  @ref="_dodRef" @bind="_definitionOfDone" @bind:event="oninput"></textarea>
+                        <div class="pbd-em"><MudIcon Icon="@Icons.Material.Outlined.ErrorOutline" Size="Size.Small" />Definition of Done wajib diisi</div>
+                    </div>
+                </div>
+
+                <div class="pbd-side">
+                    <div>
+                        <div class="pbd-lab"><MudIcon Icon="@Icons.Material.Outlined.Flag" Size="Size.Small" />Prioritas</div>
+                        <div class="pbd-pri">
+                            @foreach (var priority in ScrumProductBacklogCatalog.Priorities)
+                            {
+                                var value = priority;
+                                <button type="button" class="pbd-p-@value @(_priority == value ? "on" : "")"
+                                        @onclick="@(() => _priority = value)">
+                                    <MudIcon Icon="@GetPriorityIcon(value)" />
+                                    @value
+                                    <small>@GetPriorityHint(value)</small>
+                                </button>
+                            }
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="pbd-lab"><MudIcon Icon="@Icons.Material.Outlined.Adjust" Size="Size.Small" />Target durasi (jumlah sprint)</div>
+                        <div class="pbd-step">
+                            <button type="button" aria-label="Kurangi sprint" @onclick="@(() => ChangeSprint(-1))">−</button>
+                            <input type="number" min="1" step="1" placeholder="Belum ada" aria-label="Target sprint"
+                                   @bind="_targetSprint" @bind:event="oninput" />
+                            <button type="button" aria-label="Tambah sprint" @onclick="@(() => ChangeSprint(1))">+</button>
+                            <button type="button" class="pbd-clr" @onclick="@(() => _targetSprint = null)">Kosongkan</button>
+                        </div>
+                        <div class="pbd-sub"><MudIcon Icon="@Icons.Material.Outlined.Schedule" Size="Size.Small" />1 Sprint = 2 Minggu@(_targetSprint is { } weeks ? $" · target ≈ {weeks * 2} minggu" : "")</div>
+                    </div>
+
+                    <div>
+                        <div class="pbd-lab">
+                            <MudIcon Icon="@Icons.Material.Outlined.Image" Size="Size.Small" />Gambar pelengkap
+                            <span class="pbd-hint">@_selectedImages.Count/@ImageCapacity baru</span>
+                        </div>
+                        <div class="pbd-drop @(ImageCapacity - _selectedImages.Count <= 0 ? "full" : "")">
+                            <MudIcon Icon="@Icons.Material.Outlined.CloudUpload" />
+                            <div><b>Klik</b> atau tarik gambar ke sini</div>
+                            <div class="pbd-drop-sub">JPG, PNG, WebP · maks. 5 MB per gambar</div>
+                            <InputFile @key="_inputKey" OnChange="OnImagesSelected" multiple
+                                       accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                                       disabled="@(_isReadingImages || ImageCapacity - _selectedImages.Count <= 0)" />
+                        </div>
+                        @if (InitialValue is { Images.Count: > 0 })
                         {
-                            <span>@image.Name</span>
+                            <div class="pbd-sub">
+                                <MudIcon Icon="@Icons.Material.Outlined.Info" Size="Size.Small" />
+                                @InitialValue.Images.Count gambar tersimpan dikelola dari panel detail PBI.
+                            </div>
                         }
-                    </MudText>
-                }
-            </MudItem>
-        </MudGrid>
+                        @if (_selectedImages.Count > 0)
+                        {
+                            <ul class="pbd-files">
+                                @foreach (var image in _selectedImages)
+                                {
+                                    var file = image;
+                                    <li>
+                                        <MudIcon Icon="@Icons.Material.Outlined.Image" Size="Size.Small" />
+                                        <span class="pbd-fn" title="@file.Name">@file.Name</span>
+                                        <small>@FormatSize(file.Size)</small>
+                                        <button type="button" aria-label="Hapus @file.Name"
+                                                @onclick="@(() => RemoveImage(file))" disabled="@_isReadingImages">
+                                            <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
+                                        </button>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        @if (_imageSelectionError is not null)
+                        {
+                            <div class="pbd-uerr">@_imageSelectionError</div>
+                        }
+                    </div>
+
+                    <div>
+                        <div class="pbd-lab"><MudIcon Icon="@Icons.Material.Outlined.Visibility" Size="Size.Small" />Pratinjau kartu</div>
+                        <div class="pbd-pv" style="--pc:@GetPriorityHex(_priority)">
+                            <div class="pbd-pv-r1">
+                                <span class="pbd-pv-cd">@(InitialValue?.Code ?? "PBI baru")</span>
+                                <span class="pbd-pv-pl">@_priority</span>
+                            </div>
+                            <div class="pbd-pv-m">
+                                @if (string.IsNullOrWhiteSpace(_module)) { <span class="pbd-ph">Nama module…</span> } else { @_module }
+                            </div>
+                            <div class="pbd-pv-mt">
+                                <span><MudIcon Icon="@Icons.Material.Outlined.Adjust" Size="Size.Small" />@(_targetSprint is { } sprint ? $"Sprint {sprint}" : "Belum ada target")</span>
+                                <span><MudIcon Icon="@Icons.Material.Outlined.Checklist" Size="Size.Small" />@CriteriaCount AC</span>
+                                @if (TotalImageCount > 0)
+                                {
+                                    <span><MudIcon Icon="@Icons.Material.Outlined.Image" Size="Size.Small" />@TotalImageCount</span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pbd-ft">
+                <span class="pbd-st @(MissingCount == 0 ? "ok" : "")">
+                    @if (MissingCount == 0)
+                    {
+                        <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Size="Size.Small" /><span>Semua kolom wajib terisi</span>
+                    }
+                    else
+                    {
+                        <span>@MissingCount kolom wajib belum diisi</span>
+                    }
+                </span>
+                <button type="button" class="pbd-btn pbd-btn-g" @onclick="Cancel" disabled="@_isReadingImages">Batal</button>
+                <button type="button" class="pbd-btn pbd-btn-p" @onclick="SaveAsync" disabled="@_isReadingImages">
+                    <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" />
+                    @(_isReadingImages ? "Menyimpan…" : "Simpan")
+                </button>
+            </div>
+        </div>
     </DialogContent>
-    <DialogActions>
-        <MudButton Variant="Variant.Text" OnClick="Cancel" Disabled="@_isReadingImages">Batal</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync"
-                   Disabled="@_isReadingImages">Simpan</MudButton>
-    </DialogActions>
 </MudDialog>
 
 @code {
+    private const int MaximumNewImages = ScrumProductBacklogImageValidator.MaximumImagesPerItem;
+
     [CascadingParameter]
     private IMudDialogInstance MudDialog { get; set; } = default!;
 
@@ -85,9 +197,27 @@
     private string _priority = "Sedang";
     private int? _targetSprint;
     private string _definitionOfDone = string.Empty;
-    private IReadOnlyList<IBrowserFile> _selectedImages = [];
+    private readonly List<IBrowserFile> _selectedImages = [];
     private string? _imageSelectionError;
     private bool _isReadingImages;
+    private bool _submitted;
+    private int _inputKey;
+    private ElementReference _moduleRef, _summaryRef, _acRef, _dodRef;
+
+    private bool IsEdit => InitialValue is not null;
+
+    private int ImageCapacity => Math.Max(0, MaximumNewImages - (InitialValue?.Images.Count ?? 0));
+
+    private int TotalImageCount => (InitialValue?.Images.Count ?? 0) + _selectedImages.Count;
+
+    private int CriteriaCount => _acceptanceCriteria
+        .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length;
+
+    private int MissingCount =>
+        new[] { _module, _summary, _acceptanceCriteria, _definitionOfDone }
+            .Count(string.IsNullOrWhiteSpace);
+
+    private bool ShowError(string value) => _submitted && string.IsNullOrWhiteSpace(value);
 
     protected override void OnInitialized()
     {
@@ -104,13 +234,22 @@
         _definitionOfDone = item.DefinitionOfDone;
     }
 
+    private void ChangeSprint(int delta) => _targetSprint = Math.Max(1, (_targetSprint ?? 0) + delta);
+
     private async Task SaveAsync()
     {
-        if (string.IsNullOrWhiteSpace(_module) ||
-            string.IsNullOrWhiteSpace(_summary) ||
-            string.IsNullOrWhiteSpace(_acceptanceCriteria) ||
-            string.IsNullOrWhiteSpace(_definitionOfDone) ||
-            _imageSelectionError is not null)
+        _submitted = true;
+        if (MissingCount > 0)
+        {
+            var first = string.IsNullOrWhiteSpace(_module) ? _moduleRef
+                : string.IsNullOrWhiteSpace(_summary) ? _summaryRef
+                : string.IsNullOrWhiteSpace(_acceptanceCriteria) ? _acRef
+                : _dodRef;
+            await first.FocusAsync();
+            return;
+        }
+
+        if (_imageSelectionError is not null)
         {
             return;
         }
@@ -146,17 +285,83 @@
 
     private void OnImagesSelected(InputFileChangeEventArgs args)
     {
+        _inputKey++;
+        _imageSelectionError = null;
+        IReadOnlyList<IBrowserFile> files;
         try
         {
-            _selectedImages = args.GetMultipleFiles(10);
-            _imageSelectionError = null;
+            files = args.GetMultipleFiles(MaximumNewImages);
         }
         catch (InvalidOperationException)
         {
-            _selectedImages = [];
-            _imageSelectionError = "Pilih maksimal 10 gambar dalam sekali upload.";
+            _imageSelectionError = $"Pilih maksimal {MaximumNewImages} gambar dalam sekali upload.";
+            return;
         }
+
+        var problems = new List<string>();
+        foreach (var file in files)
+        {
+            if (_selectedImages.Any(existing => existing.Name == file.Name && existing.Size == file.Size))
+            {
+                continue;
+            }
+
+            if (_selectedImages.Count >= ImageCapacity)
+            {
+                problems.Add($"Maksimal {ImageCapacity} gambar baru untuk PBI ini.");
+                break;
+            }
+
+            if (!AllowedContentTypes.Contains(file.ContentType, StringComparer.OrdinalIgnoreCase))
+            {
+                problems.Add($"\"{file.Name}\" bukan JPG, PNG, atau WebP.");
+                continue;
+            }
+
+            if (file.Size is <= 0 or > ScrumProductBacklogImageValidator.MaximumImageSize)
+            {
+                problems.Add($"\"{file.Name}\" melebihi 5 MB atau kosong.");
+                continue;
+            }
+
+            _selectedImages.Add(file);
+        }
+
+        _imageSelectionError = problems.Count == 0 ? null : string.Join(" ", problems.Distinct());
     }
+
+    private static readonly string[] AllowedContentTypes = ["image/jpeg", "image/png", "image/webp"];
+
+    private void RemoveImage(IBrowserFile file)
+    {
+        _selectedImages.Remove(file);
+        _imageSelectionError = null;
+    }
+
+    private static string FormatSize(long bytes) => bytes >= 1024 * 1024
+        ? $"{bytes / 1024d / 1024d:0.#} MB"
+        : $"{Math.Max(1, bytes / 1024)} KB";
+
+    private static string GetPriorityIcon(string priority) => priority switch
+    {
+        "Tinggi" => Icons.Material.Outlined.LocalFireDepartment,
+        "Rendah" => Icons.Material.Outlined.ArrowDownward,
+        _ => Icons.Material.Outlined.Remove
+    };
+
+    private static string GetPriorityHint(string priority) => priority switch
+    {
+        "Tinggi" => "Utama",
+        "Rendah" => "Bisa menunggu",
+        _ => "Sesuai jadwal"
+    };
+
+    private static string GetPriorityHex(string priority) => priority switch
+    {
+        "Tinggi" => "#dc3545",
+        "Rendah" => "#16875d",
+        _ => "#d97706"
+    };
 
     private void Cancel() => MudDialog.Cancel();
 }

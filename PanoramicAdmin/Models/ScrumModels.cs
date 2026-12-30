@@ -53,6 +53,7 @@ public class ScrumProductBacklogItem
     public required string Status { get; set; }
     public int? TargetSprint { get; set; }
     public string DefinitionOfDone { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; } = DateTime.Now;
     public ICollection<ScrumSprint> Sprints { get; set; } = [];
     public ICollection<ScrumProductBacklogItemImage> Images { get; set; } = [];
 }
@@ -152,7 +153,10 @@ public sealed record ScrumProductBacklogItemRow(
     int? TargetSprint,
     string DefinitionOfDone,
     double? SprintCompletionPercent,
-    IReadOnlyList<ScrumProductBacklogItemImageRow> Images);
+    IReadOnlyList<ScrumProductBacklogItemImageRow> Images,
+    IReadOnlyList<string>? Pics = null,
+    DateTime? CreatedAt = null,
+    DateTime? StartDate = null);
 
 public sealed record ScrumProductBacklogItemOption(
     int Id,

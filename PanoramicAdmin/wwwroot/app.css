@@ -3869,25 +3869,84 @@ body, .mud-typography {
     background: #fff;
 }
 
+/* Tab Scrum Monitoring: segmented pill modern */
+.scrum-monitoring-tabs {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
 .scrum-monitoring-tabs .mud-tabs-toolbar {
-    background: #183b70;
+    display: inline-flex;
+    width: auto;
+    max-width: 100%;
+    margin: 0 0 4px;
+    padding: 5px;
+    border: 1px solid #dfe6f3;
+    border-radius: 16px;
+    background: linear-gradient(180deg, #eef2fb, #e6ecf8);
+    box-shadow: inset 0 1px 2px rgb(22 48 84 / 6%);
+}
+
+.scrum-monitoring-tabs .mud-tabs-tabbar,
+.scrum-monitoring-tabs .mud-tabs-tabbar-inner,
+.scrum-monitoring-tabs .mud-tabs-tabbar-content,
+.scrum-monitoring-tabs .mud-tabs-tabbar-wrapper {
+    background: transparent;
+}
+
+.scrum-monitoring-tabs .mud-tabs-tabbar-wrapper {
+    gap: 4px;
+}
+
+.scrum-monitoring-tabs .mud-tab {
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 20px;
+    border-radius: 12px;
+    font-size: 0.86rem;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+    opacity: 1;
+    transition: background .18s, box-shadow .18s, transform .18s;
 }
 
 .scrum-monitoring-tabs .mud-tab,
 .scrum-monitoring-tabs .mud-tab .mud-tab-label,
-.scrum-monitoring-tabs .mud-tab .mud-icon-root,
+.scrum-monitoring-tabs .mud-tab .mud-icon-root {
+    color: #5b6a88 !important;
+}
+
+.scrum-monitoring-tabs .mud-tab .mud-icon-root {
+    margin-right: 8px;
+    font-size: 1.15rem;
+}
+
+.scrum-monitoring-tabs .mud-tab:hover:not(.mud-tab-active) {
+    background: rgb(255 255 255 / 70%);
+}
+
+.scrum-monitoring-tabs .mud-tab:hover:not(.mud-tab-active),
+.scrum-monitoring-tabs .mud-tab:hover:not(.mud-tab-active) .mud-tab-label {
+    color: #263c7f !important;
+}
+
+.scrum-monitoring-tabs .mud-tab.mud-tab-active {
+    background: #fff;
+    box-shadow: 0 2px 8px rgb(22 48 84 / 14%), inset 0 -3px 0 #f7c400;
+}
+
 .scrum-monitoring-tabs .mud-tab.mud-tab-active,
 .scrum-monitoring-tabs .mud-tab.mud-tab-active .mud-tab-label,
 .scrum-monitoring-tabs .mud-tab.mud-tab-active .mud-icon-root {
-    color: #fff !important;
-}
-
-.scrum-monitoring-tabs .mud-tab:hover {
-    background: rgb(255 255 255 / 12%);
+    color: #263c7f !important;
 }
 
 .scrum-monitoring-tabs .mud-tab-slider {
-    background: #fff;
+    display: none;
 }
 
 .pit-stop-summary {
@@ -4339,7 +4398,7 @@ body, .mud-typography {
 }
 
 .scrum-monitoring-tabs .mud-tabs-panels {
-    padding: 20px;
+    padding: 16px 0 0;
 }
 
 .scrum-page-actions {
@@ -5202,7 +5261,15 @@ body, .mud-typography {
     }
 
     .scrum-monitoring-tabs .mud-tabs-panels {
-        padding: 14px;
+        padding: 12px 0 0;
+    }
+
+    .scrum-monitoring-tabs .mud-tabs-toolbar {
+        display: flex;
+    }
+
+    .scrum-monitoring-tabs .mud-tab {
+        padding: 0 12px;
     }
 
     .scrum-page-heading {

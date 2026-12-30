@@ -1,352 +1,487 @@
 @implements IDisposable
+@using System.Globalization
 @using PanoramicAdmin.Components.Dialogs
 @using PanoramicAdmin.Models
 @using PanoramicAdmin.ViewModels
 @inject IDialogService DialogService
 @inject ScrumProductBacklogViewModel ViewModel
 @inject NavigationManager Navigation
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
+@inject ILogger<ProductBacklogItemContent> Logger
 
-<div class="page-heading">
+<div id="pb-capture">
+<div class="pb-head">
     <div>
-        <MudText Typo="Typo.overline" Class="scrum-eyebrow">
-            DIGITAL INITIATIVE / @ScrumInitiative.GetLabel(Initiative)
-        </MudText>
-        <MudText Typo="Typo.h4" Class="page-title">Product Backlog Item</MudText>
-        <MudText Typo="Typo.body2" Class="page-subtitle">
-            Kelola backlog produk, acceptance criteria, prioritas, status, dan definition of done secara terpisah dari sprint.
-        </MudText>
+        <div class="pb-eyebrow">DIGITAL INITIATIVE / @ScrumInitiative.GetLabel(Initiative)</div>
+        <h1 class="pb-title">Product Backlog Item</h1>
+        @if (_exporting)
+        {
+            <p class="pb-capture-stamp">Per @DateTime.Now.ToString("d MMMM yyyy", IdCulture) · @ViewModel.Items.Count PBI</p>
+        }
+    </div>
+    <div class="pb-head-actions" data-nocap>
+        <button type="button" class="pb-btn pb-btn-ghost" @onclick="ExportAsJpgAsync"
+                disabled="@(_exporting || ViewModel.IsLoading || ViewModel.Items.Count == 0)">
+            <MudIcon Icon="@Icons.Material.Outlined.Image" Size="Size.Small" />
+            @(_exporting ? "Membuat JPG…" : "Export JPG")
+        </button>
+        <button type="button" class="pb-btn pb-btn-primary" @onclick="@(() => OpenDialogAsync(null))"
+                disabled="@ViewModel.IsSaving">
+            <MudIcon Icon="@Icons.Material.Filled.Add" Size="Size.Small" /> Tambah PBI
+        </button>
     </div>
 </div>
 
-@if (!ViewModel.IsLoading && ViewModel.DatabaseError is null)
+@if (ViewModel.IsLoading)
 {
-    <MudPaper Class="pbi-dashboard" Elevation="0">
-        <div class="pbi-dashboard-heading">
-            <div>
-                <MudText Typo="Typo.h6" Class="section-title">Dashboard backlog</MudText>
-                <MudText Typo="Typo.body2" Class="section-subtitle">
-                    Ringkasan prioritas dan kesiapan PBI untuk sprint.
-                </MudText>
-            </div>
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    <div class="pb-empty">Memuat Product Backlog Items...</div>
+}
+else if (ViewModel.DatabaseError is not null)
+{
+    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="mb-4">
+        <div class="d-flex align-center justify-space-between flex-wrap gap-2">
+            <span>@ViewModel.DatabaseError</span>
+            <MudButton Variant="Variant.Outlined" Color="Color.Error"
+                       OnClick="@(() => ViewModel.LoadAsync(Initiative))" Disabled="@ViewModel.IsSaving">
+                Coba lagi
+            </MudButton>
         </div>
-        <div class="pbi-dashboard-metrics">
-            <MudPaper Class="pbi-dashboard-card" Elevation="0">
-                <MudText Typo="Typo.caption" Class="pbi-dashboard-label">Total PBI</MudText>
-                <MudText Typo="Typo.h4" Class="pbi-dashboard-value">@ViewModel.Items.Count</MudText>
-                <MudText Typo="Typo.caption" Class="pbi-dashboard-note">item dalam backlog</MudText>
-            </MudPaper>
-            <MudPaper Class="pbi-dashboard-card" Elevation="0">
-                <MudText Typo="Typo.caption" Class="pbi-dashboard-label">Memiliki target sprint</MudText>
-                <MudText Typo="Typo.h4" Class="pbi-dashboard-value">@ViewModel.TargetedItemCount</MudText>
-                <MudText Typo="Typo.caption" Class="pbi-dashboard-note">
-                    dari @ViewModel.Items.Count PBI
-                </MudText>
-            </MudPaper>
-            <MudPaper Class="pbi-dashboard-card pbi-dashboard-high" Elevation="0">
-                <MudText Typo="Typo.caption" Class="pbi-dashboard-label">Prioritas tinggi</MudText>
-                <MudText Typo="Typo.h4" Class="pbi-dashboard-value">@ViewModel.HighPriorityItemCount</MudText>
-                <MudText Typo="Typo.caption" Class="pbi-dashboard-note">perlu perhatian utama</MudText>
-            </MudPaper>
-            <MudPaper Class="pbi-dashboard-card" Elevation="0">
-                <MudText Typo="Typo.caption" Class="pbi-dashboard-label">Rata-rata progres sprint</MudText>
-                <MudText Typo="Typo.h4" Class="pbi-dashboard-value">
-                    @(ViewModel.ItemsWithSprintCount == 0
-                        ? "—"
-                        : $"{ViewModel.AverageSprintCompletionPercent:0}%")
-                </MudText>
-                <MudText Typo="Typo.caption" Class="pbi-dashboard-note">
-                    dari @ViewModel.ItemsWithSprintCount PBI yang memiliki sprint
-                </MudText>
-            </MudPaper>
+    </MudAlert>
+}
+else
+{
+    var all = ViewModel.Items;
+    var shown = Filtered();
+
+    <div class="pb-kpis">
+        <button type="button" class="pb-kpi pb-kpi-all @(IsAllActive ? "active" : "")" @onclick="ResetFilters">
+            <span class="pb-kpi-ic"><MudIcon Icon="@Icons.Material.Outlined.Inventory2" Size="Size.Small" /></span>
+            <small>Total PBI</small>
+            <b>@all.Count</b>
+            <span>item dalam backlog</span>
+        </button>
+        <div class="pb-kpi pb-kpi-avg">
+            <span class="pb-kpi-ic"><MudIcon Icon="@Icons.Material.Outlined.TrendingUp" Size="Size.Small" /></span>
+            <small>Persentase Achievement</small>
+            <b>@(ViewModel.ItemsWithSprintCount == 0 ? "—" : $"{ViewModel.AverageSprintCompletionPercent:0}%")</b>
+            <span>rata-rata progres @ViewModel.ItemsWithSprintCount PBI bersprint</span>
+            <div class="pb-bar"><i style="width:@F(ViewModel.ItemsWithSprintCount == 0 ? 0 : ViewModel.AverageSprintCompletionPercent)%"></i></div>
         </div>
-        <div class="pbi-priority-overview">
-            <MudText Typo="Typo.subtitle2" Class="pbi-priority-title">Distribusi prioritas</MudText>
-            @foreach (var priority in ScrumProductBacklogCatalog.Priorities.Reverse())
+        <button type="button" class="pb-kpi pb-kpi-backlog @(_status == "Backlog" ? "active" : "")"
+                @onclick='() => SetStatus("Backlog")'>
+            <span class="pb-kpi-ic"><MudIcon Icon="@Icons.Material.Outlined.Inbox" Size="Size.Small" /></span>
+            <small>Backlog</small>
+            <b>@CountStatus("Backlog")</b>
+            <span>belum memiliki sprint</span>
+            <div class="pb-bar"><i style="width:@(StatusPercent("Backlog"))%"></i></div>
+        </button>
+        <button type="button" class="pb-kpi pb-kpi-run @(_status == "Berjalan" ? "active" : "")"
+                @onclick='() => SetStatus("Berjalan")'>
+            <span class="pb-kpi-ic"><MudIcon Icon="@Icons.Material.Outlined.Autorenew" Size="Size.Small" /></span>
+            <small>Berjalan</small>
+            <b>@CountStatus("Berjalan")</b>
+            <span>sprint sedang dikerjakan</span>
+            <div class="pb-bar"><i style="width:@(StatusPercent("Berjalan"))%"></i></div>
+        </button>
+        <button type="button" class="pb-kpi pb-kpi-done @(_status == "Selesai" ? "active" : "")"
+                @onclick='() => SetStatus("Selesai")'>
+            <span class="pb-kpi-ic"><MudIcon Icon="@Icons.Material.Outlined.TaskAlt" Size="Size.Small" /></span>
+            <small>Selesai</small>
+            <b>@CountStatus("Selesai")</b>
+            <span>progres sprint 100%</span>
+            <div class="pb-bar"><i style="width:@(StatusPercent("Selesai"))%"></i></div>
+        </button>
+    </div>
+
+    <div class="pb-toolbar" data-nocap>
+        <div class="pb-search">
+            <MudIcon Icon="@Icons.Material.Outlined.Search" Size="Size.Small" />
+            <input type="text" placeholder="Cari kode, modul, atau ringkasan…" value="@_search"
+                   @oninput="OnSearchInput" />
+        </div>
+        <div class="pb-chips">
+            @foreach (var p in new[] { "all" }.Concat(PriorityOrder))
             {
-                var priorityCount = ViewModel.Items.Count(item => item.Priority == priority);
-                var priorityPercent = ViewModel.Items.Count == 0
-                    ? 0
-                    : (double)priorityCount / ViewModel.Items.Count * 100;
-                <div class="pbi-priority-row">
-                    <MudText Typo="Typo.body2">@priority</MudText>
-                    <MudProgressLinear Value="@priorityPercent" Color="@GetPriorityColor(priority)"
-                                       Rounded="true" Size="Size.Small" />
-                    <MudText Typo="Typo.caption">@priorityCount</MudText>
+                var value = p;
+                <button type="button" class="pb-chip @(_priority == value ? "on" : "")"
+                        @onclick="@(() => SetPriority(value, toggle: false))">
+                    @(value == "all" ? "Semua" : value)
+                </button>
+            }
+        </div>
+        <select aria-label="Filter sprint" @onchange="OnSprintFilterChanged">
+            <option value="all" selected="@(_sprint == "all")">Semua sprint</option>
+            @foreach (var sprintNumber in all.Where(i => i.TargetSprint.HasValue)
+                .Select(i => i.TargetSprint!.Value).Distinct().Order())
+            {
+                <option value="@sprintNumber" selected="@(_sprint == sprintNumber.ToString())">Sprint @sprintNumber</option>
+            }
+            <option value="none" selected="@(_sprint == "none")">Belum ada target</option>
+        </select>
+        <select aria-label="Urutkan" @onchange="OnSortChanged">
+            <option value="code" selected="@(_sort == "code")">Urut: Kode</option>
+            <option value="pri" selected="@(_sort == "pri")">Urut: Prioritas</option>
+            <option value="prog" selected="@(_sort == "prog")">Urut: Progres</option>
+        </select>
+        @if (_view == "board")
+        {
+            <select aria-label="Kelompokkan board" @onchange="OnGroupChanged">
+                <option value="status" selected="@(_group == "status")">Kelompokkan: Status</option>
+                <option value="sched" selected="@(_group == "sched")">Kelompokkan: Jadwal</option>
+                <option value="pri" selected="@(_group == "pri")">Kelompokkan: Prioritas</option>
+                <option value="sprint" selected="@(_group == "sprint")">Kelompokkan: Sprint</option>
+            </select>
+        }
+        <div class="pb-seg">
+            <button type="button" class="@(_view == "cards" ? "on" : "")" @onclick='() => _view = "cards"'>
+                <MudIcon Icon="@Icons.Material.Outlined.GridView" Size="Size.Small" /> Kartu
+            </button>
+            <button type="button" class="@(_view == "table" ? "on" : "")" @onclick='() => _view = "table"'>
+                <MudIcon Icon="@Icons.Material.Outlined.TableRows" Size="Size.Small" /> Tabel
+            </button>
+            <button type="button" class="@(_view == "board" ? "on" : "")" @onclick='() => _view = "board"'>
+                <MudIcon Icon="@Icons.Material.Outlined.ViewKanban" Size="Size.Small" /> Board
+            </button>
+        </div>
+    </div>
+    <p class="pb-count" data-nocap>@shown.Count dari @all.Count PBI. Klik kartu untuk melihat detail.</p>
+
+    @if (all.Count == 0)
+    {
+        <div class="pb-empty">Belum ada Product Backlog Item.</div>
+    }
+    else if (shown.Count == 0)
+    {
+        <div class="pb-empty">
+            <b>Tidak ada PBI yang cocok</b><br />Ubah filter atau kata kunci pencarian.
+            <div><button type="button" class="pb-btn pb-btn-ghost" @onclick="ResetFilters">Reset filter</button></div>
+        </div>
+    }
+    else if (_view == "cards")
+    {
+        <div class="pb-grid">
+            @{ var index = 0; }
+            @foreach (var item in shown)
+            {
+                @Card(item, index++)
+            }
+        </div>
+    }
+    else if (_view == "board")
+    {
+        <div class="pb-board">
+            @foreach (var column in GetBoardColumns(shown))
+            {
+                var key = column.Key;
+                var folded = _foldedColumns.Contains(key) && !_exporting;
+                var scheduledItems = column.Items.Where(i => i.SprintCompletionPercent.HasValue).ToList();
+                var unscheduled = column.Items.Count(i => !i.TargetSprint.HasValue);
+                <div class="pb-bcol @(folded ? "fold" : "")"
+                     style="--ac:@column.Accent;--tint:@column.Tint;--bd:@column.Border;--ink:@column.Ink"
+                     @onclick="@(() => { if (folded) ToggleFold(key); })">
+                    <div class="pb-bch">
+                        <span class="pb-bti"><MudIcon Icon="@column.Icon" Size="Size.Small" /></span>
+                        <span class="pb-bch-title">@column.Title</span>
+                        <em>@column.Items.Count</em>
+                        @if (scheduledItems.Count > 0)
+                        {
+                            <small>rata-rata @($"{scheduledItems.Average(i => i.SprintCompletionPercent!.Value):0}")%</small>
+                        }
+                        <button type="button" class="pb-fb" aria-label="@(folded ? "Buka kolom" : "Lipat kolom")"
+                                @onclick="@(() => ToggleFold(key))" @onclick:stopPropagation="true">
+                            <MudIcon Icon="@(folded ? Icons.Material.Filled.ChevronRight : Icons.Material.Filled.ChevronLeft)"
+                                     Size="Size.Small" />
+                        </button>
+                    </div>
+                    <div class="pb-bcs">
+                        <div class="pb-stack">
+                            @foreach (var p in PriorityOrder)
+                            {
+                                <span style="width:@F(column.Items.Count == 0 ? 0 : (double)column.Items.Count(i => i.Priority == p) / column.Items.Count * 100)%;background:@GetPriorityHex(p)"></span>
+                            }
+                        </div>
+                        <div class="pb-bstats">
+                            @foreach (var p in PriorityOrder)
+                            {
+                                <span style="color:@GetPriorityHex(p)" title="Prioritas @p">
+                                    <MudIcon Icon="@GetPriorityIcon(p)" Size="Size.Small" />
+                                    <b>@column.Items.Count(i => i.Priority == p)</b>
+                                </span>
+                            }
+                            @if (unscheduled > 0)
+                            {
+                                <span class="pb-bstat-warn" title="Belum memiliki target sprint">
+                                    <MudIcon Icon="@Icons.Material.Outlined.EventBusy" Size="Size.Small" />
+                                    <b>@unscheduled</b> belum dijadwalkan
+                                </span>
+                            }
+                        </div>
+                    </div>
+                    <div class="pb-bcards">
+                        @if (column.Items.Count == 0)
+                        {
+                            <div class="pb-bempty">Tidak ada PBI</div>
+                        }
+                        @foreach (var item in column.Items)
+                        {
+                            @BoardCard(item)
+                        }
+                    </div>
                 </div>
             }
         </div>
-    </MudPaper>
-}
-
-<MudPaper Class="section-card" Elevation="0">
-    <div class="scrum-board-heading">
-        <div>
-            <MudText Typo="Typo.h6" Class="section-title">Daftar Product Backlog Item (PBI)</MudText>
-            <MudText Typo="Typo.body2" Class="section-subtitle">
-                @ViewModel.Items.Count item
-            </MudText>
-            <MudText Typo="Typo.caption" Class="pbi-row-hint">
-                Klik row untuk menuju Scrum Activity.
-            </MudText>
-        </div>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary"
-                   StartIcon="@Icons.Material.Filled.Add"
-                   OnClick="@(() => OpenDialogAsync(null))"
-                   Disabled="@ViewModel.IsSaving">
-            Tambah PBI
-        </MudButton>
-    </div>
-
-    @if (ViewModel.IsLoading)
-    {
-        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
-        <MudText Class="pa-6" Align="Align.Center" Color="Color.Secondary">
-            Memuat Product Backlog Items...
-        </MudText>
-    }
-    else if (ViewModel.DatabaseError is not null)
-    {
-        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="mb-4">
-            <div class="d-flex align-center justify-space-between flex-wrap gap-2">
-                <span>@ViewModel.DatabaseError</span>
-                <MudButton Variant="Variant.Outlined" Color="Color.Error"
-                           OnClick="@(() => ViewModel.LoadAsync(Initiative))" Disabled="@ViewModel.IsSaving">
-                    Coba lagi
-                </MudButton>
-            </div>
-        </MudAlert>
-    }
-    else if (ViewModel.Items.Count == 0)
-    {
-        <MudText Class="pa-6" Align="Align.Center" Color="Color.Secondary">
-            Belum ada Product Backlog Item.
-        </MudText>
     }
     else
     {
-        <MudTable T="ScrumProductBacklogItemRow" Items="@ViewModel.Items"
-                  Class="scrum-pbi-table" Hover="true"
-                  Breakpoint="Breakpoint.None" OnRowClick="OnPbiRowClickAsync">
-            <HeaderContent>
-                <MudTh>PBI ID</MudTh>
-                <MudTh>Ringkasan PBI</MudTh>
-                <MudTh>Prioritas</MudTh>
-                <MudTh>Progres sprint</MudTh>
-                <MudTh>Target sprint</MudTh>
-                <MudTh>Aksi</MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd DataLabel="PBI ID">
-                    <span @onclick:stopPropagation="true">
-                        @if (NavigateToSprint.HasDelegate)
-                        {
-                            <MudLink Href="@GetScrumPath(context.Id)"
-                                     OnClick="@(() => NavigateToSprint.InvokeAsync(context.Id))">
-                                @context.Code
-                            </MudLink>
-                        }
-                        else
-                        {
-                            <MudLink Href="@GetScrumPath(context.Id)">
-                                @context.Code
-                            </MudLink>
-                        }
-                    </span>
-                </MudTd>
-                <MudTd DataLabel="Ringkasan PBI">
-                    <div class="pbi-item-summary">
-                        <MudText Typo="Typo.subtitle2" Class="pbi-module">@context.Module</MudText>
-                        <MudText Typo="Typo.body2" Class="pbi-summary">@context.Summary</MudText>
-                        @if (context.Images.Count > 0)
-                        {
-                            <div class="pbi-image-gallery" @onclick:stopPropagation="true">
-                                @foreach (var image in context.Images)
-                                {
-                                    <div class="pbi-image-thumbnail">
-                                        <a href="@image.Url" target="_blank" rel="noopener noreferrer">
-                                            <img src="@image.Url" alt="@($"Gambar {context.Code}")" />
-                                        </a>
-                                        <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small"
-                                                       Color="Color.Error" aria-label="Hapus gambar PBI"
-                                                       OnClick="@(() => DeleteImageAsync(image.Id))"
-                                                       Disabled="@ViewModel.IsSaving" />
-                                    </div>
-                                }
-                            </div>
-                        }
-                        <details class="pbi-details" @onclick:stopPropagation="true">
-                            <summary>Lihat AC dan DoD</summary>
-                            <div class="pbi-detail-content">
-                                <div>
-                                    <MudText Typo="Typo.caption" Class="pbi-detail-label">Acceptance Criteria</MudText>
-                                    <MudText Typo="Typo.body2">@context.AcceptanceCriteria</MudText>
-                                </div>
-                                <div>
-                                    <MudText Typo="Typo.caption" Class="pbi-detail-label">Definition of Done</MudText>
-                                    <MudText Typo="Typo.body2">@context.DefinitionOfDone</MudText>
-                                </div>
-                            </div>
-                        </details>
-                    </div>
-                </MudTd>
-                <MudTd DataLabel="Prioritas">
-                    <span class="@($"scrum-priority {GetPriorityClass(context.Priority)}")">
-                        @context.Priority
-                    </span>
-                </MudTd>
-                <MudTd DataLabel="Progres sprint">
-                    <div class="pbi-sprint-achievement">
-                        <MudProgressLinear Value="@(context.SprintCompletionPercent ?? 0)"
-                                           Color="Color.Success" Rounded="true" Size="Size.Small" />
-                        <MudText Typo="Typo.caption">
-                            @(context.SprintCompletionPercent is { } completionPercent
-                                ? $"{completionPercent:0.#}%"
-                                : "Belum ada sprint")
-                        </MudText>
-                    </div>
-                </MudTd>
-                <MudTd DataLabel="Target sprint">
-                    @(context.TargetSprint is { } sprintNumber ? $"Sprint {sprintNumber}" : "—")
-                </MudTd>
-                <MudTd DataLabel="Aksi">
-                    <div @onclick:stopPropagation="true">
-                    <div class="d-flex align-center">
-                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small"
-                                       aria-label="Edit Product Backlog Item"
-                                       OnClick="@(() => OpenDialogAsync(context))"
-                                       Disabled="@ViewModel.IsSaving" />
-                        <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Color="Color.Error"
-                                       Size="Size.Small" aria-label="Hapus Product Backlog Item"
-                                       OnClick="@(() => RequestDelete(context.Id))"
-                                       Disabled="@ViewModel.IsSaving" />
-                    </div>
-                    @if (_pendingDeleteId == context.Id)
+        <div class="pb-tbl">
+            <table>
+                <thead>
+                    <tr>
+                        <th @onclick='() => _sort = "code"'>PBI</th>
+                        <th>Ringkasan</th>
+                        <th @onclick='() => _sort = "pri"'>Prioritas</th>
+                        <th>Status</th>
+                        <th>Target</th>
+                        <th @onclick='() => _sort = "prog"'>Progres</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in shown)
                     {
-                        <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">
-                            Hapus PBI ini?
-                            <MudButton Size="Size.Small" Color="Color.Error"
-                                       OnClick="@(() => DeleteAsync(context.Id))">
-                                Hapus
-                            </MudButton>
-                            <MudButton Size="Size.Small" OnClick="CancelDelete">Batal</MudButton>
-                        </MudAlert>
-                    }
-                    </div>
-                </MudTd>
-            </RowTemplate>
-        </MudTable>
-
-        <div class="pbi-mobile-list">
-            @foreach (var item in ViewModel.Items)
-            {
-                <MudPaper Class="pbi-mobile-card" Elevation="0"
-                          @onclick="@(() => OpenSprintAsync(item.Id))">
-                    <div class="pbi-mobile-card-heading">
-                        <span @onclick:stopPropagation="true">
-                        @if (NavigateToSprint.HasDelegate)
-                        {
-                            <MudLink Href="@GetScrumPath(item.Id)"
-                                     OnClick="@(() => NavigateToSprint.InvokeAsync(item.Id))">
-                                @item.Code
-                            </MudLink>
-                        }
-                        else
-                        {
-                            <MudLink Href="@GetScrumPath(item.Id)">
-                                @item.Code
-                            </MudLink>
-                        }
-                        </span>
-                        <span class="@($"scrum-priority {GetPriorityClass(item.Priority)}")">
-                            @item.Priority
-                        </span>
-                    </div>
-                    <MudText Typo="Typo.subtitle2" Class="pbi-module">@item.Module</MudText>
-                    <MudText Typo="Typo.body2" Class="pbi-summary">@item.Summary</MudText>
-                    @if (item.Images.Count > 0)
-                    {
-                        <div class="pbi-image-gallery" @onclick:stopPropagation="true">
-                            @foreach (var image in item.Images)
-                            {
-                                <div class="pbi-image-thumbnail">
-                                    <a href="@image.Url" target="_blank" rel="noopener noreferrer">
-                                        <img src="@image.Url" alt="@($"Gambar {item.Code}")" />
-                                    </a>
-                                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small"
-                                                   Color="Color.Error" aria-label="Hapus gambar PBI"
-                                                   OnClick="@(() => DeleteImageAsync(image.Id))"
-                                                   Disabled="@ViewModel.IsSaving" />
+                        var row = item;
+                        <tr @onclick="@(() => _detailId = row.Id)">
+                            <td><span class="pb-code">@row.Code</span></td>
+                            <td>
+                                <b>@row.Module</b>
+                                <div class="pb-sub pb-clamp">@row.Summary</div>
+                            </td>
+                            <td><span class="pb-badge pb-b-@row.Priority">@row.Priority</span></td>
+                            <td><span class="pb-status"><i style="background:@GetStatusHex(GetStatus(row))"></i>@GetStatus(row)</span></td>
+                            <td>@(row.TargetSprint is { } sp ? $"Sprint {sp}" : "—")</td>
+                            <td>
+                                <div class="pb-mini">
+                                    <span><i style="width:@F(row.SprintCompletionPercent ?? 0)%"></i></span>
+                                    @(row.SprintCompletionPercent is { } pct ? $"{pct:0}%" : "–")
                                 </div>
-                            }
-                        </div>
+                            </td>
+                            <td class="pb-nowrap">
+                                <button type="button" class="pb-ib" aria-label="Edit Product Backlog Item"
+                                        @onclick="@(() => OpenDialogAsync(row))" @onclick:stopPropagation="true"
+                                        disabled="@ViewModel.IsSaving">
+                                    <MudIcon Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" />
+                                </button>
+                                <button type="button" class="pb-ib pb-del" aria-label="Hapus Product Backlog Item"
+                                        @onclick="@(() => RequestDelete(row.Id))" @onclick:stopPropagation="true"
+                                        disabled="@ViewModel.IsSaving">
+                                    <MudIcon Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" />
+                                </button>
+                            </td>
+                        </tr>
                     }
-                    <div class="pbi-mobile-meta">
-                        <span>@(item.TargetSprint is { } sprintNumber ? $"Sprint {sprintNumber}" : "Belum ada target")</span>
-                        <div class="pbi-sprint-achievement">
-                            <MudProgressLinear Value="@(item.SprintCompletionPercent ?? 0)"
-                                               Color="Color.Success" Rounded="true" Size="Size.Small" />
-                            <MudText Typo="Typo.caption">
-                                @(item.SprintCompletionPercent is { } completionPercent
-                                    ? $"{completionPercent:0.#}%"
-                                    : "Belum ada sprint")
-                            </MudText>
-                        </div>
-                    </div>
-                    <details class="pbi-details" @onclick:stopPropagation="true">
-                        <summary>Lihat AC dan DoD</summary>
-                        <div class="pbi-detail-content">
-                            <div>
-                                <MudText Typo="Typo.caption" Class="pbi-detail-label">Acceptance Criteria</MudText>
-                                <MudText Typo="Typo.body2">@item.AcceptanceCriteria</MudText>
-                            </div>
-                            <div>
-                                <MudText Typo="Typo.caption" Class="pbi-detail-label">Definition of Done</MudText>
-                                <MudText Typo="Typo.body2">@item.DefinitionOfDone</MudText>
-                            </div>
-                        </div>
-                    </details>
-                    <div @onclick:stopPropagation="true">
-                    <div class="pbi-mobile-actions">
-                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small"
-                                       aria-label="Edit Product Backlog Item"
-                                       OnClick="@(() => OpenDialogAsync(item))"
-                                       Disabled="@ViewModel.IsSaving" />
-                        <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Color="Color.Error"
-                                       Size="Size.Small" aria-label="Hapus Product Backlog Item"
-                                       OnClick="@(() => RequestDelete(item.Id))"
-                                       Disabled="@ViewModel.IsSaving" />
-                    </div>
-                    @if (_pendingDeleteId == item.Id)
-                    {
-                        <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">
-                            Hapus PBI ini?
-                            <MudButton Size="Size.Small" Color="Color.Error"
-                                       OnClick="@(() => DeleteAsync(item.Id))">
-                                Hapus
-                            </MudButton>
-                            <MudButton Size="Size.Small" OnClick="CancelDelete">Batal</MudButton>
-                        </MudAlert>
-                    }
-                    </div>
-                </MudPaper>
-            }
+                </tbody>
+            </table>
         </div>
+        @if (_pendingDeleteId is { } pendingId && all.FirstOrDefault(i => i.Id == pendingId) is { } pending)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-3">
+                Hapus @pending.Code?
+                <MudButton Size="Size.Small" Color="Color.Error" OnClick="@(() => DeleteAsync(pending.Id))">Hapus</MudButton>
+                <MudButton Size="Size.Small" OnClick="CancelDelete">Batal</MudButton>
+            </MudAlert>
+        }
     }
-</MudPaper>
+}
+
+</div>
+
+@if (DetailItem is { } detail)
+{
+    <div class="pb-overlay" @onclick="CloseDetail"></div>
+    <aside class="pb-drawer" role="dialog" aria-label="Detail @detail.Code">
+        <div class="pb-dh">
+            <button type="button" class="pb-x" aria-label="Tutup" @onclick="CloseDetail">
+                <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
+            </button>
+            <span class="pb-code pb-code-y">@detail.Code</span>
+            <span class="pb-badge pb-b-@detail.Priority pb-b-white">@detail.Priority</span>
+            <h2>@detail.Module</h2>
+            <p>@detail.Summary</p>
+        </div>
+        <div class="pb-db">
+            <div class="pb-dstat">
+                @Ring(detail.SprintCompletionPercent, 70)
+                <div class="pb-meta">
+                    <span>Status: <strong>@GetStatus(detail)</strong></span>
+                    <span>Target: <strong>@(detail.TargetSprint is { } t ? $"Sprint {t}" : "Belum ada")</strong></span>
+                </div>
+            </div>
+            <h4>PIC</h4>
+            @if (PicsOf(detail).Count == 0)
+            {
+                <span class="pb-sub">Belum ada PIC. PIC diambil dari PIC task pada sprint PBI ini (nickname).</span>
+            }
+            else
+            {
+                <div class="pb-dpics">
+                    @foreach (var name in PicsOf(detail))
+                    {
+                        <span class="pb-dpic"><span class="pb-av" style="background:@GetAvatarHex(name)">@GetInitials(name)</span>@name</span>
+                    }
+                </div>
+            }
+            <h4>Acceptance Criteria</h4>
+            <ul>
+                @foreach (var line in SplitLines(detail.AcceptanceCriteria))
+                {
+                    <li>@line</li>
+                }
+            </ul>
+            <h4>Definition of Done</h4>
+            <p class="pb-prewrap">@detail.DefinitionOfDone</p>
+            <h4>Lampiran gambar (@detail.Images.Count)</h4>
+            @if (detail.Images.Count == 0)
+            {
+                <span class="pb-sub">Tidak ada gambar.</span>
+            }
+            <div class="pb-gallery">
+                @foreach (var image in detail.Images)
+                {
+                    var imageId = image.Id;
+                    <div class="pb-gi">
+                        <a href="@image.Url" target="_blank" rel="noopener noreferrer">
+                            <img src="@image.Url" alt="Gambar @detail.Code" />
+                        </a>
+                        <button type="button" aria-label="Hapus gambar PBI" @onclick="@(() => DeleteImageAsync(imageId))"
+                                disabled="@ViewModel.IsSaving">
+                            <MudIcon Icon="@Icons.Material.Filled.Close" Size="Size.Small" />
+                        </button>
+                    </div>
+                }
+            </div>
+        </div>
+        <div class="pb-df">
+            <button type="button" class="pb-btn pb-btn-primary" @onclick="@(() => OpenSprintAsync(detail.Id))">
+                Buka Sprint <MudIcon Icon="@Icons.Material.Filled.ArrowForward" Size="Size.Small" />
+            </button>
+            <button type="button" class="pb-btn pb-btn-ghost" @onclick="@(() => OpenDialogAsync(detail))"
+                    disabled="@ViewModel.IsSaving">
+                <MudIcon Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" /> Edit
+            </button>
+        </div>
+    </aside>
+}
 
 @code {
+    private static readonly string[] PriorityOrder = ["Tinggi", "Sedang", "Rendah"];
+    private static readonly string[] StatusOrder = ["Backlog", "Berjalan", "Selesai"];
+
     private int? _pendingDeleteId;
+    private string _status = "all";
+    private int? _detailId;
+    private string _search = string.Empty;
+    private string _priority = "all";
+    private string _sprint = "all";
+    private string _sort = "code";
+    private string _view = "board";
+    private string _group = "status";
+    private readonly HashSet<string> _foldedColumns = [];
+    private bool _onlyTargeted;
+    private readonly HashSet<int> _openIds = [];
 
     [Parameter] public EventCallback<int> NavigateToSprint { get; set; }
     [Parameter] public string Initiative { get; set; } = ScrumInitiative.SmartRefueling;
 
-    private string ScrumPath => ScrumInitiative.GetScrumPath(Initiative);
+    private ScrumProductBacklogItemRow? DetailItem =>
+        _detailId is { } id ? ViewModel.Items.FirstOrDefault(item => item.Id == id) : null;
+
+    private bool IsAllActive =>
+        _priority == "all" && _status == "all" && _sprint == "all" && !_onlyTargeted &&
+        string.IsNullOrWhiteSpace(_search);
+
+    private string ScrumPath =>ScrumInitiative.GetScrumPath(Initiative);
 
     private string GetScrumPath(int productBacklogItemId) =>
         $"{ScrumPath}?productBacklogItemId={productBacklogItemId}";
 
-    private Task OnPbiRowClickAsync(TableRowClickEventArgs<ScrumProductBacklogItemRow> args) =>
-        args.Item is { } item ? OpenSprintAsync(item.Id) : Task.CompletedTask;
+    private static string F(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private int CountStatus(string status) => ViewModel.Items.Count(item => GetStatus(item) == status);
+
+    private int StatusPercent(string status) => ViewModel.Items.Count == 0
+        ? 0
+        : (int)Math.Round((double)CountStatus(status) / ViewModel.Items.Count * 100);
+
+    private void SetStatus(string status) => _status = _status == status ? "all" : status;
+
+    private List<ScrumProductBacklogItemRow> Filtered()
+    {
+        var query = _search.Trim();
+        var result = ViewModel.Items.Where(item =>
+            (_priority == "all" || item.Priority == _priority) &&
+            (_status == "all" || GetStatus(item) == _status) &&
+            (!_onlyTargeted || item.TargetSprint.HasValue) &&
+            (_sprint == "all" ||
+                (_sprint == "none" ? !item.TargetSprint.HasValue : item.TargetSprint.ToString() == _sprint)) &&
+            (query.Length == 0 ||
+                item.Code.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                item.Module.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                item.Summary.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                PicsOf(item).Any(pic => pic.Contains(query, StringComparison.OrdinalIgnoreCase))));
+        return _sort switch
+        {
+            "pri" => result.OrderBy(item => Array.IndexOf(PriorityOrder, item.Priority)).ThenBy(item => item.Id).ToList(),
+            "prog" => result.OrderByDescending(item => item.SprintCompletionPercent ?? -1).ThenBy(item => item.Id).ToList(),
+            _ => result.OrderBy(item => item.Id).ToList()
+        };
+    }
+
+    private static string GetStatus(ScrumProductBacklogItemRow item) => item.SprintCompletionPercent switch
+    {
+        null => "Backlog",
+        >= 100 => "Selesai",
+        _ => "Berjalan"
+    };
+
+    private static string GetStatusHex(string status) => status switch
+    {
+        "Selesai" => "#1f9d6b",
+        "Berjalan" => "#e8890c",
+        _ => "#9aa3bd"
+    };
+
+    private static IEnumerable<string> SplitLines(string text) =>
+        text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    private void OnSearchInput(ChangeEventArgs args) => _search = args.Value?.ToString() ?? string.Empty;
+    private void OnSprintFilterChanged(ChangeEventArgs args) => _sprint = args.Value?.ToString() ?? "all";
+    private void OnSortChanged(ChangeEventArgs args) => _sort = args.Value?.ToString() ?? "code";
+
+    private void SetPriority(string priority, bool toggle = true) =>
+        _priority = toggle && _priority == priority ? "all" : priority;
+
+    private void ToggleTargeted() => _onlyTargeted = !_onlyTargeted;
+
+    private void ResetFilters()
+    {
+        _priority = "all";
+        _status = "all";
+        _sprint = "all";
+        _search = string.Empty;
+        _onlyTargeted = false;
+    }
+
+    private void ToggleOpen(int id)
+    {
+        if (!_openIds.Remove(id))
+        {
+            _openIds.Add(id);
+        }
+    }
+
+    private void CloseDetail() => _detailId = null;
 
     private async Task OpenSprintAsync(int productBacklogItemId)
     {
@@ -397,26 +532,501 @@
     private async Task DeleteAsync(int id)
     {
         _pendingDeleteId = null;
+        if (_detailId == id)
+        {
+            _detailId = null;
+        }
+
         await ViewModel.DeleteAsync(id, Initiative);
     }
 
     private Task DeleteImageAsync(int imageId) => ViewModel.DeleteImageAsync(imageId, Initiative);
 
-    private static string GetPriorityClass(string priority) => priority switch
-    {
-        "Tinggi" => "priority-high",
-        "Rendah" => "priority-low",
-        _ => "priority-medium"
-    };
-
-    private static Color GetPriorityColor(string priority) => priority switch
-    {
-        "Tinggi" => Color.Error,
-        "Rendah" => Color.Success,
-        _ => Color.Warning
-    };
-
     private void OnViewModelStateChanged() => _ = InvokeAsync(StateHasChanged);
 
     public void Dispose() => ViewModel.StateChanged -= OnViewModelStateChanged;
+
+    private sealed record BoardColumn(
+        string Key, string Title, string Icon, string Accent, string Tint, string Border, string Ink,
+        List<ScrumProductBacklogItemRow> Items);
+
+    private void OnGroupChanged(ChangeEventArgs args)
+    {
+        _group = args.Value?.ToString() ?? "status";
+        _foldedColumns.Clear();
+    }
+
+    private void ToggleFold(string key)
+    {
+        if (!_foldedColumns.Remove(key))
+        {
+            _foldedColumns.Add(key);
+        }
+    }
+
+    private List<BoardColumn> GetBoardColumns(List<ScrumProductBacklogItemRow> items)
+    {
+        switch (_group)
+        {
+            case "sched":
+                var schedules = items.Select(i => (Item: i, Kind: GetSchedule(i).Kind)).ToList();
+                (string Key, string Title, string Icon, string Accent, string Tint, string Border, string Ink, string[] Kinds)[] defs =
+                [
+                    ("late", "Terlambat", Icons.Material.Outlined.ErrorOutline, "#dc3545", "#fdeff0", "#f5c6cb", "#6e1a22", ["late"]),
+                    ("risk", "Berisiko", Icons.Material.Outlined.WarningAmber, "#d97706", "#fff6e5", "#f6dfb0", "#6b4300", ["risk"]),
+                    ("ok", "Sesuai jadwal", Icons.Material.Outlined.Flag, "#16875d", "#e8f6ef", "#bfe3d1", "#0d4a33", ["ok", "plan"]),
+                    ("done", "Selesai", Icons.Material.Outlined.TaskAlt, "#0d6b4b", "#eef7f2", "#cfe6da", "#0d4a33", ["done"]),
+                    ("none", "Belum dijadwalkan", Icons.Material.Outlined.EventBusy, "#667290", "#f0f2f7", "#d9deea", "#2b3550", ["none"])
+                ];
+                return defs.Select(d => new BoardColumn(
+                    $"sched-{d.Key}", d.Title, d.Icon, d.Accent, d.Tint, d.Border, d.Ink,
+                    schedules.Where(s => d.Kinds.Contains(s.Kind)).Select(s => s.Item).ToList())).ToList();
+            case "pri":
+                return PriorityOrder.Select(p => new BoardColumn(
+                    p, p, GetPriorityIcon(p), GetPriorityHex(p), GetTint(p), GetBorder(p), GetInk(p),
+                    items.Where(i => i.Priority == p).ToList())).ToList();
+            case "sprint":
+                var columns = items.Where(i => i.TargetSprint.HasValue)
+                    .Select(i => i.TargetSprint!.Value).Distinct().Order()
+                    .Select(n => new BoardColumn(
+                        $"sprint-{n}", $"Sprint {n}", Icons.Material.Outlined.Flag,
+                        "#263c7f", "#eef2fb", "#cfd9f1", "#1a2b5c",
+                        items.Where(i => i.TargetSprint == n).ToList()))
+                    .ToList();
+                columns.Add(new BoardColumn(
+                    "sprint-none", "Belum ada target", Icons.Material.Outlined.EventBusy,
+                    "#667290", "#f0f2f7", "#d9deea", "#2b3550",
+                    items.Where(i => !i.TargetSprint.HasValue).ToList()));
+                return columns;
+            default:
+                return StatusOrder.Select(s => new BoardColumn(
+                    s, s, GetStatusIcon(s), GetStatusAccent(s), GetTint(s), GetBorder(s), GetInk(s),
+                    items.Where(i => GetStatus(i) == s).ToList())).ToList();
+        }
+    }
+
+    private const int SprintDays = 14;
+    private static readonly CultureInfo IdCulture = CultureInfo.GetCultureInfo("id-ID");
+
+    private sealed record Schedule(
+        string Kind, string Label, string Hex, string Icon, string Title,
+        DateTime? Deadline, string DaysText, int? TimePercent, string Note);
+
+    private static Schedule GetSchedule(ScrumProductBacklogItemRow item)
+    {
+        var progress = item.SprintCompletionPercent;
+        var target = item.TargetSprint;
+        var start = item.StartDate?.Date;
+        var done = progress >= 100;
+
+        if (target is null)
+        {
+            return done
+                ? new("done", "Selesai", "#16875d", Icons.Material.Outlined.TaskAlt, "Selesai", null, "", null, "Tanpa target sprint")
+                : new("none", "Belum dijadwalkan", "#667290", Icons.Material.Outlined.EventBusy,
+                    "Belum dijadwalkan", null, "", null, "Belum ada target dan sprint");
+        }
+
+        if (start is null)
+        {
+            return new("plan", "Terjadwal", "#263c7f", Icons.Material.Outlined.Adjust,
+                $"Target {target} sprint", null, "", null, $"≈ {target * 2} minggu · belum ada sprint dimulai");
+        }
+
+        var totalDays = target.Value * SprintDays;
+        var elapsedDays = Math.Max(0, (DateTime.Today - start.Value).Days);
+        var deadline = start.Value.AddDays(totalDays);
+        var daysLeft = (deadline - DateTime.Today).Days;
+        var timePercent = (int)Math.Round(Math.Min(100d, (double)elapsedDays / totalDays * 100));
+        var currentSprint = Math.Min(target.Value, elapsedDays / SprintDays + 1);
+        var title = $"Sprint {currentSprint} dari {target}";
+
+        if (done)
+        {
+            return new("done", "Selesai", "#16875d", Icons.Material.Outlined.TaskAlt, title, deadline, "selesai", null, "");
+        }
+
+        var daysText = daysLeft < 0 ? $"lewat {-daysLeft} hari" : $"sisa {daysLeft} hari";
+        if (daysLeft < 0)
+        {
+            return new("late", "Terlambat", "#dc3545", Icons.Material.Outlined.ErrorOutline,
+                title, deadline, daysText, timePercent, "");
+        }
+
+        if ((progress ?? 0) < timePercent - 15)
+        {
+            return new("risk", "Berisiko", "#d97706", Icons.Material.Outlined.WarningAmber,
+                title, deadline, daysText, timePercent, "");
+        }
+
+        return new("ok", "Sesuai jadwal", "#16875d", Icons.Material.Outlined.Flag,
+            title, deadline, daysText, timePercent, "");
+    }
+
+    private static (string Tint, string Border) GetScheduleTint(string kind) => kind switch
+    {
+        "late" => ("#fdeff0", "#f2b8be"),
+        "risk" => ("#fff6e5", "#f2d49a"),
+        "ok" or "done" => ("#e9f6ef", "#b9dfcb"),
+        "plan" => ("#eef2fb", "#c5d0ee"),
+        _ => ("#f1f3f8", "#cfd5e3")
+    };
+
+    private bool _exporting;
+
+    private async Task ExportAsJpgAsync()
+    {
+        if (_exporting)
+        {
+            return;
+        }
+
+        _exporting = true;
+        _detailId = null;
+        StateHasChanged();
+        try
+        {
+            // Beri waktu render ulang (cap tanggal tampil, kolom terlipat dibuka) sebelum difoto.
+            await Task.Delay(150);
+            var fileName = $"product-backlog-{Initiative.ToLowerInvariant()}-{DateTime.Today:yyyyMMdd}.jpg";
+            var ok = await JS.InvokeAsync<bool>(
+                "panoramicCapture.save", "#pb-capture", fileName, null, ".pb-bqa,.pb-pop,.pb-fb,.pb-confirm");
+            if (!ok)
+            {
+                Snackbar.Add("JPG gagal dibuat. Pastikan daftar PBI sudah tampil.", Severity.Warning);
+            }
+        }
+        catch (Exception exception)
+        {
+            Logger.LogError(exception, "Gagal mengunduh JPG Product Backlog Item");
+            Snackbar.Add("JPG gagal dibuat. Coba lagi.", Severity.Error);
+        }
+        finally
+        {
+            _exporting = false;
+        }
+    }
+
+    private static string GetBarHex(ScrumProductBacklogItemRow item, Schedule schedule) => schedule.Kind switch
+    {
+        "late" => "#dc3545",
+        "risk" => "#d97706",
+        _ => GetProgressHex(item.SprintCompletionPercent)
+    };
+
+    private static string FormatAge(DateTime createdAt)
+    {
+        var days = Math.Max(0, (DateTime.Today - createdAt.Date).Days);
+        return days switch
+        {
+            0 => "hari ini",
+            < 7 => $"{days} hari lalu",
+            < 30 => $"{(int)Math.Round(days / 7d)} mgg lalu",
+            < 365 => $"{(int)Math.Round(days / 30d)} bln lalu",
+            _ => $"{(int)Math.Round(days / 365d)} thn lalu"
+        };
+    }
+
+    private static readonly string[] AvatarPalette =
+        ["#263c7f", "#0b7a9b", "#6b5bd2", "#12875a", "#c2410c", "#a21caf", "#b45309", "#0f766e"];
+
+    private static IReadOnlyList<string> PicsOf(ScrumProductBacklogItemRow item) => item.Pics ?? [];
+
+    private static string GetInitials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return parts.Length switch
+        {
+            0 => "?",
+            1 => parts[0].Length > 1
+                ? parts[0][..2].ToUpperInvariant()
+                : parts[0].ToUpperInvariant(),
+            _ => $"{char.ToUpperInvariant(parts[0][0])}{char.ToUpperInvariant(parts[1][0])}"
+        };
+    }
+
+    private static string GetAvatarHex(string name)
+    {
+        var hash = 0;
+        foreach (var ch in name.ToLowerInvariant())
+        {
+            hash = (hash * 31 + ch) & 0x7fffffff;
+        }
+
+        return AvatarPalette[hash % AvatarPalette.Length];
+    }
+
+    private static string GetPriorityHex(string priority) => priority switch
+    {
+        "Tinggi" => "#dc3545",
+        "Rendah" => "#16875d",
+        _ => "#d97706"
+    };
+
+    private static string GetStatusAccent(string status) => status switch
+    {
+        "Selesai" => "#16875d",
+        "Berjalan" => "#e08a00",
+        _ => "#6b5bd2"
+    };
+
+    private static string GetTint(string key) => key switch
+    {
+        "Backlog" => "#f1effc",
+        "Berjalan" or "Sedang" => "#fff6e5",
+        "Selesai" or "Rendah" => "#e8f6ef",
+        "Tinggi" => "#fdeff0",
+        _ => "#eef2fb"
+    };
+
+    private static string GetBorder(string key) => key switch
+    {
+        "Backlog" => "#dcd7f6",
+        "Berjalan" or "Sedang" => "#f6dfb0",
+        "Selesai" or "Rendah" => "#bfe3d1",
+        "Tinggi" => "#f5c6cb",
+        _ => "#cfd9f1"
+    };
+
+    private static string GetInk(string key) => key switch
+    {
+        "Backlog" => "#2d2663",
+        "Berjalan" or "Sedang" => "#6b4300",
+        "Selesai" or "Rendah" => "#0d4a33",
+        "Tinggi" => "#6e1a22",
+        _ => "#1a2b5c"
+    };
+
+    private static string GetPriorityIcon(string priority) => priority switch
+    {
+        "Tinggi" => Icons.Material.Outlined.LocalFireDepartment,
+        "Rendah" => Icons.Material.Outlined.ArrowDownward,
+        _ => Icons.Material.Outlined.Remove
+    };
+
+    private static string GetStatusIcon(string status) => status switch
+    {
+        "Selesai" => Icons.Material.Outlined.TaskAlt,
+        "Berjalan" => Icons.Material.Outlined.Autorenew,
+        _ => Icons.Material.Outlined.Inbox
+    };
+
+    private static string GetProgressHex(double? percent) => percent switch
+    {
+        null => "#b6bfd6",
+        >= 100 => "#16875d",
+        >= 50 => "#263c7f",
+        > 0 => "#d97706",
+        _ => "#b6bfd6"
+    };
+
+    private RenderFragment BoardCard(ScrumProductBacklogItemRow item) =>
+        @<div class="pb-bcard pb-p-@item.Priority" tabindex="0" role="button"
+              @onclick="@(() => _detailId = item.Id)"
+              @onkeydown="@(e => { if (e.Key == "Enter") _detailId = item.Id; })">
+            @if (_pendingDeleteId == item.Id)
+            {
+                <div class="pb-confirm" @onclick:stopPropagation="true">
+                    <b>Hapus @item.Code?</b>
+                    <span class="pb-sub">Tindakan ini tidak dapat dibatalkan.</span>
+                    <div>
+                        <button type="button" class="pb-btn pb-btn-ghost" @onclick="CancelDelete">Batal</button>
+                        <button type="button" class="pb-btn pb-btn-danger" @onclick="@(() => DeleteAsync(item.Id))"
+                                disabled="@ViewModel.IsSaving">Hapus</button>
+                    </div>
+                </div>
+            }
+            <div class="pb-bl1">
+                <span class="pb-code">@item.Code</span>
+                <span class="pb-bpill pb-b-@item.Priority">
+                    <MudIcon Icon="@GetPriorityIcon(item.Priority)" Size="Size.Small" />@item.Priority
+                </span>
+                @if (_group != "status")
+                {
+                    <span class="pb-bstt" style="color:@GetStatusAccent(GetStatus(item))">
+                        <MudIcon Icon="@GetStatusIcon(GetStatus(item))" Size="Size.Small" />@GetStatus(item)
+                    </span>
+                }
+                <div class="pb-bqa">
+                    <button type="button" aria-label="Edit Product Backlog Item" title="Edit"
+                            @onclick="@(() => OpenDialogAsync(item))" @onclick:stopPropagation="true"
+                            disabled="@ViewModel.IsSaving">
+                        <MudIcon Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" />
+                    </button>
+                    <button type="button" aria-label="Hapus Product Backlog Item" title="Hapus"
+                            @onclick="@(() => RequestDelete(item.Id))" @onclick:stopPropagation="true"
+                            disabled="@ViewModel.IsSaving">
+                        <MudIcon Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" />
+                    </button>
+                    <button type="button" aria-label="Buka Sprint" title="Buka Sprint"
+                            @onclick="@(() => OpenSprintAsync(item.Id))" @onclick:stopPropagation="true">
+                        <MudIcon Icon="@Icons.Material.Outlined.ArrowForward" Size="Size.Small" />
+                    </button>
+                </div>
+            </div>
+            <div class="pb-bmh">
+                <div class="pb-bmt"><MudIcon Icon="@GetPriorityIcon(item.Priority)" Size="Size.Small" /></div>
+                <div class="pb-bmh-text">
+                    <div class="pb-bmod">@item.Module</div>
+                </div>
+            </div>
+            @{ var schedule = GetSchedule(item); }
+            <div class="pb-sch @(schedule.Kind == "none" ? "none" : "")" style="--sc:@schedule.Hex;--st:@GetScheduleTint(schedule.Kind).Tint;--sb:@GetScheduleTint(schedule.Kind).Border">
+                <div class="pb-sch-t">
+                    <MudIcon Icon="@schedule.Icon" Size="Size.Small" />
+                    @schedule.Title
+                    <span class="pb-sch-tag">@schedule.Label</span>
+                </div>
+                <div class="pb-sch-d">
+                    @if (schedule.Deadline is { } deadline)
+                    {
+                        <span><MudIcon Icon="@Icons.Material.Outlined.CalendarMonth" Size="Size.Small" />tenggat @deadline.ToString("d MMM", IdCulture)</span>
+                        <span><MudIcon Icon="@Icons.Material.Outlined.Schedule" Size="Size.Small" />@schedule.DaysText</span>
+                    }
+                    else
+                    {
+                        <span>@schedule.Note</span>
+                    }
+                </div>
+            </div>
+            <div class="pb-bmeta">
+                @if (item.CreatedAt is { } createdAt)
+                {
+                    <span title="Dibuat @createdAt.ToString("d MMM yyyy", IdCulture)">
+                        <MudIcon Icon="@Icons.Material.Outlined.History" Size="Size.Small" />dibuat @FormatAge(createdAt)
+                    </span>
+                }
+                <span><MudIcon Icon="@Icons.Material.Outlined.Checklist" Size="Size.Small" />@SplitLines(item.AcceptanceCriteria).Count() AC</span>
+                @if (item.Images.Count > 0)
+                {
+                    <span><MudIcon Icon="@Icons.Material.Outlined.Image" Size="Size.Small" />@item.Images.Count</span>
+                }
+            </div>
+            <div class="pb-bpic" title="@(PicsOf(item).Count == 0 ? "Belum ada PIC" : string.Join(", ", PicsOf(item)))">
+                @if (PicsOf(item).Count == 0)
+                {
+                    <span class="pb-bpic-none">
+                        <MudIcon Icon="@Icons.Material.Outlined.PersonOutline" Size="Size.Small" />Belum ada PIC
+                    </span>
+                }
+                else
+                {
+                    <span class="pb-avs">
+                        @foreach (var name in PicsOf(item).Take(3))
+                        {
+                            <span class="pb-av" style="background:@GetAvatarHex(name)">@GetInitials(name)</span>
+                        }
+                    </span>
+                    <span class="pb-bpic-names">@string.Join(", ", PicsOf(item).Take(2))@(PicsOf(item).Count > 2 ? $" +{PicsOf(item).Count - 2}" : "")</span>
+                }
+            </div>
+            @if (item.SprintCompletionPercent.HasValue)
+            {
+                var barHex = GetBarHex(item, schedule);
+                <div class="pb-bpg">
+                    <div class="pb-bpgb">
+                        <i style="width:@F(item.SprintCompletionPercent.Value)%;background:@barHex"></i>
+                        @if (schedule.TimePercent is { } timePercent && schedule.Kind != "done")
+                        {
+                            <u style="left:@(timePercent)%" title="Seharusnya sekitar @(timePercent)%"></u>
+                        }
+                    </div>
+                    <b style="color:@barHex">@($"{item.SprintCompletionPercent.Value:0}%")</b>
+                </div>
+                @if (schedule.TimePercent is { } legendPercent && schedule.Kind != "done")
+                {
+                    <div class="pb-bpgleg"><span>progres kerja</span><span>▎ target waktu @(legendPercent)%</span></div>
+                }
+            }
+            <div class="pb-pop" aria-hidden="true">
+                <small>Status</small>@GetStatus(item)
+                <small>Acceptance Criteria</small>
+                @foreach (var line in SplitLines(item.AcceptanceCriteria))
+                {
+                    <div>• @line</div>
+                }
+                <small>Definition of Done</small><span class="pb-prewrap">@item.DefinitionOfDone</span>
+            </div>
+        </div>;
+
+    private RenderFragment Ring(double? percent, int size) =>
+        @<div class="pb-ring" style="width:@(size)px;height:@(size)px">
+            <svg viewBox="0 0 54 54" width="@size" height="@size" aria-hidden="true">
+                <circle cx="27" cy="27" r="22" fill="none" stroke="#e4e8f1" stroke-width="6" />
+                <circle cx="27" cy="27" r="22" fill="none" stroke="@((percent ?? 0) >= 100 ? "#1f9d6b" : "#263c7f")"
+                        stroke-width="6" stroke-linecap="round"
+                        stroke-dasharray="@F(2 * Math.PI * 22 * Math.Clamp(percent ?? 0, 0, 100) / 100) @F(2 * Math.PI * 22)"
+                        transform="rotate(-90 27 27)" />
+            </svg>
+            <b>@(percent is { } p ? $"{p:0}%" : "–")</b>
+        </div>;
+
+    private RenderFragment Card(ScrumProductBacklogItemRow item, int index) =>
+        @<div class="pb-card pb-p-@item.Priority @(_openIds.Contains(item.Id) ? "open" : "")"
+              style="animation-delay:@(Math.Min(index, 12) * 40)ms" tabindex="0" role="button"
+              @onclick="@(() => _detailId = item.Id)"
+              @onkeydown="@(e => { if (e.Key == "Enter") _detailId = item.Id; })">
+            @if (_pendingDeleteId == item.Id)
+            {
+                <div class="pb-confirm" @onclick:stopPropagation="true">
+                    <b>Hapus @item.Code?</b>
+                    <span class="pb-sub">Tindakan ini tidak dapat dibatalkan.</span>
+                    <div>
+                        <button type="button" class="pb-btn pb-btn-ghost" @onclick="CancelDelete">Batal</button>
+                        <button type="button" class="pb-btn pb-btn-danger" @onclick="@(() => DeleteAsync(item.Id))"
+                                disabled="@ViewModel.IsSaving">Hapus</button>
+                    </div>
+                </div>
+            }
+            <div class="pb-row1">
+                <span class="pb-code">@item.Code</span>
+                <span class="pb-badge pb-b-@item.Priority">@item.Priority</span>
+                <span class="pb-status"><i style="background:@GetStatusHex(GetStatus(item))"></i>@GetStatus(item)</span>
+            </div>
+            <div class="pb-mod">@item.Module</div>
+            <p class="pb-summary">@item.Summary</p>
+            <div class="pb-mid">
+                @Ring(item.SprintCompletionPercent, 54)
+                <div class="pb-meta">
+                    <span>Target: <strong>@(item.TargetSprint is { } sp ? $"Sprint {sp}" : "Belum ada")</strong></span>
+                    <span>@(item.SprintCompletionPercent.HasValue ? "Progres sprint" : "Belum ada sprint")</span>
+                </div>
+                @if (item.Images.Count > 0)
+                {
+                    <div class="pb-thumbs">
+                        @foreach (var image in item.Images.Take(3))
+                        {
+                            <img src="@image.Url" alt="Gambar @item.Code" loading="lazy" />
+                        }
+                        @if (item.Images.Count > 3)
+                        {
+                            <span>+@(item.Images.Count - 3)</span>
+                        }
+                    </div>
+                }
+            </div>
+            <div class="pb-exp">
+                <div><small>Acceptance Criteria</small>@foreach (var line in SplitLines(item.AcceptanceCriteria)) { <span>• @line</span> }</div>
+                <div><small>Definition of Done</small><span class="pb-prewrap">@item.DefinitionOfDone</span></div>
+            </div>
+            <div class="pb-foot">
+                <button type="button" class="pb-link" @onclick="@(() => ToggleOpen(item.Id))" @onclick:stopPropagation="true">
+                    @(_openIds.Contains(item.Id) ? "▴ Sembunyikan" : "▾ AC & DoD")
+                </button>
+                <a class="pb-link" href="@GetScrumPath(item.Id)" @onclick:stopPropagation="true"
+                   @onclick:preventDefault="true" @onclick="@(() => OpenSprintAsync(item.Id))">Buka Sprint →</a>
+                <div class="pb-acts">
+                    <button type="button" class="pb-ib" aria-label="Edit Product Backlog Item"
+                            @onclick="@(() => OpenDialogAsync(item))" @onclick:stopPropagation="true"
+                            disabled="@ViewModel.IsSaving">
+                        <MudIcon Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" />
+                    </button>
+                    <button type="button" class="pb-ib pb-del" aria-label="Hapus Product Backlog Item"
+                            @onclick="@(() => RequestDelete(item.Id))" @onclick:stopPropagation="true"
+                            disabled="@ViewModel.IsSaving">
+                        <MudIcon Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" />
+                    </button>
+                </div>
+            </div>
+        </div>;
 }

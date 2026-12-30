@@ -698,6 +698,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(item => item.Priority).HasMaxLength(20).IsRequired();
             entity.Property(item => item.Status).HasMaxLength(30).IsRequired();
             entity.Property(item => item.DefinitionOfDone).HasColumnType("nvarchar(max)").IsRequired();
+            entity.Property(item => item.CreatedAt)
+                .HasColumnType("datetime2(0)")
+                .HasDefaultValueSql("SYSDATETIME()");
             entity.HasMany(item => item.Images)
                 .WithOne(image => image.ProductBacklogItem)
                 .HasForeignKey(image => image.ProductBacklogItemId)
