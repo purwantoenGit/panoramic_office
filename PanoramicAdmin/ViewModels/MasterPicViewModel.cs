@@ -389,7 +389,7 @@ public sealed class MasterPicViewModel(
     private static string? NormalizeNickname(string? nickname)
     {
         var trimmed = nickname?.Trim();
-        return string.IsNullOrEmpty(trimmed) ? null : trimmed.Length > 50 ? trimmed[..50] : trimmed;
+        return string.IsNullOrEmpty(trimmed) ? null : trimmed.Length > 100 ? trimmed[..100] : trimmed;
     }
 
     private static string? NormalizeDivision(string? division)

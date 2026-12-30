@@ -56,7 +56,7 @@ END;
 IF COL_LENGTH(N'dbo.pano_master_pic', N'Nickname') IS NULL
 BEGIN
     ALTER TABLE [dbo].[pano_master_pic]
-        ADD [Nickname] nvarchar(50) NULL;
+        ADD [Nickname] nvarchar(100) NULL;
 END;
 
 IF NOT EXISTS

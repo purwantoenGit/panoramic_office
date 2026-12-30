@@ -110,6 +110,10 @@
                         <span class="av">@GetInitials(pic.Nama)</span>
                         <div class="who">
                             <b>@pic.Nama</b>
+                            @if (!string.IsNullOrWhiteSpace(pic.Nickname))
+                            {
+                                <small>“@pic.Nickname”</small>
+                            }
                             <span class="role">@(string.IsNullOrWhiteSpace(pic.Role) ? "Belum diisi" : pic.Role)</span>
                         </div>
                         <div class="menu">
@@ -178,7 +182,7 @@
                         var confirming = ViewModel.PendingDeleteId == pic.Id;
                         <tr class="@(confirming ? "confirming" : string.Empty)" style="@($"--c:{ColorOf(pic.Role)}")" @key="pic.Id">
                             <td><div class="nm"><span class="av">@GetInitials(pic.Nama)</span>@pic.Nama</div></td>
-                            <td>@if (string.IsNullOrWhiteSpace(pic.Nickname)) { <span class="nil">Belum diisi</span> } else { @pic.Nickname }</td>
+                            <td>@if (string.IsNullOrWhiteSpace(pic.Nickname)) { <span class="nil">–</span> } else { @pic.Nickname }</td>
                             <td>@if (string.IsNullOrWhiteSpace(pic.Division)) { <span class="nil">Belum diisi</span> } else { @pic.Division }</td>
                             <td><span class="role">@(string.IsNullOrWhiteSpace(pic.Role) ? "Belum diisi" : pic.Role)</span></td>
                             <td>@if (string.IsNullOrWhiteSpace(pic.Email)) { <span class="nil">Belum diisi</span> } else { @pic.Email }</td>

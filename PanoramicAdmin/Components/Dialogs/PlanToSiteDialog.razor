@@ -229,7 +229,7 @@
     private IReadOnlyList<MasterPic> Available => Pics
         .Where(pic => !string.Equals(pic.Role?.Trim(), "Audience", StringComparison.OrdinalIgnoreCase) &&
                       _assigned.All(item => item.PicId != pic.Id) &&
-                      (_picSearch.Length == 0 || pic.Nama.Contains(_picSearch.Trim(), StringComparison.OrdinalIgnoreCase)))
+                      (_picSearch.Length == 0 || (pic.Nama.Contains(_picSearch.Trim(), StringComparison.OrdinalIgnoreCase) || (pic.Nickname ?? string.Empty).Contains(_picSearch.Trim(), StringComparison.OrdinalIgnoreCase))))
         .ToList();
 
     public static string ColorOf(int picId) => Palette[picId % Palette.Length];

@@ -28,9 +28,10 @@
                     <div class="lbl">Nickname (opsional)</div>
                     <label class="f">
                         <MudIcon Icon="@Icons.Material.Outlined.Badge" />
-                        <input @bind="_nickname" @bind:event="oninput" maxlength="50" placeholder="Nama panggilan"
+                        <input @bind="_nickname" @bind:event="oninput" maxlength="100" placeholder="Nama panggilan"
                                aria-label="Nickname" @onkeydown="OnKey" />
                     </label>
+                    <div class="hint">Dipakai sebagai nama tampilan di Plan to Site.</div>
                 </div>
                 <div>
                     <div class="lbl">Division (opsional)</div>
@@ -122,12 +123,12 @@
     private IReadOnlyList<string> _divisions = [];
 
     private string _nama = string.Empty;
+    private string _nickname = string.Empty;
     private string _role = string.Empty;
     private string _phoneNumber = string.Empty;
     private string _whatsAppId = string.Empty;
     private string _email = string.Empty;
     private string _division = string.Empty;
-    private string _nickname = string.Empty;
     private string? _validationMessage;
 
     private string Initials => string.Concat(_nama
@@ -138,11 +139,11 @@
         if (Pic is not null)
         {
             _nama = Pic.Nama;
+            _nickname = Pic.Nickname ?? string.Empty;
             _phoneNumber = Pic.PhoneNumber ?? string.Empty;
             _whatsAppId = Pic.WhatsAppId ?? string.Empty;
             _email = Pic.Email ?? string.Empty;
             _division = Pic.Division ?? string.Empty;
-            _nickname = Pic.Nickname ?? string.Empty;
         }
 
         // Division PIC yang sudah nonaktif tetap ditampilkan agar tidak hilang saat disimpan.
