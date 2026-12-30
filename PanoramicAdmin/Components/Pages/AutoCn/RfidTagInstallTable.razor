@@ -109,14 +109,21 @@
             {
                 <button type="button" class="rt-chip on" @onclick="() => _highlightKey = null">Sorot kolom: @_highlightKey.Replace("|", " ") ✕</button>
             }
-            <span class="rt-hint">Klik header EGI untuk menyorot kolom · klik sel untuk mengubah jumlah</span>
+            <span class="rt-hint">Klik header EGI untuk menyorot kolom@(ShowManualCounts ? " · klik sel untuk mengubah jumlah" : "")</span>
         </div>
         <div class="project-table-wrap">
             <div class="rfid-count-legend" aria-label="Keterangan angka hitungan">
-                <span class="rfid-count-legend-example">(32) 31 / 32</span>
+                <span class="rfid-count-legend-example">@(ShowManualCounts ? "(32) 31 / 32" : "(32) 32")</span>
                 <span><strong>Dalam kurung:</strong> Unit Aktif Auto CN 30 Days Transaksi ke belakang</span>
-                <span><strong>Angka pertama:</strong> Manual (Claim Site)</span>
-                <span><strong>Angka kedua:</strong> Auto (System)</span>
+                @if (ShowManualCounts)
+                {
+                    <span><strong>Angka pertama:</strong> Manual (Claim Site)</span>
+                    <span><strong>Angka kedua:</strong> Auto (System)</span>
+                }
+                else
+                {
+                    <span><strong>Di luar kurung:</strong> Auto (System)</span>
+                }
             </div>
             <table class="rfid-pivot-table">
                 <thead>
@@ -160,12 +167,24 @@
                                     var rfidInputCount = ViewModel.GetRfidInputCount(
                                         district.District, equipClass.Code, egi);
                                     var isRatioEmpty = unitCount == 0 && manualCount.GetValueOrDefault() == 0;
-                                    var isCellEmpty = isRatioEmpty && rfidInputCount == 0;
+                                    var isCellEmpty = (ShowManualCounts ? isRatioEmpty : unitCount == 0) && rfidInputCount == 0;
                                     var cellStatus = GetManualCountStatusClass(unitCount, manualCount);
                                     var dimmed = _status != StatusFilter.All && !MatchesFilter(cellStatus);
                                     <td class="rfid-pivot-count-cell @(_highlightKey == $"{equipClass.Code}|{egi}" ? "rt-col-hl" : null) @(dimmed ? "rt-dim" : null)"
-                                        title="@($"{equipClass.Code} {egi} · {district.District}: manual {manualCount.GetValueOrDefault()} dari {unitCount} unit sistem")">
-                                        @if (ViewModel.IsEditing(cellKey))
+                                        title="@(ShowManualCounts
+                                            ? $"{equipClass.Code} {egi} · {district.District}: manual {manualCount.GetValueOrDefault()} dari {unitCount} unit sistem"
+                                            : $"{equipClass.Code} {egi} · {district.District}: {unitCount} unit sistem")">
+                                        @if (!ShowManualCounts)
+                                        {
+                                            <span class="rfid-pivot-cell-value rfid-pivot-cell-readonly @(isRatioEmpty ? "rfid-pivot-cell-empty" : cellStatus)">
+                                                @if (!isCellEmpty)
+                                                {
+                                                    <span class="rfid-registration-count">(@rfidInputCount)</span>
+                                                }
+                                                <span>@FormatCount(unitCount)</span>
+                                            </span>
+                                        }
+                                        else if (ViewModel.IsEditing(cellKey))
                                         {
                                             <div class="rfid-pivot-cell-editor @GetManualCountStatusClass(unitCount, ViewModel.GetEditValue(cellKey))">
                                                 <span class="rfid-registration-count">(@rfidInputCount)</span>
@@ -224,6 +243,8 @@
 </MudPaper>
 
 @code {
+    [Parameter] public bool ShowManualCounts { get; set; } = true;
+
     protected override Task OnInitializedAsync() => ViewModel.LoadAsync();
 
     private Task OnSearchChanged(string? text) => ViewModel.LoadAsync(text);

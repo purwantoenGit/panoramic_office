@@ -7,22 +7,47 @@
 @inject AgendaStore Store
 @inject AgendaEditor Editor
 @inject ISnackbar Snackbar
+@inject IJSRuntime JS
 
 <PageTitle>Daily Agenda | Panoramic Review</PageTitle>
 
 <AgendaTabs />
 
+<div id="agenda-capture">
 <div class="head">
     <div>
         <h1>Daily Agenda</h1>
         <p>@_date.ToString("dddd, d MMMM yyyy", Indonesian)</p>
     </div>
-    <button type="button" class="add" @onclick="AddAsync">
-        <MudIcon Icon="@Icons.Material.Filled.Add" />Tambah Agenda
-    </button>
+    <div class="actions" data-nocap>
+        <button type="button" class="@($"save {(_saving ? "busy" : _saved ? "done" : "")}")" disabled="@_saving" @onclick="SaveJpgAsync"
+                aria-live="polite" title="Simpan agenda sebagai gambar JPG untuk dikirim ke WhatsApp">
+            <span class="ico">
+                @if (_saving)
+                {
+                    <i class="spin"></i>
+                }
+                else if (_saved)
+                {
+                    <MudIcon Icon="@Icons.Material.Filled.Check" />
+                }
+                else
+                {
+                    <MudIcon Icon="@Icons.Material.Outlined.Download" />
+                }
+            </span>
+            <span class="txt">
+                <b>@(_saving ? "Membuat gambar..." : _saved ? "Tersimpan!" : "Simpan JPG")</b>
+                <small>@(_saving ? "Mohon tunggu" : _saved ? "Siap dikirim ke WA" : "Siap kirim ke WA")</small>
+            </span>
+        </button>
+        <button type="button" class="add" @onclick="AddAsync">
+            <MudIcon Icon="@Icons.Material.Filled.Add" />Tambah Agenda
+        </button>
+    </div>
 </div>
 
-<div class="toolbar">
+<div class="toolbar" data-nocap>
     <div class="dates">
         <button type="button" aria-label="Hari sebelumnya" @onclick="() => ChangeDate(_date.AddDays(-1))">
             <MudIcon Icon="@Icons.Material.Filled.ChevronLeft" />
@@ -115,6 +140,7 @@ else
         }
     </ol>
 }
+</div>
 
 @code {
     private static readonly CultureInfo Indonesian = CultureInfo.GetCultureInfo("id-ID");
@@ -125,6 +151,8 @@ else
     private DateOnly _date = Today;
     private string _search = string.Empty;
     private bool? _routine;
+    private bool _saving;
+    private bool _saved;
     private Timer? _timer;
     private IReadOnlyList<AgendaItem> _items = [];
 
@@ -148,6 +176,38 @@ else
     }
 
     public void Dispose() => _timer?.Dispose();
+
+    private async Task SaveJpgAsync()
+    {
+        if (_saving) return;
+        _saving = true;
+        _saved = false;
+        StateHasChanged();
+        await Task.Yield();
+        var success = false;
+        try
+        {
+            var file = $"daily-agenda-{_date:yyyy-MM-dd}.jpg";
+            success = await JS.InvokeAsync<bool>("panoramicCapture.save", "#agenda-capture", file, null, ".menu", 720);
+            if (!success) Snackbar.Add("Gagal menyimpan gambar agenda.", Severity.Error);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Gagal menyimpan gambar agenda: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
+            _saved = success;
+        }
+
+        if (success)
+        {
+            StateHasChanged();
+            await Task.Delay(2400);
+            _saved = false;
+        }
+    }
 
     private async Task LoadAsync()
     {

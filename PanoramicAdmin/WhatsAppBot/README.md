@@ -215,23 +215,22 @@ Catatan:
 ## Trace RFID unit (`!<district> <unit>`)
 
 ```text
-!smms dt5076            (sama dengan today)
-!smms dt5076 today
-!smms dt5076 besok
-!smms dt5076 kemarin
+!smms dt5076
 ```
 
-Menampilkan urutan lokasi RFID satu unit pada hari itu (kalender `Asia/Jakarta`).
+Menampilkan urutan lokasi RFID satu unit pada **kemarin dan hari ini** (kalender
+`Asia/Jakarta`), karena servis bisa berlangsung lintas hari. Jam hari ini tampil
+`HH:mm`, kemarin `dd/MM HH:mm`.
 Karena satu lokasi bisa terbaca berkali-kali, hanya **pembacaan pertama tiap
 kunjungan** yang ditampilkan: pembacaan beruntun di lokasi yang sama dilipat
 jadi satu. Bila unit pindah lalu kembali ke lokasi sebelumnya, kembalinya
 dihitung kunjungan baru dan ditampilkan lagi. Contoh balasan:
 
 ```text
-1. 06:10:00 · WASHING
-2. 07:00:00 · BAYS 1 LUAR
-3. 08:00:00 · WASHING
-4. 09:00:00 · BAYS 1 LUAR
+28/12 22:10 · WASHING
+28/12 23:00 · BAYS 1 LUAR
+06:10 · WASHING
+07:00 · BAYS 1 LUAR
 ```
 
 Nomor unit harus berisi huruf lalu angka (mis. `dt5076`), sehingga perintah

@@ -1059,6 +1059,10 @@ body, .mud-typography {
     cursor: pointer;
 }
 
+.rfid-pivot-cell-value.rfid-pivot-cell-readonly {
+    cursor: default;
+}
+
 .rfid-pivot-cell-status-green,
 .rfid-pivot-cell-status-orange,
 .rfid-pivot-cell-status-red {

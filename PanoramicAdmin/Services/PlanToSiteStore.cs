@@ -43,7 +43,7 @@ public sealed class PlanToSiteStore(IDbContextFactory<AppDbContext> dbContextFac
     {
         await using var db = await dbContextFactory.CreateDbContextAsync();
         var rows = await db.BigBangExistings.AsNoTracking()
-            .Select(item => new ExistingSiteInfo(item.ProjectId, item.SiteName, item.Status))
+            .Select(item => new ExistingSiteInfo(item.ProjectId, item.Project!.Name, item.SiteName, item.Status))
             .ToListAsync();
         return rows
             .GroupBy(item => (item.ProjectId, item.SiteName), new SiteKeyComparer())

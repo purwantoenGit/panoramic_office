@@ -64,7 +64,7 @@ public sealed class MasterPicViewModel(
                 .ToListAsync();
             Pics = pics.Select((pic, index) =>
                 new MasterPicRow(
-                    pic.Id, index + 1, pic.Nama, pic.Role, pic.PhoneNumber, pic.WhatsAppId, pic.Email, pic.Division)).ToList();
+                    pic.Id, index + 1, pic.Nama, pic.Role, pic.PhoneNumber, pic.WhatsAppId, pic.Email, pic.Division, pic.Nickname)).ToList();
             ApplyFilter();
         }
         catch (SqlException exception)
@@ -101,6 +101,7 @@ public sealed class MasterPicViewModel(
         FilteredPics = Pics
             .Where(pic =>
                 pic.Nama.Contains(SearchText, StringComparison.OrdinalIgnoreCase) ||
+                (pic.Nickname?.Contains(SearchText, StringComparison.OrdinalIgnoreCase) ?? false) ||
                 pic.Role.Contains(SearchText, StringComparison.OrdinalIgnoreCase) ||
                 (pic.Division?.Contains(SearchText, StringComparison.OrdinalIgnoreCase) ?? false) ||
                 (pic.PhoneNumber?.Contains(SearchText, StringComparison.OrdinalIgnoreCase) ?? false) ||
@@ -164,7 +165,8 @@ public sealed class MasterPicViewModel(
                 PhoneNumber = phoneNumber,
                 WhatsAppId = whatsAppId,
                 Email = email,
-                Division = division
+                Division = division,
+                Nickname = NormalizeNickname(input.Nickname)
             });
             await db.SaveChangesAsync();
             SearchText = string.Empty;
@@ -252,6 +254,7 @@ public sealed class MasterPicViewModel(
             pic.WhatsAppId = whatsAppId;
             pic.Email = email;
             pic.Division = division;
+            pic.Nickname = NormalizeNickname(input.Nickname);
             await db.SaveChangesAsync();
             snackbar.Add("Perubahan PIC berhasil disimpan.", Severity.Success);
             await LoadAsync();
@@ -383,6 +386,12 @@ public sealed class MasterPicViewModel(
             (whatsAppId != null && pic.WhatsAppId == whatsAppId));
     }
 
+    private static string? NormalizeNickname(string? nickname)
+    {
+        var trimmed = nickname?.Trim();
+        return string.IsNullOrEmpty(trimmed) ? null : trimmed.Length > 50 ? trimmed[..50] : trimmed;
+    }
+
     private static string? NormalizeDivision(string? division)
     {
         var trimmed = division?.Trim();
@@ -400,4 +409,5 @@ public sealed record MasterPicRow(
     string? PhoneNumber,
     string? WhatsAppId,
     string? Email,
-    string? Division = null);
+    string? Division = null,
+    string? Nickname = null);

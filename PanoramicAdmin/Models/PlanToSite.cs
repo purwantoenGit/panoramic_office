@@ -39,7 +39,7 @@ public sealed class PlanToSite
 public sealed record PlanSiteOption(int ProjectId, string ProjectName, string SiteName, int Quarter, string Status, bool IsCustom = false);
 
 /// <summary>Site existing dari Big Bang Project (sudah ada sebelum rencana tahun berjalan); hanya informasi.</summary>
-public sealed record ExistingSiteInfo(int ProjectId, string SiteName, string Status);
+public sealed record ExistingSiteInfo(int ProjectId, string ProjectName, string SiteName, string Status);
 
 public sealed record PlanToSiteRow(int Id, int PicId, string PicName, string PicRole, int ProjectId, string ProjectName,
     string SiteName, DateTime StartDate, DateTime EndDate, string? Note)

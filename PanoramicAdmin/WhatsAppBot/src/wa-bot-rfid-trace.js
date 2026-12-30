@@ -5,9 +5,9 @@ const { resolveTargetDate } = require('./wa-bot-status-servis');
 
 const DAY_NAMES = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-// "!smms dt5076 today": district, nomor unit (huruf lalu angka, mis. DT5076), hari opsional.
-// Nomor unit wajib berisi angka sehingga tidak bentrok dengan "!KPCS Auto CN FT" atau "!mom p5m kemarin".
-const COMMAND_PATTERN = /^!([a-z0-9_-]{2,10})\s+([a-z]{1,4}\d{1,6})(?:\s+(today|hari\s+ini|hariini|besok|tomorrow|kemarin|yesterday))?$/i;
+// "!smms dt5076": district dan nomor unit (huruf lalu angka, mis. DT5076). Trace selalu mencakup
+// kemarin dan hari ini. Nomor unit wajib berisi angka sehingga tidak bentrok dengan "!KPCS Auto CN FT".
+const COMMAND_PATTERN = /^!([a-z0-9_-]{2,10})\s+([a-z]{1,4}\d{1,6})$/i;
 
 function createRfidTraceHandler({ config, client, n8nWebhook, activeRequests }) {
     return async function handleRfidTrace(message) {
@@ -35,12 +35,13 @@ function createRfidTraceHandler({ config, client, n8nWebhook, activeRequests }) 
 
         activeRequests.add(requestId);
         try {
-            const date = resolveTargetDate(command.day);
-            console.log(`[rfid-trace] ${command.district} ${command.unit} ${date}; menghubungi n8n...`);
+            const date = resolveTargetDate('today');
+            const fromDate = resolveTargetDate('kemarin');
+            console.log(`[rfid-trace] ${command.district} ${command.unit} ${fromDate}..${date}; menghubungi n8n...`);
             const result = await n8nWebhook.runRfidTrace({
                 district: command.district,
                 unit: command.unit,
-                day: command.day,
+                fromDate,
                 date,
                 text: message.body,
                 chatId: message.from,
@@ -50,6 +51,7 @@ function createRfidTraceHandler({ config, client, n8nWebhook, activeRequests }) 
             await message.reply(formatRfidTraceMessage({
                 district: command.district,
                 unit: command.unit,
+                fromDate,
                 date,
                 ...result
             }));
@@ -64,18 +66,16 @@ function createRfidTraceHandler({ config, client, n8nWebhook, activeRequests }) 
     };
 }
 
-/** Mengurai "!smms dt5076 today"; null bila bukan perintah ini. */
+/** Mengurai "!smms dt5076"; null bila bukan perintah ini. */
 function parseRfidTraceCommand(body) {
     const match = COMMAND_PATTERN.exec(String(body || '').trim());
     if (!match) {
         return null;
     }
 
-    const day = (match[3] || 'today').toLowerCase().replace(/\s+/g, ' ');
     return {
         district: match[1].toUpperCase(),
-        unit: match[2].toUpperCase(),
-        day: day === 'hariini' ? 'hari ini' : day
+        unit: match[2].toUpperCase()
     };
 }
 
@@ -106,10 +106,6 @@ function stamp(value) {
     return match ? `${match[1]}T${match[2].length === 5 ? `${match[2]}:00` : match[2]}` : null;
 }
 
-function formatClock(value) {
-    return stamp(value)?.slice(11, 16) ?? '-';
-}
-
 /** Jam saja bila di hari yang diminta; bila hari lain, "dd/MM HH:mm"; "–" bila kosong. */
 function formatActualStart(value, targetDate) {
     const text = stamp(value);
@@ -135,7 +131,9 @@ function formatRfidTraceMessage(result, maxLength = 3500) {
     const visits = collapseVisits(result.reads);
     const header = [
         `📡 *TRACE RFID · ${result.unit} · ${result.district}*`,
-        `📅 ${formatLongDate(result.date)}`,
+        result.fromDate && result.fromDate !== result.date
+            ? `📅 ${formatLongDate(result.fromDate)} – ${formatLongDate(result.date)}`
+            : `📅 ${formatLongDate(result.date)}`,
         `🛠️ Update Est. RFU Actual Start: ${formatActualStart(result.actualStart, result.date)}`
     ];
 
@@ -143,7 +141,8 @@ function formatRfidTraceMessage(result, maxLength = 3500) {
         return [...header, '', 'Tidak ada pembacaan RFID pada tanggal ini.'].join('\n');
     }
 
-    const lines = visits.map((visit) => `${formatClock(visit.at)} · *${visit.location}*`);
+    // Jam saja untuk hari ini; hari sebelumnya diberi tanggal "dd/MM HH:mm".
+    const lines = visits.map((visit) => `${formatActualStart(visit.at, result.date)} · *${visit.location}*`);
     const footer = [];
 
     let body = lines.join('\n');

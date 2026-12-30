@@ -5,6 +5,8 @@
 @using System.Globalization
 @inject PlanToSiteStore Store
 @inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject ILogger<PlanToSitePage> Logger
 
 <PageTitle>Plan to Site | Panoramic Review</PageTitle>
 
@@ -14,112 +16,180 @@
         <h1>Plan to Site</h1>
         <p>Tugaskan PIC dinas ke site sesuai rencana Big Bang Project @BigBangStore.PlanYear. Klik site untuk mengatur PIC.</p>
     </div>
+    <button type="button" class="export-btn" @onclick="ExportAsJpg" title="Simpan tabel sebagai gambar JPG">
+        <MudIcon Icon="@Icons.Material.Outlined.Download" />
+        Download JPG
+    </button>
 </div>
 
 <section class="panel">
     <div class="tools">
-        <div class="filter-heading">
-            <div class="filter-title">
-                <span class="filter-title-icon"><MudIcon Icon="@Icons.Material.Outlined.Tune" /></span>
-                <div><b>Filter rencana</b><small>Gabungkan beberapa pilihan untuk mempersempit tampilan</small></div>
-            </div>
+        <!-- Header: Search + Legend -->
+        <div class="filter-header">
             <label class="search">
                 <MudIcon Icon="@Icons.Material.Outlined.Search" />
                 <input type="search" value="@_search" @oninput="OnSearch" placeholder="Cari project, site, atau PIC…"
                        aria-label="Cari project, site, atau PIC" />
             </label>
-            <div class="legend" aria-label="Keterangan status">
-                <span style="--c:#3455c7">Plan</span><span style="--c:#0e7490">Progress</span>
-                <span style="--c:#15803d">Done</span><span style="--c:#dc2626">Overdue</span>
+            <div class="legend" aria-label="Keterangan warna kartu site">
+                <span style="--c:#263c7f">Plan</span><span style="--c:#075c70">Progress</span>
+                <span style="--c:#16623f">Done</span><span style="--c:#9b2929">Overdue</span>
+                <span style="--c:#623c91">Tambahan</span><span style="--c:#85400f">Belum ada PIC</span>
             </div>
         </div>
-        <div class="filter-selects">
-            <MudSelect T="int" Label="Product / Project" SelectedValues="@_projectFilters"
-                       SelectedValuesChanged="OnProjectFiltersChanged" MultiSelection="true" SelectAll="true"
-                       SelectAllText="Pilih semua" Clearable="true" Variant="Variant.Outlined"
-                       Margin="Margin.Dense" Dense="true" Class="table-filter"
-                       Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Outlined.FolderOpen"
-                       PopoverClass="plan-filter-popover" aria-label="Filter product atau project">
-                @foreach (var project in ProjectOptions)
-                {
-                    <MudSelectItem T="int" Value="@project.Id"><span class="filter-option"><MudIcon Icon="@Icons.Material.Outlined.BusinessCenter" />@project.Name</span></MudSelectItem>
-                }
-            </MudSelect>
-            <MudSelect T="string" Label="Site" SelectedValues="@_siteFilters"
-                       SelectedValuesChanged="OnSiteFiltersChanged" MultiSelection="true" SelectAll="true"
-                       SelectAllText="Pilih semua" Clearable="true" Variant="Variant.Outlined"
-                       Margin="Margin.Dense" Dense="true" Class="table-filter"
-                       Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Outlined.LocationOn"
-                       PopoverClass="plan-filter-popover" aria-label="Filter site">
-                @foreach (var site in SiteOptions)
-                {
-                    <MudSelectItem T="string" Value="@site"><span class="filter-option"><MudIcon Icon="@Icons.Material.Outlined.Place" />@site</span></MudSelectItem>
-                }
-            </MudSelect>
-            <MudSelect T="int" Label="PIC" SelectedValues="@_picFilters"
-                       SelectedValuesChanged="OnPicFiltersChanged" MultiSelection="true" SelectAll="true"
-                       SelectAllText="Pilih semua" Clearable="true" Variant="Variant.Outlined"
-                       Margin="Margin.Dense" Dense="true" Class="table-filter"
-                       Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Outlined.Person"
-                       PopoverClass="plan-filter-popover" aria-label="Filter PIC">
-                @foreach (var pic in PicOptions)
-                {
-                    var displayName = string.IsNullOrWhiteSpace(pic.Nickname) ? pic.Nama : pic.Nickname;
-                    <MudSelectItem T="int" Value="@pic.Id"><span class="filter-option"><span class="option-avatar">@Initials(displayName)</span><span>@displayName</span></span></MudSelectItem>
-                }
-            </MudSelect>
-            <MudSelect T="int" Label="Quarter" SelectedValues="@_quarterFilters"
-                       SelectedValuesChanged="OnQuarterFiltersChanged" MultiSelection="true" SelectAll="true"
-                       SelectAllText="Pilih semua" Clearable="true" Variant="Variant.Outlined"
-                       Margin="Margin.Dense" Dense="true" Class="table-filter"
-                       Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Outlined.CalendarViewMonth"
-                       PopoverClass="plan-filter-popover" aria-label="Filter quarter">
-                @for (var quarter = 1; quarter <= 4; quarter++)
-                {
-                    var value = quarter;
-                    <MudSelectItem T="int" Value="@value"><span class="quarter-option">Q@value</span></MudSelectItem>
-                }
-            </MudSelect>
-            <MudSelect T="string" Label="Status" SelectedValues="@_statusFilters"
-                       SelectedValuesChanged="OnStatusFiltersChanged" MultiSelection="true" SelectAll="true"
-                       SelectAllText="Pilih semua" Clearable="true" Variant="Variant.Outlined"
-                       Margin="Margin.Dense" Dense="true" Class="table-filter"
-                       Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Outlined.PieChartOutline"
-                       PopoverClass="plan-filter-popover" aria-label="Filter status">
-                @foreach (var status in StatusOptions)
-                {
-                    <MudSelectItem T="string" Value="@status"><span class="status-option @status.ToLowerInvariant()"><i></i>@status</span></MudSelectItem>
-                }
-            </MudSelect>
+
+        <!-- Filter Tabs -->
+        <div class="filter-tabs">
+            <button class="filter-tab @(_activeFilterTab == "product" ? "active" : "")" @onclick='@((e) => SetActiveFilterTab("product"))'>
+                <MudIcon Icon="@Icons.Material.Outlined.FolderOpen" />
+                Product
+            </button>
+            <button class="filter-tab @(_activeFilterTab == "site" ? "active" : "")" @onclick='@((e) => SetActiveFilterTab("site"))'>
+                <MudIcon Icon="@Icons.Material.Outlined.LocationOn" />
+                Site
+            </button>
+            <button class="filter-tab @(_activeFilterTab == "pic" ? "active" : "")" @onclick='@((e) => SetActiveFilterTab("pic"))'>
+                <MudIcon Icon="@Icons.Material.Outlined.Person" />
+                PIC
+            </button>
+            <button class="filter-tab @(_activeFilterTab == "quarter" ? "active" : "")" @onclick='@((e) => SetActiveFilterTab("quarter"))'>
+                <MudIcon Icon="@Icons.Material.Outlined.CalendarViewMonth" />
+                Quarter
+            </button>
+            <button class="filter-tab @(_activeFilterTab == "status" ? "active" : "")" @onclick='@((e) => SetActiveFilterTab("status"))'>
+                <MudIcon Icon="@Icons.Material.Outlined.PieChartOutline" />
+                Status
+            </button>
         </div>
+
+        <!-- Filter Content -->
+        <div class="filter-content">
+            @switch (_activeFilterTab)
+            {
+                case "product":
+                    <div class="filter-title">
+                        <MudIcon Icon="@Icons.Material.Outlined.FolderOpen" />
+                        Pilih Product / Project
+                    </div>
+                    <div class="chips-grid">
+                        @foreach (var project in ProjectOptions)
+                        {
+                            var isSelected = _projectFilters.Contains(project.Id);
+                            <button type="button" class="chip @(isSelected ? "active" : "")" @onclick="() => ToggleProjectFilter(project.Id)">
+                                <span class="chip-label">@project.Name</span>
+                            </button>
+                        }
+                    </div>
+                    break;
+                case "site":
+                    <div class="filter-title">
+                        <MudIcon Icon="@Icons.Material.Outlined.LocationOn" />
+                        Pilih Site
+                    </div>
+                    <div class="chips-grid">
+                        @foreach (var site in SiteOptions)
+                        {
+                            var isSelected = _siteFilters.Contains(site);
+                            <button type="button" class="chip @(isSelected ? "active" : "")" @onclick="() => ToggleSiteFilter(site)">
+                                <span class="chip-label">@site</span>
+                            </button>
+                        }
+                    </div>
+                    break;
+                case "pic":
+                    <div class="filter-title">
+                        <MudIcon Icon="@Icons.Material.Outlined.Person" />
+                        Pilih PIC
+                    </div>
+                    <div class="chips-grid">
+                        @foreach (var pic in PicOptions)
+                        {
+                            var isSelected = _picFilters.Contains(pic.Id);
+                            var displayName = pic.DisplayName;
+                            <button type="button" class="chip @(isSelected ? "active" : "")" @onclick="() => TogglePicFilter(pic.Id)" title="@displayName">
+                                <span class="chip-initials">@Initials(displayName)</span>
+                                <span class="chip-label">@displayName</span>
+                            </button>
+                        }
+                    </div>
+                    break;
+                case "quarter":
+                    <div class="filter-title">
+                        <MudIcon Icon="@Icons.Material.Outlined.CalendarViewMonth" />
+                        Pilih Quarter
+                    </div>
+                    <div class="chips-grid">
+                        @for (var quarter = 1; quarter <= 4; quarter++)
+                        {
+                            var q = quarter;
+                            var isSelected = _quarterFilters.Contains(q);
+                            <button type="button" class="chip @(isSelected ? "active" : "")" @onclick="() => ToggleQuarterFilter(q)">
+                                <span class="chip-label">Q@q</span>
+                            </button>
+                        }
+                    </div>
+                    break;
+                case "status":
+                    <div class="filter-title">
+                        <MudIcon Icon="@Icons.Material.Outlined.PieChartOutline" />
+                        Pilih Status
+                    </div>
+                    <div class="chips-grid">
+                        @foreach (var status in StatusOptions)
+                        {
+                            var isSelected = _statusFilters.Contains(status);
+                            <button type="button" class="chip @(isSelected ? "active" : "")" @onclick="() => ToggleStatusFilter(status)">
+                                <span class="chip-status @status.ToLowerInvariant()"></span>
+                                <span class="chip-label">@status</span>
+                            </button>
+                        }
+                    </div>
+                    break;
+            }
+        </div>
+
+        <!-- Active Filters -->
         @if (HasAdvancedFilters)
         {
-            <div class="active-filters" aria-label="Filter aktif">
-                <span class="active-label"><MudIcon Icon="@Icons.Material.Outlined.FilterList" /> @ActiveFilterCount terpilih</span>
+            <div class="active-filters-section">
+                <span class="active-filters-title">@ActiveFilterCount filter aktif:</span>
                 @foreach (var project in ProjectOptions.Where(item => _projectFilters.Contains(item.Id)))
                 {
-                    <button type="button" class="filter-chip" @onclick="() => _projectFilters.Remove(project.Id)">Project: @project.Name <span>×</span></button>
+                    <div class="active-filter-chip">
+                        <span>@project.Name</span>
+                        <button type="button" @onclick="() => _projectFilters.Remove(project.Id)">×</button>
+                    </div>
                 }
                 @foreach (var site in _siteFilters.OrderBy(item => item))
                 {
-                    <button type="button" class="filter-chip" @onclick="() => _siteFilters.Remove(site)">Site: @site <span>×</span></button>
+                    <div class="active-filter-chip">
+                        <span>@site</span>
+                        <button type="button" @onclick="() => _siteFilters.Remove(site)">×</button>
+                    </div>
                 }
                 @foreach (var pic in PicOptions.Where(item => _picFilters.Contains(item.Id)))
                 {
-                    var displayName = string.IsNullOrWhiteSpace(pic.Nickname) ? pic.Nama : pic.Nickname;
-                    <button type="button" class="filter-chip" @onclick="() => _picFilters.Remove(pic.Id)">PIC: @displayName <span>×</span></button>
+                    var displayName = pic.DisplayName;
+                    <div class="active-filter-chip">
+                        <span>@displayName</span>
+                        <button type="button" @onclick="() => _picFilters.Remove(pic.Id)">×</button>
+                    </div>
                 }
                 @foreach (var quarter in _quarterFilters.Order())
                 {
-                    <button type="button" class="filter-chip" @onclick="() => _quarterFilters.Remove(quarter)">Quarter: Q@quarter <span>×</span></button>
+                    <div class="active-filter-chip">
+                        <span>Q@quarter</span>
+                        <button type="button" @onclick="() => _quarterFilters.Remove(quarter)">×</button>
+                    </div>
                 }
                 @foreach (var status in _statusFilters.OrderBy(item => item))
                 {
-                    <button type="button" class="filter-chip" @onclick="() => _statusFilters.Remove(status)">Status: @status <span>×</span></button>
+                    <div class="active-filter-chip">
+                        <span>@status</span>
+                        <button type="button" @onclick="() => _statusFilters.Remove(status)">×</button>
+                    </div>
                 }
-                <button type="button" class="clear-filters" @onclick="ClearFilters">
-                    <MudIcon Icon="@Icons.Material.Outlined.FilterAltOff" /> Hapus semua
-                </button>
+                <button type="button" class="clear-all-btn" @onclick="ClearFilters">Clear All</button>
             </div>
         }
     </div>
@@ -149,7 +219,7 @@
     else
     {
         <div class="scroll">
-            <div class="grid">
+            <div id="plan-to-site-capture" class="grid">
                 <div class="hrow">
                     <div class="pc">Project</div>
                     <div class="ex hx">Site Existing</div>
@@ -225,7 +295,7 @@
                                     @foreach (var site in SitesOf(project.Id, q))
                                     {
                                         var people = AssignedTo(site);
-                                        <button type="button" class="@($"site {site.Status.ToLowerInvariant()}")" style="@SiteStyle(people, q)" title="@SiteTitle(site, people)"
+                                        <button type="button" class="@($"site {site.Status.ToLowerInvariant()} {(people.Count == 0 ? "no-pic" : "")}")" style="@SiteStyle(people, q)" title="@SiteTitle(site, people)"
                                                 @onclick="() => OpenAsync(site)">
                                             <div class="top">
                                                 <div class="nm">@site.SiteName<small>@site.Status · @(people.Count == 0 ? "belum ada PIC" : $"{people.Count} PIC")</small></div>
@@ -266,23 +336,62 @@
     private bool _loading = true;
     private string? _error;
     private string _search = string.Empty;
+    private string _activeFilterTab = "product";
     private HashSet<int> _projectFilters = [];
     private HashSet<string> _siteFilters = new(StringComparer.OrdinalIgnoreCase);
     private HashSet<int> _picFilters = [];
     private HashSet<int> _quarterFilters = [];
     private HashSet<string> _statusFilters = new(StringComparer.OrdinalIgnoreCase);
 
-    private IReadOnlyList<(int Id, string Name)> Projects => _sites
-        .Where(Visible)
-        .Select(site => (Id: site.ProjectId, Name: site.ProjectName))
-        .Distinct().OrderBy(project => project.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    [Inject] private IJSRuntime JS { get; set; } = default!;
 
-    private IReadOnlyList<(int Id, string Name)> ProjectOptions => _sites
-        .Select(site => (site.ProjectId, site.ProjectName))
-        .Distinct()
-        .OrderBy(project => project.ProjectName, StringComparer.OrdinalIgnoreCase)
-        .Select(project => (Id: project.ProjectId, Name: project.ProjectName))
-        .ToList();
+    private IReadOnlyList<(int Id, string Name)> Projects
+    {
+        get
+        {
+            var hasProjectFilter = _projectFilters.Count > 0;
+            var hasOtherFilter = (_siteFilters.Count > 0 || _quarterFilters.Count > 0 ||
+                                  _statusFilters.Count > 0 || _picFilters.Count > 0 ||
+                                  !string.IsNullOrWhiteSpace(_search));
+
+            var fromSites = _sites
+                .Where(site => !hasOtherFilter || Visible(site))
+                .Select(site => (Id: site.ProjectId, Name: site.ProjectName));
+
+            var fromExisting = _existing
+                .Where(e => !string.IsNullOrWhiteSpace(e.ProjectName))
+                .Select(e => (Id: e.ProjectId, Name: e.ProjectName));
+
+            var allProjects = fromSites.Concat(fromExisting)
+                .Distinct()
+                .OrderBy(project => project.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (hasProjectFilter)
+            {
+                return allProjects.Where(p => _projectFilters.Contains(p.Id)).ToList();
+            }
+
+            return allProjects;
+        }
+    }
+
+    private IReadOnlyList<(int Id, string Name)> ProjectOptions
+    {
+        get
+        {
+            var fromSites = _sites
+                .Select(site => (site.ProjectId, site.ProjectName));
+            var fromExisting = _existing
+                .Where(e => !string.IsNullOrWhiteSpace(e.ProjectName))
+                .Select(e => (e.ProjectId, e.ProjectName));
+            return fromSites.Concat(fromExisting)
+                .Distinct()
+                .OrderBy(project => project.ProjectName, StringComparer.OrdinalIgnoreCase)
+                .Select(project => (Id: project.ProjectId, Name: project.ProjectName))
+                .ToList();
+        }
+    }
 
     private IReadOnlyList<string> SiteOptions => _sites
         .Select(site => site.SiteName)
@@ -292,7 +401,7 @@
 
     private IReadOnlyList<MasterPic> PicOptions => _pics
         .Where(pic => !string.Equals(pic.Role?.Trim(), "Audience", StringComparison.OrdinalIgnoreCase))
-        .OrderBy(pic => pic.Nama, StringComparer.OrdinalIgnoreCase)
+        .OrderBy(pic => pic.DisplayName, StringComparer.OrdinalIgnoreCase)
         .ToList();
 
     private IReadOnlyList<string> StatusOptions => _sites
@@ -308,6 +417,51 @@
         _quarterFilters.Count + _statusFilters.Count;
 
     protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task ExportAsJpg()
+    {
+        try
+        {
+            var fileName = $"plan-to-site-{BigBangStore.PlanYear}-{DateTime.Today:yyyyMMdd}.jpg";
+            var ok = await JS.InvokeAsync<bool>("panoramicCapture.save", "#plan-to-site-capture", fileName, null, null);
+            if (!ok) Snackbar.Add("JPG gagal dibuat. Pastikan tabel sudah tampil.", Severity.Warning);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Gagal mengunduh JPG Plan to Site");
+            Snackbar.Add("JPG gagal dibuat. Coba lagi.", Severity.Error);
+        }
+    }
+
+    private void SetActiveFilterTab(string tab)
+    {
+        _activeFilterTab = tab;
+    }
+
+    private void ToggleProjectFilter(int id)
+    {
+        if (!_projectFilters.Remove(id)) _projectFilters.Add(id);
+    }
+
+    private void ToggleSiteFilter(string site)
+    {
+        if (!_siteFilters.Remove(site)) _siteFilters.Add(site);
+    }
+
+    private void TogglePicFilter(int id)
+    {
+        if (!_picFilters.Remove(id)) _picFilters.Add(id);
+    }
+
+    private void ToggleQuarterFilter(int quarter)
+    {
+        if (!_quarterFilters.Remove(quarter)) _quarterFilters.Add(quarter);
+    }
+
+    private void ToggleStatusFilter(string status)
+    {
+        if (!_statusFilters.Remove(status)) _statusFilters.Add(status);
+    }
 
     private async Task LoadAsync()
     {
@@ -412,9 +566,10 @@
         .Select(group => new PlanSiteOption(group.Key.ProjectId, group.First().ProjectName, group.First().SiteName,
             (group.Min(row => row.StartDate).Month - 1) / 3 + 1, "Tambahan", true));
 
+
     private async Task OpenExistingAsync(ExistingSiteInfo item)
     {
-        var projectName = _sites.FirstOrDefault(site => site.ProjectId == item.ProjectId)?.ProjectName ?? string.Empty;
+        var projectName = item.ProjectName;
         var quarter = DateTime.Today.Year == BigBangStore.PlanYear ? (DateTime.Today.Month - 1) / 3 + 1 : 1;
         var assigned = _assignments
             .Where(row => row.ProjectId == item.ProjectId && string.Equals(row.SiteName, item.SiteName, StringComparison.OrdinalIgnoreCase))

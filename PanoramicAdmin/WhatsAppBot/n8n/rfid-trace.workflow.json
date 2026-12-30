@@ -27,7 +27,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Validasi ketat: nilai ini disisipkan ke query SQL di node berikutnya.\nconst body = $input.first().json.body ?? $input.first().json;\nconst district = String(body.district ?? '').trim().toUpperCase();\nconst unit = String(body.unit ?? '').trim().toUpperCase();\nconst date = String(body.date ?? '').trim();\n\nif (!/^[A-Z0-9_-]{2,10}$/.test(district)) throw new Error('district tidak valid');\nif (!/^[A-Z]{1,4}[0-9]{1,6}$/.test(unit)) throw new Error('unit tidak valid');\nif (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) throw new Error('date tidak valid');\n\nreturn [{ json: { district, unit, date } }];"
+        "jsCode": "// Validasi ketat: nilai ini disisipkan ke query SQL di node berikutnya.\nconst body = $input.first().json.body ?? $input.first().json;\nconst district = String(body.district ?? '').trim().toUpperCase();\nconst unit = String(body.unit ?? '').trim().toUpperCase();\nconst date = String(body.date ?? '').trim();\nconst fromDate = String(body.fromDate ?? body.date ?? '').trim();\n\nif (!/^[A-Z0-9_-]{2,10}$/.test(district)) throw new Error('district tidak valid');\nif (!/^[A-Z]{1,4}[0-9]{1,6}$/.test(unit)) throw new Error('unit tidak valid');\nfor (const d of [date, fromDate]) {\n  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(d) || Number.isNaN(Date.parse(d))) throw new Error('date tidak valid');\n}\n\nreturn [{ json: { district, unit, date, fromDate } }];"
       },
       "id": "b2000000-0000-4000-8000-000000000002",
       "name": "Validate",
@@ -41,7 +41,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "=DECLARE @district nvarchar(10) = '{{ $json.district }}';\nDECLARE @unit nvarchar(20) = '{{ $json.unit }}';\nDECLARE @day date = '{{ $json.date }}';\n\n-- Semua pembacaan RFID unit pada hari itu; hanya baris yang lokasinya BERBEDA dari pembacaan\n-- sebelumnya yang dipertahankan (pembacaan pertama tiap kunjungan). Pindah lalu kembali ke\n-- lokasi semula dihitung sebagai kunjungan baru.\nWITH ev AS (\n    SELECT i.rfid_timestamp, i.location_bays,\n           LAG(UPPER(LTRIM(RTRIM(i.location_bays)))) OVER (ORDER BY i.rfid_timestamp) AS prev_loc,\n           UPPER(LTRIM(RTRIM(i.location_bays))) AS loc\n    FROM rfid.tbl_t_rfid_input AS i\n    WHERE i.district = @district\n      AND i.unit_number = @unit\n      AND i.rfid_timestamp >= @day\n      AND i.rfid_timestamp < DATEADD(day, 1, @day)\n)\nSELECT location_bays AS location, rfid_timestamp AS at\nFROM ev\nWHERE prev_loc IS NULL OR prev_loc <> loc\nORDER BY rfid_timestamp;"
+        "query": "=DECLARE @district nvarchar(10) = '{{ $json.district }}';\nDECLARE @unit nvarchar(20) = '{{ $json.unit }}';\nDECLARE @day date = '{{ $json.date }}';\nDECLARE @from date = '{{ $json.fromDate }}';\n\n-- Semua pembacaan RFID unit dari @from sampai akhir @day (kemarin + hari ini); hanya baris yang\n-- lokasinya BERBEDA dari pembacaan sebelumnya yang dipertahankan (pembacaan pertama tiap\n-- kunjungan). Pindah lalu kembali ke lokasi semula dihitung sebagai kunjungan baru.\nWITH ev AS (\n    SELECT i.rfid_timestamp, i.location_bays,\n           LAG(UPPER(LTRIM(RTRIM(i.location_bays)))) OVER (ORDER BY i.rfid_timestamp) AS prev_loc,\n           UPPER(LTRIM(RTRIM(i.location_bays))) AS loc\n    FROM rfid.tbl_t_rfid_input AS i\n    WHERE i.district = @district\n      AND i.unit_number = @unit\n      AND i.rfid_timestamp >= @from\n      AND i.rfid_timestamp < DATEADD(day, 1, @day)\n)\nSELECT location_bays AS location, rfid_timestamp AS at\nFROM ev\nWHERE prev_loc IS NULL OR prev_loc <> loc\nORDER BY rfid_timestamp;"
       },
       "id": "b2000000-0000-4000-8000-000000000003",
       "name": "Query RFID Trace",
@@ -62,7 +62,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "=DECLARE @district nvarchar(10) = '{{ $('Validate').first().json.district }}';\nDECLARE @unit nvarchar(20) = '{{ $('Validate').first().json.unit }}';\nDECLARE @day date = '{{ $('Validate').first().json.date }}';\n\n-- Plan servis unit pada hari itu (tabel plan, bukan RFID).\nSELECT TOP (1) p.update_estimated_rfu_actual_start AS actual_start\nFROM dbo.tbl_t_plant_predictive_maintenance AS p\nWHERE p.dstrct_code = @district\n  AND p.equip_no = @unit\n  AND p.equip_class = 'DT'\n  AND CAST(p.plan_start_date AS date) = @day\nORDER BY p.plan_start_time DESC;"
+        "query": "=DECLARE @district nvarchar(10) = '{{ $('Validate').first().json.district }}';\nDECLARE @unit nvarchar(20) = '{{ $('Validate').first().json.unit }}';\nDECLARE @day date = '{{ $('Validate').first().json.date }}';\n\n-- Plan servis unit kemarin/hari ini (tabel plan, bukan RFID); diambil yang terbaru.\nSELECT TOP (1) p.update_estimated_rfu_actual_start AS actual_start\nFROM dbo.tbl_t_plant_predictive_maintenance AS p\nWHERE p.dstrct_code = @district\n  AND p.equip_no = @unit\n  AND p.equip_class = 'DT'\n  AND CAST(p.plan_start_date AS date) BETWEEN '{{ $('Validate').first().json.fromDate }}' AND @day\nORDER BY p.plan_start_date DESC, p.plan_start_time DESC;"
       },
       "id": "b2000000-0000-4000-8000-000000000006",
       "name": "Query Plan Servis",
@@ -82,7 +82,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Ubah baris SQL menjadi JSON untuk bot WA. Tanpa baris RFID, reads = [].\nconst meta = $('Validate').first().json;\nconst reads = $('Query RFID Trace').all().map((i) => i.json).filter((r) => r.location)\n  .map((r) => ({ location: r.location, at: r.at }));\nconst plan = $input.all().map((i) => i.json).find((r) => r.actual_start);\nreturn [{ json: { district: meta.district, unit: meta.unit, date: meta.date, reads, actualStart: plan ? plan.actual_start : null } }];"
+        "jsCode": "// Ubah baris SQL menjadi JSON untuk bot WA. Tanpa baris RFID, reads = [].\nconst meta = $('Validate').first().json;\nconst reads = $('Query RFID Trace').all().map((i) => i.json).filter((r) => r.location)\n  .map((r) => ({ location: r.location, at: r.at }));\nconst plan = $input.all().map((i) => i.json).find((r) => r.actual_start);\nreturn [{ json: { district: meta.district, unit: meta.unit, date: meta.date, fromDate: meta.fromDate, reads, actualStart: plan ? plan.actual_start : null } }];"
       },
       "id": "b2000000-0000-4000-8000-000000000004",
       "name": "Build Response",
