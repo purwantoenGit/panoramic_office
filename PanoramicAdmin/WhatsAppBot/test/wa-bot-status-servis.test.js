@@ -88,19 +88,19 @@ test('formats the plan time and the Washing > WS IN > RFU IN > RFU OUT stages pe
 
     assert.ok(message.includes('STATUS SERVIS · SMMS'));
     assert.ok(message.includes('Minggu, 13 Des 2026 · 3 unit'));
-    assert.ok(message.includes('*1. DT5331* · Plan 04:30\n✅ Washing: 02:40'));
+    assert.ok(message.includes('*1. DT5331* · Plan 04:30\n✅ Washing: 02:40(RFID)'));
     // Judul "Status berdasarkan RFID" hanya sekali, di atas STATUS SERVIS.
     assert.equal(message.split('Status berdasarkan RFID').length - 1, 1);
     assert.ok(message.startsWith('📡 *Status berdasarkan RFID*\n🔧 *STATUS SERVIS · SMMS*'));
-    assert.ok(message.includes('✅ Washing: 02:40'));
-    assert.ok(message.includes('✅ WS IN: 03:30 (BAYS 8 DALAM)'));
-    assert.ok(message.includes('✅ RFU IN: 14:50'));
+    assert.ok(message.includes('✅ Washing: 02:40(RFID)'));
+    assert.ok(message.includes('✅ WS IN: 03:30(RFID) (BAYS 8 DALAM)'));
+    assert.ok(message.includes('✅ RFU IN: 14:50(RFID)'));
     assert.ok(message.includes('⏳ RFU OUT: –'));
     assert.ok(message.includes('Estimasi RFU: 13 Dec 16:00 (Update 1)'));
     assert.ok(message.includes('Semula: 13 Dec 15:30'));
 
     assert.ok(message.includes('*2. DT4733* · Plan 16:00'));
-    assert.ok(message.includes('✅ Washing: 09:10'));
+    assert.ok(message.includes('✅ Washing: 09:10(RFID)'));
     assert.ok(message.includes('⏳ WS IN: –'));
 
     assert.ok(message.includes('*3. DT6045* · Plan -'));
@@ -144,7 +144,7 @@ test('marks a unit already in a bay without a Washing reading as not washed', ()
 
     assert.ok(message.includes('⚠️ Washing: Belum Dicuci!'));
     assert.equal(message.split('Belum Dicuci!').length - 1, 2);
-    assert.ok(message.includes('✅ WS IN: 05:15 (BAYS 1 LUAR)'));
+    assert.ok(message.includes('✅ WS IN: 05:15(RFID) (BAYS 1 LUAR)'));
 });
 
 test('shows the date for readings that pass midnight into the next day', () => {
@@ -162,10 +162,51 @@ test('shows the date for readings that pass midnight into the next day', () => {
     });
 
     const [unit] = view.units;
-    assert.equal(unit.washing, '21:00');
-    assert.equal(unit.rfuIn, '14/12 01:10');
-    assert.equal(unit.rfuOut, '14/12 02:20');
+    assert.equal(unit.washing, '21:00(RFID)');
+    assert.equal(unit.rfuIn, '14/12 01:10(RFID)');
+    assert.equal(unit.rfuOut, '14/12 02:20(RFID)');
     assert.equal(unit.status, 'selesai');
+});
+
+test('shows Start Servis after WS IN and marks it (Manual) only when is_loc_ijt_in is true', () => {
+    const view = buildStatusServisView({
+        district: 'SMMS',
+        date: '2026-12-13',
+        units: [
+            { equipNo: 'DT1', planStartTime: '04:30:00', wsInAt: '2026-12-13T05:00:00.000Z',
+              actualStartAt: '2026-12-13T05:10:00.000Z', isLocIjtIn: true },
+            { equipNo: 'DT2', planStartTime: '04:30:00', actualStartAt: '2026-12-13T06:20:00.000Z', isLocIjtIn: false },
+            { equipNo: 'DT3', planStartTime: '04:30:00', actualStartAt: '2026-12-13T07:30:00.000Z', isLocIjtIn: 'true' },
+            { equipNo: 'DT4', planStartTime: '04:30:00' }
+        ]
+    });
+
+    assert.deepEqual(view.units.map((unit) => unit.startServis),
+        ['05:10(Manual)', '06:20', '07:30(Manual)', null]);
+
+    const message = formatStatusServisMessages({
+        district: 'SMMS', date: '2026-12-13', units: [{ equipNo: 'DT1', actualStartAt: '2026-12-13T05:10:00.000Z', isLocIjtIn: true }]
+    }).join('\n');
+    assert.ok(message.includes('WS IN: –\n✅ START SERVIS: 05:10(Manual)'));
+});
+
+test('shows Finish Servis after RFU IN and marks it (Manual) only when is_loc_ijt_out is true', () => {
+    const view = buildStatusServisView({
+        district: 'SMMS',
+        date: '2026-12-13',
+        units: [
+            { equipNo: 'DT1', finishServisAt: '2026-12-13T15:00:00.000Z', isLocIjtOut: true },
+            { equipNo: 'DT2', finishServisAt: '2026-12-13T16:10:00.000Z', isLocIjtOut: false },
+            { equipNo: 'DT3' }
+        ]
+    });
+
+    assert.deepEqual(view.units.map((unit) => unit.finishServis), ['15:00(Manual)', '16:10', null]);
+
+    const message = formatStatusServisMessages({
+        district: 'SMMS', date: '2026-12-13', units: [{ equipNo: 'DT1', finishServisAt: '2026-12-13T15:00:00.000Z' }]
+    }).join('\n');
+    assert.ok(message.includes('RFU IN: –\n✅ FINISH SERVIS: 15:00\n⏳ RFU OUT: –'));
 });
 
 test('empties RFU IN and RFU OUT read before WS IN, or without any WS IN', () => {
@@ -200,7 +241,7 @@ test('empties RFU IN and RFU OUT read before WS IN, or without any WS IN', () =>
     assert.ok(first.includes('⏳ RFU IN: –') && first.includes('⏳ RFU OUT: –'));
     assert.ok(second.includes('⏳ RFU IN: –'));
     // Sama persis dengan jam WS IN masih dihitung.
-    assert.ok(third.includes('✅ RFU IN: 03:30') && third.includes('✅ RFU OUT: 09:15'));
+    assert.ok(third.includes('✅ RFU IN: 03:30(RFID)') && third.includes('✅ RFU OUT: 09:15(RFID)'));
 });
 
 test('shows Tyre IN only for units that were read at Tyre, between Washing and WS IN', () => {
@@ -227,11 +268,11 @@ test('shows Tyre IN only for units that were read at Tyre, between Washing and W
         }]
     });
 
-    assert.ok(message.includes('✅ Washing: 02:00\n✅ Tyre IN: 02:40\n✅ WS IN: 03:30 (BAYS 2 LUAR)'));
+    assert.ok(message.includes('✅ Washing: 02:00(RFID)\n✅ Tyre IN: 02:40(RFID)\n✅ WS IN: 03:30(RFID) (BAYS 2 LUAR)'));
     assert.equal(message.split('Tyre IN').length - 1, 2);
-    assert.ok(message.includes('✅ Washing: 02:00\n✅ WS IN: 03:30 (BAYS 2 LUAR)'));
+    assert.ok(message.includes('✅ Washing: 02:00(RFID)\n✅ WS IN: 03:30(RFID) (BAYS 2 LUAR)'));
     // Terbaca di Tyre tanpa Washing berarti belum dicuci.
-    assert.ok(message.includes('⚠️ Washing: Belum Dicuci!\n✅ Tyre IN: 03:00'));
+    assert.ok(message.includes('⚠️ Washing: Belum Dicuci!\n✅ Tyre IN: 03:00(RFID)'));
 });
 
 test('writes the RFU estimate date as day and English month', () => {
@@ -311,9 +352,9 @@ test('lists unfinished units planned yesterday separately after today\'s units',
     assert.equal(view.units.at(-1).equipNo, 'DT1111');
     assert.equal(view.units.at(-1).plan, '12/12 20:00');
     assert.equal(view.units.at(-1).lastSeen, '13/12 01:20');
-    assert.equal(view.units.at(-1).washing, '12/12 21:00');
-    assert.equal(view.units.at(-1).wsIn, '12/12 22:00');
-    assert.equal(view.units[0].wsIn, '07:30');
+    assert.equal(view.units.at(-1).washing, '12/12 21:00(RFID)');
+    assert.equal(view.units.at(-1).wsIn, '12/12 22:00(RFID)');
+    assert.equal(view.units[0].wsIn, '07:30(RFID)');
 
     const text = formatStatusServisMessages(result).join('\n');
     assert.ok(text.includes('UNIT PLAN SERVIS KEMARIN'));

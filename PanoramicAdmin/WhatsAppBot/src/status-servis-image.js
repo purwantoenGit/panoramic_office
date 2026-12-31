@@ -99,7 +99,7 @@ function createStatusServisHtml(view, updatedClock) {
   <div class="chips">${chips}</div>
   <table>
     <thead>
-      <tr><th>Unit</th><th>Washing</th><th>Tyre</th><th>WS IN</th><th>Est. RFU</th><th>RFU IN</th><th>RFU OUT</th><th>RFID Last</th><th>Status</th></tr>
+      <tr><th>Unit</th><th>Washing</th><th>Tyre</th><th>WS IN</th><th>Start Servis</th><th>Est. RFU</th><th>RFU IN</th><th>Finish Servis</th><th>RFU OUT</th><th>RFID Last</th><th>Status</th></tr>
     </thead>
     <tbody>
 ${view.units.map((unit, index) => (unit.carryover && !view.units[index - 1]?.carryover ? renderCarryoverHeader() : '') + renderRow(unit)).join('\n')}
@@ -112,7 +112,7 @@ ${view.units.map((unit, index) => (unit.carryover && !view.units[index - 1]?.car
 }
 
 function renderCarryoverHeader() {
-    return '      <tr class="carry"><td colspan="9">Unit plan servis kemarin · belum selesai (RFID terakhir masih di Bays)</td></tr>\n';
+    return '      <tr class="carry"><td colspan="11">Unit plan servis kemarin · belum selesai (RFID terakhir masih di Bays)</td></tr>\n';
 }
 
 function renderRow(unit) {
@@ -140,8 +140,10 @@ function renderRow(unit) {
         ${washing}
         ${tyre}
         ${wsIn}
+        ${clockCell(unit.startServis)}
         ${estimate}
         ${clockCell(unit.rfuIn)}
+        ${clockCell(unit.finishServis)}
         ${clockCell(unit.rfuOut)}
         ${last}
         <td><span class="pill ${statusClass}">${statusLabel}</span></td>

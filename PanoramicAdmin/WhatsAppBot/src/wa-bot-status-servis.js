@@ -270,12 +270,26 @@ function buildStatusServisView(result) {
         // Unit hari ini: tanggal hanya ditambahkan bila pembacaan lewat 00:00 (hari berikutnya).
         const carryover = unit.isCarryover === true;
         const stageTime = carryover ? formatDateClock : (value) => formatClockOn(value, result.date);
-        const washing = stageTime(unit.washingAt);
-        const tyre = stageTime(unit.tyreAt);
-        const wsIn = stageTime(unit.wsInAt);
+        // Jam tahapan berasal dari pembacaan RFID, maka diberi akhiran "(RFID)", mis. "07:00(RFID)".
+        const rfidTime = (value) => {
+            const clock = stageTime(value);
+            return clock ? `${clock}(RFID)` : clock;
+        };
+        const washing = rfidTime(unit.washingAt);
+        const tyre = rfidTime(unit.tyreAt);
+        const wsIn = rfidTime(unit.wsInAt);
         // RFU IN / RFU OUT yang terbaca sebelum WS IN (atau tanpa WS IN) dikosongkan.
-        const rfuIn = onOrAfter(unit.rfuInAt, unit.wsInAt) ? stageTime(unit.rfuInAt) : null;
-        const rfuOut = onOrAfter(unit.rfuOutAt, unit.wsInAt) ? stageTime(unit.rfuOutAt) : null;
+        const rfuIn = onOrAfter(unit.rfuInAt, unit.wsInAt) ? rfidTime(unit.rfuInAt) : null;
+        const rfuOut = onOrAfter(unit.rfuOutAt, unit.wsInAt) ? rfidTime(unit.rfuOutAt) : null;
+        // Start Servis = actual_start_date_modified_date; "(Manual)" bila is_loc_ijt_in bernilai true.
+        const startClock = stageTime(unit.actualStartAt);
+        const withManual = (clock, flag) => {
+            const isManual = [true, 1, '1', 'true'].includes(typeof flag === 'string' ? flag.trim().toLowerCase() : flag);
+            return clock ? `${clock}${isManual ? '(Manual)' : ''}` : null;
+        };
+        const startServis = withManual(startClock, unit.isLocIjtIn);
+        // Finish Servis = in_rfu_report_time; "(Manual)" bila is_loc_ijt_out bernilai true.
+        const finishServis = withManual(stageTime(unit.finishServisAt), unit.isLocIjtOut);
         const reachedLaterStage = Boolean(tyre || wsIn || rfuIn || rfuOut);
         const rfu = pickLatestRfu(unit);
         const lastLocation = String(unit.lastLocation ?? '').trim();
@@ -303,6 +317,8 @@ function buildStatusServisView(result) {
             tyre,
             wsIn,
             wsBay: String(unit.wsBay ?? '').trim() || null,
+            startServis,
+            finishServis,
             rfuEstimate: rfu ? rfu.value : null,
             rfuEstimateLabel: rfu ? rfu.label : null,
             rfuEstimateWas: rfu && rfu.initial && rfu.initial !== rfu.value ? rfu.initial : null,
@@ -361,6 +377,7 @@ function formatStatusServisMessages(result, maxLength = 3500) {
         }
 
         lines.push(textStage('WS IN', unit.wsIn, unit.wsBay));
+        lines.push(textStage('START SERVIS', unit.startServis));
 
         // Estimasi RFU (dari data plan) ditampilkan tepat sebelum RFU IN.
         if (unit.rfuEstimate) {
@@ -373,6 +390,7 @@ function formatStatusServisMessages(result, maxLength = 3500) {
         }
 
         lines.push(textStage('RFU IN', unit.rfuIn));
+        lines.push(textStage('FINISH SERVIS', unit.finishServis));
         lines.push(textStage('RFU OUT', unit.rfuOut));
         lines.push(unit.lastLocation
             ? `📍 RFID Last: ${unit.lastLocation}${unit.lastSeen ? ` (${unit.lastSeen})` : ''}`
