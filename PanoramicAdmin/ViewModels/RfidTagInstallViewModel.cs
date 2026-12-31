@@ -7,6 +7,7 @@ namespace PanoramicAdmin.ViewModels;
 
 public sealed class RfidTagInstallViewModel(
     RfidEquipmentService equipmentService,
+    PlantPredictiveService plantPredictiveService,
     RfidManualUnitService manualUnitService,
     ISnackbar snackbar,
     ILogger<RfidTagInstallViewModel> logger)
@@ -64,9 +65,20 @@ public sealed class RfidTagInstallViewModel(
         return LoadAsync(SearchText);
     }
 
-    // Daftar unit per sel (terdeteksi / belum terdeteksi Auto CN). Dimuat saat dibutuhkan.
+    /// <summary>
+    /// Bila true, tabel dihitung dari data per unit (terdeteksi / beroperasi tanpa RFID / tanpa transaksi).
+    /// Bila false atau data unit gagal dimuat, dipakai hitungan lama (jumlah RFID vs unit aktif SAP).
+    /// </summary>
+    public bool LoadUnitDetails { get; set; }
+
+    /// <summary>Bila true, unit tanpa transaksi ikut dihitung sebagai penyebut Ach.</summary>
+    public bool IncludeIdle { get; set; }
+
+    // Daftar unit per sel (terdeteksi / belum terdeteksi Auto CN).
     private IReadOnlyList<RfidUnitDetail> _unitDetails = [];
     private bool _unitDetailsLoaded;
+    private Dictionary<RfidManualUnitKey, RfidUnitDetail[]> _unitsByCell = [];
+    private Dictionary<RfidManualUnitKey, RfidCellStats> _cellStats = [];
     public bool IsUnitDetailsLoading { get; private set; }
     public string? UnitDetailsError { get; private set; }
 
@@ -83,6 +95,7 @@ public sealed class RfidTagInstallViewModel(
         {
             _unitDetails = await equipmentService.GetUnitDetailsAsync(SelectedDays);
             _unitDetailsLoaded = true;
+            RebuildCellIndex();
         }
         catch (Exception exception)
         {
@@ -96,15 +109,45 @@ public sealed class RfidTagInstallViewModel(
         }
     }
 
-    public IReadOnlyList<RfidUnitDetail> GetUnits(string district, string equipClass, string egi)
+    // Plan servis dari database lain; kegagalannya tidak boleh mengganggu daftar unit.
+    private IReadOnlyDictionary<string, DateTime> _servicePlans = new Dictionary<string, DateTime>();
+    private bool _servicePlansLoaded;
+    public string? ServicePlanError { get; private set; }
+
+    public async Task EnsureServicePlansAsync()
     {
-        var key = new RfidManualUnitKey(district, equipClass, egi);
-        return _unitDetails
-            .Where(unit => new RfidManualUnitKey(unit.District, unit.EquipClass, unit.Egi) == key)
-            .ToArray();
+        if (_servicePlansLoaded)
+        {
+            return;
+        }
+
+        try
+        {
+            _servicePlans = await plantPredictiveService.GetNextPlansAsync();
+            ServicePlanError = null;
+            _servicePlansLoaded = true;
+        }
+        catch (InvalidOperationException exception)
+        {
+            logger.LogWarning(exception, "The PltDb connection string is unavailable.");
+            ServicePlanError = "Plan servis tidak tersedia: koneksi PltDb belum dikonfigurasi.";
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Failed to read service plans from DB_SATUPAMA_PLT.");
+            ServicePlanError = "Plan servis tidak tersedia: gagal membaca DB_SATUPAMA_PLT.";
+        }
     }
 
-    /// <summary>Unit belum terdeteksi pada district dan kolom EGI yang sedang tampil.</summary>
+    public DateTime? GetServicePlan(string unitNo) =>
+        _servicePlans.TryGetValue(unitNo.Trim().ToUpperInvariant(), out var plan) ? plan : null;
+
+    public IReadOnlyList<RfidUnitDetail> GetUnits(string district, string equipClass, string egi) =>
+        _unitsByCell.TryGetValue(new RfidManualUnitKey(district, equipClass, egi), out var units)
+            ? units
+            : [];
+
+    /// <summary>Unit belum terdeteksi (beroperasi maupun tanpa transaksi) pada district dan kolom EGI yang tampil.</summary>
     public IReadOnlyList<RfidUnitDetail> GetUndetectedDisplayed()
     {
         var districts = Districts
@@ -113,11 +156,54 @@ public sealed class RfidTagInstallViewModel(
         var columns = EquipClassGroups
             .SelectMany(group => group.EgiColumns.Select(egi => (group.Code, Egi: egi.Trim().ToUpperInvariant())))
             .ToHashSet();
-        return _unitDetails
+        return _unitsByCell.Values
+            .SelectMany(units => units)
             .Where(unit => !unit.IsDetected
                 && districts.Contains(unit.District.Trim().ToUpperInvariant())
                 && columns.Contains((unit.EquipClass.Trim().ToUpperInvariant(), unit.Egi.Trim().ToUpperInvariant())))
+            .OrderBy(unit => unit.District, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(unit => unit.EquipClass, StringComparer.Ordinal)
+            .ThenBy(unit => unit.Egi, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(unit => unit.UnitNo, StringComparer.OrdinalIgnoreCase)
             .ToArray();
+    }
+
+    /// <summary>
+    /// Hitungan satu sel. Dari data per unit bila tersedia; jika tidak, dari hitungan lama
+    /// (terdeteksi = unit RFID aktif, sisanya dianggap beroperasi tanpa RFID).
+    /// </summary>
+    public RfidCellStats GetCellStats(string district, string equipClass, string egi, int pivotCount)
+    {
+        if (_unitDetailsLoaded && UnitDetailsError is null)
+        {
+            return _cellStats.GetValueOrDefault(new RfidManualUnitKey(district, equipClass, egi));
+        }
+
+        var detected = GetRfidInputCount(district, equipClass, egi);
+        return new RfidCellStats(detected, Math.Max(0, pivotCount - detected), 0);
+    }
+
+    // Mengelompokkan unit per sel dan menerapkan pencarian yang sama dengan tabel.
+    private void RebuildCellIndex()
+    {
+        var search = SearchText.Trim();
+        bool Matches(RfidUnitDetail unit) =>
+            search.Length == 0
+            || unit.UnitNo.Contains(search, StringComparison.OrdinalIgnoreCase)
+            || unit.District.Contains(search, StringComparison.OrdinalIgnoreCase)
+            || unit.Egi.Contains(search, StringComparison.OrdinalIgnoreCase)
+            || unit.EquipClass.Contains(search, StringComparison.OrdinalIgnoreCase);
+
+        _unitsByCell = _unitDetails
+            .Where(Matches)
+            .GroupBy(unit => new RfidManualUnitKey(unit.District, unit.EquipClass, unit.Egi))
+            .ToDictionary(group => group.Key, group => group.ToArray());
+        _cellStats = _unitsByCell.ToDictionary(
+            pair => pair.Key,
+            pair => new RfidCellStats(
+                pair.Value.Count(unit => unit.IsDetected),
+                pair.Value.Count(unit => !unit.IsDetected && unit.LastAny is not null),
+                pair.Value.Count(unit => !unit.IsDetected && unit.LastAny is null)));
     }
 
     public async Task LoadAsync(string? searchText = null)
@@ -130,7 +216,13 @@ public sealed class RfidTagInstallViewModel(
         {
             var groups = await equipmentService.SearchAsync(SearchText);
             ManualCounts = await manualUnitService.GetCountsAsync();
-            if (!_rfidInputCountsLoaded)
+            if (LoadUnitDetails)
+            {
+                await EnsureUnitDetailsAsync();
+                RebuildCellIndex();
+            }
+
+            if ((!LoadUnitDetails || UnitDetailsError is not null) && !_rfidInputCountsLoaded)
             {
                 RfidInputCounts = await equipmentService.GetRfidInputCountsAsync(SelectedDays);
                 _rfidInputCountsLoaded = true;
@@ -353,6 +445,14 @@ public sealed record RfidEquipClassGroup(
     IReadOnlyList<string> EgiColumns);
 
 public readonly record struct RfidPivotKey(string EquipClass, string Egi);
+
+/// <summary>Detected = ada transaksi RFID; Missing = bertransaksi tanpa RFID; Idle = tanpa transaksi.</summary>
+public readonly record struct RfidCellStats(int Detected, int Missing, int Idle)
+{
+    public int Operating => Detected + Missing;
+    public int Total => Detected + Missing + Idle;
+    public int Denominator(bool includeIdle) => includeIdle ? Total : Operating;
+}
 
 public sealed record RfidDistrictRow(
     string District,

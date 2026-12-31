@@ -83,6 +83,7 @@ builder.Services.AddTransient<VirtualOfficeViewModel>();
 builder.Services.AddTransient<StrategicActionViewModel>();
 builder.Services.AddTransient<ProjectIssueViewModel>();
 builder.Services.AddTransient<RfidEquipmentService>();
+builder.Services.AddTransient<PlantPredictiveService>();
 builder.Services.AddTransient<RfidManualUnitService>();
 builder.Services.AddTransient<RfidTagInstallViewModel>();
 builder.Services.AddTransient<PitStopMappingService>();

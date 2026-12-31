@@ -8,16 +8,16 @@
 @if (!ViewModel.IsLoading && ViewModel.LoadError is null && ViewModel.Districts.Count > 0)
 {
     var summary = GetSummary();
-    <div class="rt-kpis">
+    <div class="rt-kpis @(ShowManualCounts ? null : "rt-kpis-5")">
         <div class="rt-kpi rt-kpi-hero">
             <div class="rt-kl">Total District</div>
             <div class="rt-kv">@ViewModel.Districts.Count</div>
             <div class="rt-ks">@summary.CellCount sel EGI</div>
         </div>
         <div class="rt-kpi">
-            <div class="rt-kl">Total Unit</div>
+            <div class="rt-kl">@(ShowManualCounts || ViewModel.IncludeIdle ? "Total Unit" : "Unit Beroperasi")</div>
             <div class="rt-kv">@summary.TotalUnits.ToString("N0")</div>
-            <div class="rt-ks">@(ShowManualCounts ? "Auto (System)" : "Aktif di SAP")</div>
+            <div class="rt-ks">@(ShowManualCounts ? "Auto (System)" : ViewModel.IncludeIdle ? "Aktif di SAP" : "Ada transaksi")</div>
         </div>
         @if (ShowManualCounts)
         {
@@ -43,6 +43,15 @@
             <div class="rt-ks">@FormatPercent(summary.AutoUnits, summary.TotalUnits) dari total unit</div>
             <div class="rt-bar"><span class="rt-n" style="width:@Pct(summary.AutoUnits, summary.TotalUnits)"></span></div>
         </div>
+        @if (!ShowManualCounts)
+        {
+            <div class="rt-kpi rt-kpi-idle">
+                <div class="rt-kl">Tanpa Transaksi</div>
+                <div class="rt-kv">@summary.IdleUnits.ToString("N0")</div>
+                <div class="rt-ks">@(ViewModel.IncludeIdle ? "ikut dihitung" : "tidak dihitung")</div>
+                <div class="rt-bar"><span class="rt-idle" style="width:@Pct(summary.IdleUnits, summary.TotalUnits + (ViewModel.IncludeIdle ? 0 : summary.IdleUnits))"></span></div>
+            </div>
+        }
     </div>
 }
 
@@ -76,6 +85,11 @@
             </div>
             @if (!ShowManualCounts)
             {
+                <label class="rt-switch" title="Bila aktif, unit tanpa transaksi ikut dihitung sebagai penyebut Ach (hitungan lama).">
+                    <input type="checkbox" checked="@ViewModel.IncludeIdle" @onchange="OnIncludeIdleChanged" />
+                    <span class="rt-switch-track"></span>
+                    Hitung unit tanpa transaksi
+                </label>
                 <button type="button" class="rt-download" disabled="@(ViewModel.IsLoading || _downloading)"
                         @onclick="DownloadUndetectedAsync">
                     <MudIcon Icon="@Icons.Material.Filled.Download" Size="Size.Small" />
@@ -164,15 +178,19 @@
                 else
                 {
                     <span class="rt-cell rt-cell-part rt-cell-legend">
-                        <span class="rt-cell-num"><b>2</b><small>/5</small></span>
-                        <span class="rt-cell-bar"><i style="width:40%"></i></span>
+                        <span class="rt-cell-num"><b>2</b><small>/4</small></span>
+                        <span class="rt-cell-bar rt-cell-seg">
+                            <i class="s-ok" style="width:40%"></i><i class="s-miss" style="width:40%"></i><i class="s-idle" style="width:20%"></i>
+                        </span>
+                        <span class="rt-idlebadge" aria-hidden="true">1</span>
                     </span>
                     <span><strong>Angka besar:</strong> unit terdeteksi Auto CN (transaksi RFID @ViewModel.SelectedDays hari terakhir)</span>
-                    <span><strong>Setelah /:</strong> unit aktif di SAP</span>
-                    <span class="rt-legend-colors"><strong>Warna:</strong>
-                        <i class="rt-dot rt-g"></i> 100%
-                        <i class="rt-dot rt-o"></i> sebagian
-                        <i class="rt-dot rt-r"></i> 0%</span>
+                    <span><strong>Setelah /:</strong> unit @(ViewModel.IncludeIdle ? "aktif di SAP" : "yang beroperasi (punya transaksi)")</span>
+                    <span><span class="rt-idlebadge rt-idlebadge-static" aria-hidden="true">1</span> unit tanpa transaksi@(ViewModel.IncludeIdle ? "" : " (tidak dihitung di Ach)")</span>
+                    <span class="rt-legend-colors">
+                        <i class="rt-dot rt-g"></i> terdeteksi
+                        <i class="rt-dot rt-r"></i> belum terdeteksi
+                        <i class="rt-dot rt-gy"></i> tanpa transaksi</span>
                 }
             </div>
             <table class="rfid-pivot-table">
@@ -212,10 +230,15 @@
                                     var pivotKey = new RfidPivotKey(equipClass.Code, egi);
                                     var cellKey = new RfidManualUnitKey(
                                         district.District, equipClass.Code, egi);
-                                    var unitCount = district.Counts.GetValueOrDefault(pivotKey);
+                                    var pivotCount = district.Counts.GetValueOrDefault(pivotKey);
+                                    var stats = ShowManualCounts
+                                        ? default
+                                        : ViewModel.GetCellStats(district.District, equipClass.Code, egi, pivotCount);
+                                    var unitCount = ShowManualCounts ? pivotCount : stats.Denominator(ViewModel.IncludeIdle);
                                     var manualCount = ViewModel.GetManualCount(cellKey);
-                                    var rfidInputCount = ViewModel.GetRfidInputCount(
-                                        district.District, equipClass.Code, egi);
+                                    var rfidInputCount = ShowManualCounts
+                                        ? ViewModel.GetRfidInputCount(district.District, equipClass.Code, egi)
+                                        : stats.Detected;
                                     var isRatioEmpty = unitCount == 0 && manualCount.GetValueOrDefault() == 0;
                                     var isCellEmpty = (ShowManualCounts ? isRatioEmpty : unitCount == 0) && rfidInputCount == 0;
                                     var cellStatus = GetCellStatus(unitCount, manualCount, rfidInputCount);
@@ -223,12 +246,16 @@
                                     <td class="rfid-pivot-count-cell @(_highlightKey == $"{equipClass.Code}|{egi}" ? "rt-col-hl" : null) @(dimmed ? "rt-dim" : null)"
                                         title="@(ShowManualCounts
                                             ? $"{equipClass.Code} {egi} · {district.District}: manual {manualCount.GetValueOrDefault()} dari {unitCount} unit sistem"
-                                            : unitCount == 0
+                                            : stats.Total == 0
                                                 ? $"{equipClass.Code} {egi} · {district.District}: tidak ada unit aktif SAP"
-                                                : $"{equipClass.Code} {egi} · {district.District}: {rfidInputCount} dari {unitCount} unit aktif SAP terdeteksi Auto CN ({Pct(rfidInputCount, unitCount)})" + (unitCount > rfidInputCount ? $", {unitCount - rfidInputCount} belum terdeteksi" : ""))">
+                                                : unitCount == 0
+                                                    ? $"{equipClass.Code} {egi} · {district.District}: {stats.Idle} unit tanpa transaksi (tidak dihitung di Ach)"
+                                                    : $"{equipClass.Code} {egi} · {district.District}: {rfidInputCount} dari {unitCount} unit {(ViewModel.IncludeIdle ? "aktif SAP" : "beroperasi")} terdeteksi Auto CN ({Pct(rfidInputCount, unitCount)})"
+                                                        + (stats.Missing > 0 ? $", {stats.Missing} belum terdeteksi" : "")
+                                                        + (stats.Idle > 0 ? $", {stats.Idle} tanpa transaksi" + (ViewModel.IncludeIdle ? "" : " (tidak dihitung)") : ""))">
                                         @if (!ShowManualCounts)
                                         {
-                                            @if (unitCount == 0)
+                                            @if (stats.Total == 0)
                                             {
                                                 <span class="rt-cell rt-cell-empty">-</span>
                                             }
@@ -237,16 +264,23 @@
                                                 var cellDistrict = district.District;
                                                 var cellClass = equipClass.Code;
                                                 var cellEgi = egi;
-                                                var cellUnits = unitCount;
-                                                var cellAuto = rfidInputCount;
+                                                var total = stats.Total;
                                                 <button type="button"
-                                                        class="rt-cell rt-cell-btn @CellClass(cellStatus) @(IsDrawerCell(cellDistrict, cellClass, cellEgi) ? "rt-cell-sel" : null)"
+                                                        class="rt-cell rt-cell-btn @(unitCount == 0 ? "rt-cell-idle" : CellClass(cellStatus)) @(IsDrawerCell(cellDistrict, cellClass, cellEgi) ? "rt-cell-sel" : null)"
                                                         aria-label="@($"Lihat daftar unit {cellDistrict} {cellClass} {cellEgi}")"
-                                                        @onclick="() => OpenDrawerAsync(new DrawerCell(cellDistrict, cellClass, cellEgi, cellUnits, cellAuto))">
+                                                        @onclick="() => OpenDrawerAsync(new DrawerCell(cellDistrict, cellClass, cellEgi))">
                                                     <span class="rt-cell-num">
-                                                        <b>@rfidInputCount</b><small>/@unitCount</small>
+                                                        <b>@(unitCount == 0 ? "-" : rfidInputCount.ToString())</b><small>/@unitCount</small>
                                                     </span>
-                                                    <span class="rt-cell-bar"><i style="width:@Pct(rfidInputCount, unitCount)"></i></span>
+                                                    <span class="rt-cell-bar rt-cell-seg">
+                                                        <i class="s-ok" style="width:@Pct(stats.Detected, total)"></i>
+                                                        <i class="s-miss" style="width:@Pct(stats.Missing, total)"></i>
+                                                        <i class="s-idle" style="width:@Pct(stats.Idle, total)"></i>
+                                                    </span>
+                                                    @if (stats.Idle > 0 && !ViewModel.IncludeIdle)
+                                                    {
+                                                        <span class="rt-idlebadge" aria-hidden="true">@stats.Idle</span>
+                                                    }
                                                 </button>
                                             }
                                         }
@@ -311,16 +345,20 @@
 @if (_drawer is { } cell)
 {
     var units = ViewModel.GetUnits(cell.District, cell.EquipClass, cell.Egi);
-    var missing = units.Where(unit => !unit.IsDetected)
-        .OrderBy(unit => unit.LastAny is null ? 1 : 0)
-        .ThenByDescending(unit => unit.LastAny)
+    // Belum terdeteksi = bertransaksi tanpa RFID; tanpa transaksi dipisah karena tidak tentu beroperasi.
+    var missing = units.Where(unit => !unit.IsDetected && unit.LastAny is not null)
+        .OrderByDescending(unit => unit.LastAny)
         .ThenBy(unit => unit.UnitNo, StringComparer.OrdinalIgnoreCase)
+        .ToArray();
+    var idle = units.Where(unit => !unit.IsDetected && unit.LastAny is null)
+        .OrderBy(unit => unit.UnitNo, StringComparer.OrdinalIgnoreCase)
         .ToArray();
     var detected = units.Where(unit => unit.IsDetected)
         .OrderByDescending(unit => unit.LastRfid)
         .ThenBy(unit => unit.UnitNo, StringComparer.OrdinalIgnoreCase)
         .ToArray();
-    var percent = cell.UnitCount == 0 ? 0 : Math.Min(100, (int)Math.Round(100.0 * cell.AutoCount / cell.UnitCount));
+    var denominator = detected.Length + missing.Length + (ViewModel.IncludeIdle ? idle.Length : 0);
+    var percent = denominator == 0 ? 0 : Math.Min(100, (int)Math.Round(100.0 * detected.Length / denominator));
 
     <div class="rt-scrim" @onclick="CloseDrawer"></div>
     <aside class="rt-drawer" aria-label="@($"Daftar unit {cell.District} {cell.EquipClass} {cell.Egi}")">
@@ -329,14 +367,22 @@
             <h3>@cell.District · @cell.EquipClass · @cell.Egi</h3>
             <div class="rt-d-meta">Transaksi RFID @ViewModel.SelectedDays hari terakhir</div>
             <div class="rt-d-sum">
-                <div class="rt-d-big">@cell.AutoCount<small> / @cell.UnitCount unit</small></div>
+                <div class="rt-d-big">@detected.Length<small> / @denominator unit @(ViewModel.IncludeIdle ? "" : "beroperasi")</small></div>
                 <div class="rt-d-pbar"><i style="width:@(percent)%"></i></div>
                 <strong>@percent%</strong>
             </div>
+            @if (idle.Length > 0)
+            {
+                <div class="rt-d-note">
+                    @(ViewModel.IncludeIdle
+                        ? $"Termasuk {idle.Length} unit tanpa transaksi dalam hitungan."
+                        : $"+ {idle.Length} unit tanpa transaksi tidak dihitung di Ach.")
+                </div>
+            }
         </div>
 
         <div class="rt-d-body">
-            @if (ViewModel.IsUnitDetailsLoading)
+            @if (_drawerBusy)
             {
                 <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
                 <MudText Class="pa-4" Align="Align.Center" Color="Color.Secondary">Memuat daftar unit…</MudText>
@@ -353,37 +399,60 @@
             }
             else
             {
+                @if (ViewModel.ServicePlanError is not null)
+                {
+                    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mb-3">
+                        @ViewModel.ServicePlanError
+                    </MudAlert>
+                }
+
                 <div class="rt-d-grp">
                     <h4>Belum terdeteksi <span class="rt-d-pill">@missing.Length</span></h4>
                     @if (missing.Length == 0)
                     {
-                        <div class="rt-d-allok">Semua unit aktif sudah terdeteksi Auto CN.</div>
+                        <div class="rt-d-allok">Semua unit yang beroperasi sudah terdeteksi Auto CN.</div>
                     }
                     else
                     {
+                        <div class="rt-d-hint">Unit beroperasi, tapi belum ada transaksi RFID. Perlu ditindaklanjuti.</div>
                         <div class="rt-d-units">
                             @foreach (var unit in missing)
                             {
                                 <div class="rt-d-unit rt-d-miss">
                                     <span class="rt-d-no">@unit.UnitNo</span>
-                                    <span class="rt-d-when">@(unit.LastAny is null ? "-" : Ago(unit.LastAny.Value))</span>
+                                    <span class="rt-d-when">@Ago(unit.LastAny!.Value)</span>
                                     <span class="rt-d-why">
-                                        @if (unit.LastAny is null)
-                                        {
-                                            <span class="rt-d-tag rt-d-tag-none">Tanpa transaksi</span>
-                                            <text>Tidak ada transaksi pada periode ini</text>
-                                        }
-                                        else
-                                        {
-                                            <span class="rt-d-tag rt-d-tag-other">@(string.IsNullOrWhiteSpace(unit.OtherInputType) ? "Non-RFID" : unit.OtherInputType)</span>
-                                            <text>Masih bertransaksi tanpa RFID</text>
-                                        }
+                                        <span class="rt-d-tag rt-d-tag-other">@(string.IsNullOrWhiteSpace(unit.OtherInputType) ? "Non-RFID" : unit.OtherInputType)</span>
+                                        <text>Masih bertransaksi tanpa RFID</text>
                                     </span>
+                                    @PlanBadge(unit)
                                 </div>
                             }
                         </div>
                     }
                 </div>
+
+                @if (idle.Length > 0)
+                {
+                    <div class="rt-d-grp">
+                        <h4>Tanpa transaksi <span class="rt-d-pill rt-d-pill-idle">@idle.Length</span></h4>
+                        <div class="rt-d-hint">Tidak ada transaksi apa pun di periode ini@(ViewModel.IncludeIdle ? "" : " (tidak dihitung di Ach)"). Bisa tidak beroperasi atau log sheet tidak diisi.</div>
+                        <div class="rt-d-units">
+                            @foreach (var unit in idle)
+                            {
+                                <div class="rt-d-unit rt-d-idle">
+                                    <span class="rt-d-no">@unit.UnitNo</span>
+                                    <span class="rt-d-when">-</span>
+                                    <span class="rt-d-why">
+                                        <span class="rt-d-tag rt-d-tag-none">Tanpa transaksi</span>
+                                        <text>Tidak ada transaksi pada periode ini</text>
+                                    </span>
+                                    @PlanBadge(unit)
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
 
                 <div class="rt-d-grp">
                     <button type="button" class="rt-d-toggle" aria-expanded="@_showDetected"
@@ -409,8 +478,8 @@
         </div>
 
         <div class="rt-d-foot">
-            <button type="button" class="rt-download" disabled="@(missing.Length == 0)"
-                    @onclick="() => CopyUnitsAsync(missing)">
+            <button type="button" class="rt-download" disabled="@(missing.Length + idle.Length == 0)"
+                    @onclick="() => CopyUnitsAsync(missing.Concat(idle))">
                 <MudIcon Icon="@Icons.Material.Filled.ContentCopy" Size="Size.Small" />
                 Salin nomor unit belum terdeteksi
             </button>
@@ -421,9 +490,10 @@
 @code {
     [Parameter] public bool ShowManualCounts { get; set; } = true;
 
-    private sealed record DrawerCell(string District, string EquipClass, string Egi, int UnitCount, int AutoCount);
+    private sealed record DrawerCell(string District, string EquipClass, string Egi);
 
     private DrawerCell? _drawer;
+    private bool _drawerBusy;
     private bool _showDetected;
     private bool _downloading;
 
@@ -434,8 +504,42 @@
     {
         _drawer = cell;
         _showDetected = false;
-        await ViewModel.EnsureUnitDetailsAsync();
+        _drawerBusy = true;
+        try
+        {
+            await ViewModel.EnsureUnitDetailsAsync();
+            if (ViewModel.UnitDetailsError is null)
+            {
+                await ViewModel.EnsureServicePlansAsync();
+            }
+        }
+        finally
+        {
+            _drawerBusy = false;
+        }
     }
+
+    private void OnIncludeIdleChanged(ChangeEventArgs args)
+    {
+        ViewModel.IncludeIdle = args.Value is true;
+        _drawer = null;
+    }
+
+    private RenderFragment PlanBadge(RfidUnitDetail unit) => builder =>
+    {
+        if (ViewModel.ServicePlanError is not null)
+        {
+            return;
+        }
+
+        var plan = ViewModel.GetServicePlan(unit.UnitNo);
+        builder.OpenElement(0, "span");
+        builder.AddAttribute(1, "class", $"rt-d-plan {PlanClass(plan)}");
+        builder.AddContent(2, plan is { } date
+            ? $"🔧 Servis: {date:dd MMM yyyy} · {PlanDistance(date)}"
+            : "🔧 Tidak ada plan servis");
+        builder.CloseElement();
+    };
 
     private void CloseDrawer() => _drawer = null;
 
@@ -444,6 +548,21 @@
         _drawer = null;
         await ViewModel.SetDaysAsync(days);
     }
+
+    private static int DaysUntil(DateTime plan) => (plan.Date - DateTime.Today).Days;
+
+    private static string PlanDistance(DateTime plan) => DaysUntil(plan) switch
+    {
+        <= 0 => "hari ini",
+        1 => "besok",
+        var days => $"{days} hari lagi"
+    };
+
+    private static string PlanClass(DateTime? plan) => plan is null
+        ? "rt-d-plan-none"
+        : DaysUntil(plan.Value) <= 3 ? "rt-d-plan-soon"
+        : DaysUntil(plan.Value) <= 7 ? "rt-d-plan-week"
+        : "rt-d-plan-later";
 
     private static string Ago(DateTime value)
     {
@@ -477,6 +596,7 @@
                 return;
             }
 
+            await ViewModel.EnsureServicePlansAsync();
             var units = ViewModel.GetUndetectedDisplayed();
             if (units.Count == 0)
             {
@@ -485,13 +605,17 @@
             }
 
             var csv = new StringBuilder("sep=;\r\n");
-            csv.AppendLine("District;Equip Class;EGI;Unit No;Transaksi Terakhir;Tipe Input Lain");
+            csv.AppendLine("District;Equip Class;EGI;Unit No;Status;Transaksi Terakhir;Tipe Input Lain;Plan Servis;Selisih Hari");
             foreach (var unit in units)
             {
+                var plan = ViewModel.ServicePlanError is null ? ViewModel.GetServicePlan(unit.UnitNo) : null;
                 csv.AppendLine(string.Join(';',
                     Csv(unit.District), Csv(unit.EquipClass), Csv(unit.Egi), Csv(unit.UnitNo),
+                    Csv(unit.LastAny is null ? "Tanpa transaksi" : "Belum terdeteksi"),
                     Csv(unit.LastAny?.ToString("yyyy-MM-dd HH:mm") ?? "Tanpa transaksi"),
-                    Csv(unit.OtherInputType ?? string.Empty)));
+                    Csv(unit.OtherInputType ?? string.Empty),
+                    Csv(plan?.ToString("yyyy-MM-dd") ?? string.Empty),
+                    plan is { } planDate ? DaysUntil(planDate).ToString() : string.Empty));
             }
 
             var fileName = $"unit-belum-terdeteksi-auto-cn-{ViewModel.SelectedDays}hari-{DateTime.Now:yyyyMMdd}.csv";
@@ -509,7 +633,12 @@
             ? $"\"{value.Replace("\"", "\"\"")}\""
             : value;
 
-    protected override Task OnInitializedAsync() => ViewModel.LoadAsync();
+    protected override Task OnInitializedAsync()
+    {
+        // Mode baca saja memakai data per unit (beroperasi / tanpa transaksi); mode manual tetap hitungan lama.
+        ViewModel.LoadUnitDetails = !ShowManualCounts;
+        return ViewModel.LoadAsync();
+    }
 
     private Task OnSearchChanged(string? text) => ViewModel.LoadAsync(text);
 
@@ -538,10 +667,10 @@
         {
             foreach (var egi in equipClass.EgiColumns)
             {
-                var unitCount = district.Counts.GetValueOrDefault(new RfidPivotKey(equipClass.Code, egi));
+                var pivotCount = district.Counts.GetValueOrDefault(new RfidPivotKey(equipClass.Code, egi));
                 var manualCount = ViewModel.GetManualCount(
                     new RfidManualUnitKey(district.District, equipClass.Code, egi));
-                var autoCount = ViewModel.GetRfidInputCount(district.District, equipClass.Code, egi);
+                var (unitCount, autoCount, _) = CellNumbers(district.District, equipClass.Code, egi, pivotCount);
                 if (MatchesFilter(GetCellStatus(unitCount, manualCount, autoCount)))
                 {
                     return true;
@@ -556,22 +685,38 @@
         total == 0 ? "0%" : $"{Math.Min(100.0, (double)value / total * 100):0.#}%".Replace(',', '.');
 
     private sealed record RfidSummary(
-        int CellCount, int TotalUnits, int ManualUnits, int AutoUnits,
+        int CellCount, int TotalUnits, int ManualUnits, int AutoUnits, int IdleUnits,
         int GreenCells, int OrangeCells, int RedCells);
+
+    // Penyebut, jumlah terdeteksi, dan jumlah tanpa transaksi untuk satu sel.
+    // Mode manual memakai hitungan lama; mode baca saja memakai data per unit.
+    private (int Denominator, int Detected, int Idle) CellNumbers(
+        string district, string equipClass, string egi, int pivotCount)
+    {
+        if (ShowManualCounts)
+        {
+            return (pivotCount, ViewModel.GetRfidInputCount(district, equipClass, egi), 0);
+        }
+
+        var stats = ViewModel.GetCellStats(district, equipClass, egi, pivotCount);
+        return (stats.Denominator(ViewModel.IncludeIdle), stats.Detected, stats.Idle);
+    }
 
     private RfidSummary GetSummary()
     {
-        int cells = 0, total = 0, manual = 0, auto = 0, green = 0, orange = 0, red = 0;
+        int cells = 0, total = 0, manual = 0, auto = 0, idle = 0, green = 0, orange = 0, red = 0;
         foreach (var district in ViewModel.Districts)
         {
             foreach (var equipClass in ViewModel.EquipClassGroups)
             {
                 foreach (var egi in equipClass.EgiColumns)
                 {
-                    var unitCount = district.Counts.GetValueOrDefault(new RfidPivotKey(equipClass.Code, egi));
+                    var pivotCount = district.Counts.GetValueOrDefault(new RfidPivotKey(equipClass.Code, egi));
                     var manualCount = ViewModel.GetManualCount(
                         new RfidManualUnitKey(district.District, equipClass.Code, egi)).GetValueOrDefault();
-                    var autoCount = ViewModel.GetRfidInputCount(district.District, equipClass.Code, egi);
+                    var (unitCount, autoCount, idleCount) =
+                        CellNumbers(district.District, equipClass.Code, egi, pivotCount);
+                    idle += idleCount;
                     if (unitCount == 0 && (ShowManualCounts ? manualCount == 0 : true))
                     {
                         continue;
@@ -591,7 +736,7 @@
             }
         }
 
-        return new RfidSummary(cells, total, manual, auto, green, orange, red);
+        return new RfidSummary(cells, total, manual, auto, idle, green, orange, red);
     }
 
     private static string FormatPercent(int value, int total) =>
