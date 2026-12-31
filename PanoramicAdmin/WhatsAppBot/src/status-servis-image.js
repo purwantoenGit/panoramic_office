@@ -151,7 +151,12 @@ function renderRow(unit) {
 }
 
 function clockCell(clock) {
-    return clock ? `<td class="t ok">${escapeHtml(clock)}</td>` : '<td class="none">–</td>';
+    if (!clock) {
+        return '<td class="none">–</td>';
+    }
+
+    // Jam yang diisi manual ("05:10(Manual)") dibuat merah agar menjadi perhatian.
+    return `<td class="t ${String(clock).endsWith('(Manual)') ? 'bad' : 'ok'}">${escapeHtml(clock)}</td>`;
 }
 
 /** "BAYS 8 DALAM" -> "Bays 8 Dalam"; nama lain (Washing, RFU OUT) dibiarkan. */

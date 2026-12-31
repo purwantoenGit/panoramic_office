@@ -270,17 +270,12 @@ function buildStatusServisView(result) {
         // Unit hari ini: tanggal hanya ditambahkan bila pembacaan lewat 00:00 (hari berikutnya).
         const carryover = unit.isCarryover === true;
         const stageTime = carryover ? formatDateClock : (value) => formatClockOn(value, result.date);
-        // Jam tahapan berasal dari pembacaan RFID, maka diberi akhiran "(RFID)", mis. "07:00(RFID)".
-        const rfidTime = (value) => {
-            const clock = stageTime(value);
-            return clock ? `${clock}(RFID)` : clock;
-        };
-        const washing = rfidTime(unit.washingAt);
-        const tyre = rfidTime(unit.tyreAt);
-        const wsIn = rfidTime(unit.wsInAt);
+        const washing = stageTime(unit.washingAt);
+        const tyre = stageTime(unit.tyreAt);
+        const wsIn = stageTime(unit.wsInAt);
         // RFU IN / RFU OUT yang terbaca sebelum WS IN (atau tanpa WS IN) dikosongkan.
-        const rfuIn = onOrAfter(unit.rfuInAt, unit.wsInAt) ? rfidTime(unit.rfuInAt) : null;
-        const rfuOut = onOrAfter(unit.rfuOutAt, unit.wsInAt) ? rfidTime(unit.rfuOutAt) : null;
+        const rfuIn = onOrAfter(unit.rfuInAt, unit.wsInAt) ? stageTime(unit.rfuInAt) : null;
+        const rfuOut = onOrAfter(unit.rfuOutAt, unit.wsInAt) ? stageTime(unit.rfuOutAt) : null;
         // Start Servis = actual_start_date_modified_date; "(Manual)" bila is_loc_ijt_in bernilai true.
         const startClock = stageTime(unit.actualStartAt);
         const withManual = (clock, flag) => {
